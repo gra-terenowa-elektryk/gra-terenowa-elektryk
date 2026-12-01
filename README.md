@@ -2,6 +2,8 @@
 
 Monorepo: **API** (FastAPI), **panel admina** (Vite + React), **aplikacja mobilna** (Expo). Kontrakt REST w `docs/spec/`; OpenAPI w `admin/openapi.json`.
 
+Wspólne reguły agenta Cursor (commity, PR, monorepo): [.cursor/README.md](.cursor/README.md).
+
 ## Szybki start
 
 1. **API** — katalog `api/`: venv, `pip install -r requirements.txt`, `uvicorn app.main:app --reload --port 8000`. Testy: `python -m pytest`.

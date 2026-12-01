@@ -1,0 +1,44 @@
+---
+description: Pull requesty — gh CLI, opis, test plan
+alwaysApply: true
+---
+
+# GitHub — pull requesty (zespół)
+
+## Kiedy
+
+Na prośbę: „otwórz PR”, „zrób pull request” itp. Narzędzie: **`gh`** (Shell), nie ręczne kroki w przeglądarce.
+
+## Przygotowanie
+
+Równolegle przed PR:
+
+- `git status`, `git diff` (staged i unstaged)
+- tracking brancha i synchronizacja z remote (`git status -sb`)
+- `git log` / `git diff <base>...HEAD` — **wszystkie** commity wchodzące do PR, nie tylko ostatni
+
+Baza domyślna: `main` (jeśli użytkownik nie wskaże innej).
+
+## Tworzenie
+
+1. Branch jeśli trzeba; `git push -u origin HEAD` gdy brak remote tracking.
+2. `gh pr create` z tytułem i body (HEREDOC).
+
+Szablon body:
+
+```markdown
+## Summary
+- …
+
+## Test plan
+- [ ] …
+```
+
+## Po utworzeniu
+
+Podaj **URL PR** w odpowiedzi.
+
+## Zakazy
+
+- Nie zmieniaj `git config`.
+- Nie pushuj, chyba że użytkownik o to poprosi (również przy tworzeniu PR).

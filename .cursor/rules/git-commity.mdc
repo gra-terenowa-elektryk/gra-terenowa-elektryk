@@ -1,0 +1,43 @@
+---
+description: Commity i push — Conventional Commits po polsku, protokół bezpieczeństwa
+alwaysApply: true
+---
+
+# Git — commity i push (zespół)
+
+## Kiedy commitować
+
+- **Tylko na wyraźną prośbę** użytkownika albo gdy w zadaniu jest „zrób commit”. Nie commituj proaktywnie po każdej zmianie.
+- Jedna logiczna sekcja / ukończony wątek = jeden commit (np. po naprawie CI, po jednym ekranie mobilnym).
+- Bez pustych commitów, jeśli nie ma zmian w working tree.
+
+## Wiadomości commitów
+
+- **Conventional Commits po polsku**: `feat:`, `fix:`, `test:`, `ci:`, `docs:`, `refactor:`, `chore:` + krótki opis w języku polskim.
+- Skup się na **dlaczego**, nie na liście plików (1–2 zdania).
+
+Przykład:
+
+```text
+fix(mobile): AsyncStorage zgodny z Expo SDK 58
+
+Wersja 3.x nie działa w Expo Go przy starcie gry.
+```
+
+## Protokół przed commitem (agent)
+
+Równolegle: `git status`, `git diff` (staged i unstaged), `git log -1` (styl repo).
+
+Nie dodawaj do commita plików z sekretami (`.env`, tokeny). Ostrzeż, jeśli użytkownik chce je commitować.
+
+Commit przez HEREDOC / wieloliniowy `-m` w PowerShell/bash — zachowaj format.
+
+## Push
+
+- **Nie pushuj** bez wyraźnej prośby.
+- Nigdy `git config`, `push --force` na main/master, `hard reset`, `--no-verify`, amend poza ściśle określonymi warunkami z instrukcji użytkownika.
+
+## Shell
+
+- Nie używaj interaktywnych flag git (`-i`).
+- Na Windows w PowerShell używaj `;` zamiast `&&`, jeśli środowisko tego wymaga.

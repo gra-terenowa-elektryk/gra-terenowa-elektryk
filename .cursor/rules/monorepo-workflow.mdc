@@ -1,0 +1,41 @@
+---
+description: Monorepo gra terenowa — spec, OpenAPI, Orval, CI, Expo
+alwaysApply: true
+---
+
+# Monorepo — workflow (zespół)
+
+## Układ
+
+- `api/` — FastAPI, SQLite; `ADMIN_TOKEN=dev` lokalnie.
+- `admin/` — Vite + React, proxy `/api` → `:8000`.
+- `mobile/` — Expo SDK 58; **natywne paczki instaluj przez** `npx expo install`, nie „ślepo” najnowsze wersje z npm.
+- Kontrakt: `docs/spec/`; OpenAPI: `admin/openapi.json`.
+
+## Po zmianie API / schematów
+
+```bash
+python api/scripts/export_openapi.py
+cd admin && npm run openapi:sync
+cd ../mobile && npm run openapi:sync
+```
+
+Commituj zaktualizowane `openapi.json` oraz wygenerowany kod Orval razem ze zmianą backendu.
+
+## Weryfikacja przed „gotowe” / PR
+
+- `cd api && python -m pytest -q`
+- `cd admin && npm run build` (e2e: `npm run e2e`, osobny port API w Playwright)
+- `cd mobile && npx tsc --noEmit`
+
+Jak na CI: diff na `openapi.json` i na `src/api/generated` po codegen.
+
+## Kod
+
+- Importy na górze pliku (bez inline importów).
+- TypeScript: w `switch` na uniach — `default: never` dla wyczerpania.
+- Mały diff; konwencje istniejącego kodu w pliku.
+
+## Mobile (Expo)
+
+Zob. `mobile/AGENTS.md`: wersjonowane docs Expo, `expo-doctor`, dev build po natywnych zależnościach.

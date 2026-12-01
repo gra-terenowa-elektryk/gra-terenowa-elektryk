@@ -16,6 +16,16 @@ class Game(Model):
     checkpoints: fields.ReverseRelation["Checkpoint"]
 
 
+class Lobby(Model):
+    id = fields.UUIDField(pk=True)
+    game = fields.ForeignKeyField("models.Game", related_name="lobbies")
+    join_code = fields.CharField(max_length=6)
+    status = fields.CharField(max_length=16, default="waiting")
+    created_at = fields.DatetimeField(auto_now_add=True)
+    started_at = fields.DatetimeField(null=True)
+    finished_at = fields.DatetimeField(null=True)
+
+
 class Checkpoint(Model):
     id = fields.UUIDField(pk=True)
     game = fields.ForeignKeyField("models.Game", related_name="checkpoints")
@@ -30,5 +40,21 @@ class Checkpoint(Model):
     lat = fields.FloatField(default=0.0)
     lng = fields.FloatField(default=0.0)
     radius_m = fields.IntField(default=50)
+    created_at = fields.DatetimeField(auto_now_add=True)
+    updated_at = fields.DatetimeField(auto_now=True)
+
+    tasks: fields.ReverseRelation["CheckpointTask"]
+
+
+class CheckpointTask(Model):
+    id = fields.UUIDField(pk=True)
+    checkpoint = fields.ForeignKeyField(
+        "models.Checkpoint",
+        related_name="tasks",
+    )
+    order = fields.IntField()
+    prompt = fields.TextField()
+    task_type = fields.CharField(max_length=32)
+    task_config = fields.JSONField()
     created_at = fields.DatetimeField(auto_now_add=True)
     updated_at = fields.DatetimeField(auto_now=True)

@@ -32,11 +32,55 @@ class GameListItem(BaseModel):
     updated_at: datetime
 
 
+class GameUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=4000)
+    welcome_text: str | None = Field(default=None, max_length=8000)
+    rules_text: str | None = Field(default=None, max_length=8000)
+    scoring: ScoringSchema | None = None
+
+
 class GameSchema(GameListItem):
     description: str
     welcome_text: str
     rules_text: str
     scoring: dict[str, Any]
+
+
+class CheckpointTaskSchema(BaseModel):
+    id: UUID
+    order: int
+    prompt: str
+    task_type: str
+    task_config: dict[str, Any]
+    created_at: datetime
+    updated_at: datetime
+
+
+class CheckpointSchema(BaseModel):
+    id: UUID
+    sort_order: int
+    place_name: str
+    clue_text: str
+    story_text: str
+    extra_clue_text: str
+    letter_mask: str
+    confirm_by: Literal["gps", "name", "either"]
+    reveal_as: Literal["route", "name"]
+    lat: float
+    lng: float
+    radius_m: int
+    created_at: datetime
+    updated_at: datetime
+    tasks: list[CheckpointTaskSchema]
+
+
+class GameDetailSchema(GameSchema):
+    checkpoints: list[CheckpointSchema]
+
+
+class CheckpointListResponse(BaseModel):
+    data: list[CheckpointSchema]
 
 
 class PaginationMeta(BaseModel):

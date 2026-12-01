@@ -7,25 +7,34 @@ from tortoise.expressions import Q
 
 from app.config import DEFAULT_SCORING
 from app.deps import require_admin
-from app.models import Game
-from app.schemas import GameCreate, GameListItem, GameListResponse, GameSchema, PaginationMeta
+from app.models import Game, Lobby
+from app.schemas import (
+    GameCreate,
+    GameDetailSchema,
+    GameListItem,
+    GameListResponse,
+    GameSchema,
+    GameUpdate,
+    PaginationMeta,
+)
+from app.services.game_detail import checkpoint_count, game_to_detail
 
 router = APIRouter(prefix="/games", tags=["games"])
 
 
-def _game_to_list_item(game: Game, checkpoint_count: int) -> GameListItem:
+def _game_to_list_item(game: Game, cp_count: int) -> GameListItem:
     return GameListItem(
         id=game.id,
         title=game.title,
         status=game.status,  # type: ignore[arg-type]
-        checkpoint_count=checkpoint_count,
+        checkpoint_count=cp_count,
         created_at=game.created_at,
         updated_at=game.updated_at,
     )
 
 
-def _game_to_detail(game: Game, checkpoint_count: int) -> GameSchema:
-    base = _game_to_list_item(game, checkpoint_count)
+def _game_to_detail(game: Game, cp_count: int) -> GameSchema:
+    base = _game_to_list_item(game, cp_count)
     return GameSchema(
         **base.model_dump(),
         description=game.description,
@@ -33,6 +42,10 @@ def _game_to_detail(game: Game, checkpoint_count: int) -> GameSchema:
         rules_text=game.rules_text,
         scoring=game.scoring,
     )
+
+
+async def _active_lobby_exists(game_id: UUID) -> bool:
+    return await Lobby.filter(game_id=game_id, status="active").exists()
 
 
 @router.get("", response_model=GameListResponse)
@@ -57,7 +70,7 @@ async def list_games(
 
     data: list[GameListItem] = []
     for game in games:
-        count = await game.checkpoints.all().count()
+        count = await checkpoint_count(game)
         data.append(_game_to_list_item(game, count))
 
     return GameListResponse(
@@ -92,9 +105,29 @@ async def create_game(
     return _game_to_detail(game, 0)
 
 
-@router.get("/{game_id}", response_model=GameSchema)
+@router.get("/{game_id}", response_model=GameDetailSchema)
 async def get_game(
     game_id: UUID,
+    _: None = Depends(require_admin),
+) -> GameDetailSchema:
+    game = await Game.get_or_none(id=game_id)
+    if game is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "error": {
+                    "code": "not_found",
+                    "message": "Nie znaleziono gry.",
+                }
+            },
+        )
+    return await game_to_detail(game)
+
+
+@router.patch("/{game_id}", response_model=GameSchema)
+async def update_game(
+    game_id: UUID,
+    body: GameUpdate,
     _: None = Depends(require_admin),
 ) -> GameSchema:
     game = await Game.get_or_none(id=game_id)
@@ -108,5 +141,29 @@ async def get_game(
                 }
             },
         )
-    count = await game.checkpoints.all().count()
+
+    if body.scoring is not None:
+        if await _active_lobby_exists(game_id):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "error": {
+                        "code": "scoring_locked",
+                        "message": "Punktacja jest zablokowana przy aktywnym lobby.",
+                    }
+                },
+            )
+        game.scoring = body.scoring.model_dump()
+
+    if body.title is not None:
+        game.title = body.title.strip()
+    if body.description is not None:
+        game.description = body.description
+    if body.welcome_text is not None:
+        game.welcome_text = body.welcome_text
+    if body.rules_text is not None:
+        game.rules_text = body.rules_text
+
+    await game.save()
+    count = await checkpoint_count(game)
     return _game_to_detail(game, count)

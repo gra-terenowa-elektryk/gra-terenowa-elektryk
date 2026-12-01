@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from tortoise.contrib.fastapi import register_tortoise
 
 from app.config import DATABASE_URL
-from app.routers import games
+from app.routers import checkpoints, games
 
 app = FastAPI(title="Gra terenowa")
 
@@ -73,3 +73,4 @@ async def http_exception_handler(
 
 
 app.include_router(games.router, prefix="/api/v1")
+app.include_router(checkpoints.router, prefix="/api/v1")

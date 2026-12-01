@@ -1,4 +1,4 @@
-import { apiFetch } from './client';
+import { API_PREFIX, ApiError, type ApiErrorBody, apiFetch } from './client';
 import type { GamePack } from '../game/types';
 
 export type TeamPublic = {
@@ -132,13 +132,24 @@ export type TaskBody = {
   matches: Record<string, string>[] | null;
 };
 
+export type TaskResult = {
+  data: {
+    submission_id: string;
+    client_submission_id: string;
+    verification_status: string;
+    points_awarded: number;
+    score: number;
+    story_unlocked: boolean;
+  };
+};
+
 export async function postTaskSubmission(
   token: string,
   checkpointId: string,
   taskId: string,
   body: TaskBody,
 ) {
-  return apiFetch<{ data: Record<string, unknown> }>(
+  return apiFetch<TaskResult>(
     `/teams/checkpoints/${checkpointId}/tasks/${taskId}/submissions`,
     {
       method: 'POST',
@@ -146,6 +157,54 @@ export async function postTaskSubmission(
       body: JSON.stringify(body),
     },
   );
+}
+
+export async function postTaskPhotoSubmission(
+  token: string,
+  checkpointId: string,
+  taskId: string,
+  body: Omit<TaskBody, 'answer_text' | 'selected_option_ids' | 'matches'>,
+  photoUri: string,
+  mimeType: string,
+): Promise<TaskResult> {
+  const form = new FormData();
+  form.append('client_submission_id', body.client_submission_id);
+  form.append('captured_at', body.captured_at);
+  form.append('client_lat', String(body.client_lat));
+  form.append('client_lng', String(body.client_lng));
+  form.append('photo', {
+    uri: photoUri,
+    name: 'photo.jpg',
+    type: mimeType || 'image/jpeg',
+  } as unknown as Blob);
+
+  const response = await fetch(
+    `${API_PREFIX}/teams/checkpoints/${checkpointId}/tasks/${taskId}/submissions`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: form,
+    },
+  );
+
+  if (!response.ok) {
+    let errBody: ApiErrorBody;
+    try {
+      errBody = (await response.json()) as ApiErrorBody;
+    } catch {
+      errBody = {
+        error: {
+          code: 'unknown',
+          message: response.statusText || 'Upload nie powiódł się',
+        },
+      };
+    }
+    throw new ApiError(response.status, errBody);
+  }
+
+  return response.json() as Promise<TaskResult>;
 }
 
 export async function postSkipTasks(

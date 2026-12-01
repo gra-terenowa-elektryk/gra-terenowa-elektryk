@@ -1,4 +1,4 @@
-const API_PREFIX =
+export const API_PREFIX =
   process.env.EXPO_PUBLIC_API_URL ?? 'http://127.0.0.1:8000/api/v1';
 
 export type ApiErrorBody = {

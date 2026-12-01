@@ -15,6 +15,13 @@
         {
           "locationWhenInUsePermission": "Aplikacja używa lokalizacji do potwierdzania miejsc na trasie."
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Aplikacja zapisuje zdjęcia zadań do wysłania na serwer.",
+          "cameraPermission": "Aplikacja robi zdjęcia do zadań na trasie."
+        }
       ]
     ],
     "android": {

@@ -4,8 +4,10 @@ import {
   postClue,
   postDiscover,
   postSkipTasks,
+  postTaskPhotoSubmission,
   postTaskSubmission,
 } from '../api/teams';
+import { loadLocalScore, saveLocalScore } from '../game/localPlay';
 import { saveGamePack } from '../storage/auth';
 import { loadOutbox, saveOutbox, updateOutboxEntry } from './store';
 import type { OutboxEntry } from './types';
@@ -40,15 +42,46 @@ async function sendOne(token: string, entry: OutboxEntry): Promise<void> {
       if (!entry.taskId) {
         throw new Error('Brak identyfikatora zadania.');
       }
-      await postTaskSubmission(token, entry.checkpointId, entry.taskId, {
-        client_submission_id: entry.clientSubmissionId,
-        captured_at: entry.capturedAt,
-        client_lat: entry.clientLat,
-        client_lng: entry.clientLng,
-        answer_text: entry.answerText ?? null,
-        selected_option_ids: entry.selectedOptionIds ?? null,
-        matches: null,
-      });
+      if (entry.photoUri) {
+        const photoResult = await postTaskPhotoSubmission(
+          token,
+          entry.checkpointId,
+          entry.taskId,
+          {
+            client_submission_id: entry.clientSubmissionId,
+            captured_at: entry.capturedAt,
+            client_lat: entry.clientLat,
+            client_lng: entry.clientLng,
+          },
+          entry.photoUri,
+          entry.photoMimeType ?? 'image/jpeg',
+        );
+        if (photoResult.data.points_awarded > 0) {
+          const stored = (await loadLocalScore()) ?? 0;
+          const next = Math.max(stored, photoResult.data.score);
+          await saveLocalScore(next);
+        }
+        return;
+      }
+      const jsonResult = await postTaskSubmission(
+        token,
+        entry.checkpointId,
+        entry.taskId,
+        {
+          client_submission_id: entry.clientSubmissionId,
+          captured_at: entry.capturedAt,
+          client_lat: entry.clientLat,
+          client_lng: entry.clientLng,
+          answer_text: entry.answerText ?? null,
+          selected_option_ids: entry.selectedOptionIds ?? null,
+          matches: null,
+        },
+      );
+      if (jsonResult.data.points_awarded > 0) {
+        const stored = (await loadLocalScore()) ?? 0;
+        const next = Math.max(stored, jsonResult.data.score);
+        await saveLocalScore(next);
+      }
       return;
     case 'skip':
       await postSkipTasks(token, entry.checkpointId, {

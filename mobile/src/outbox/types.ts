@@ -15,4 +15,6 @@ export type OutboxEntry = {
   selectedOptionIds?: string[];
   clueIndex?: number;
   placeName?: string;
+  photoUri?: string;
+  photoMimeType?: string;
 };

@@ -1,4 +1,5 @@
 import * as Crypto from 'expo-crypto';
+import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -33,6 +34,7 @@ import {
 import { flushOutbox } from '../outbox/flush';
 import { appendOutbox, hasPendingOutbox, loadOutbox } from '../outbox/store';
 import { loadGamePack, saveGamePack } from '../storage/auth';
+import { persistPhoto } from '../storage/photos';
 import { colors, space, typography } from '../theme/tokens';
 
 type PlayScreenProps = {
@@ -89,7 +91,14 @@ export function PlayScreen({ token }: PlayScreenProps) {
     }
     setLocalSteps(merged);
     const score = await initLocalScoreFromPack(parsed);
-    setLocalScore(score);
+    const scoreStored = await loadLocalScore();
+    const mergedScore = Math.max(
+      score,
+      scoreStored ?? 0,
+      parsed.data.team.score,
+    );
+    await saveLocalScore(mergedScore);
+    setLocalScore(mergedScore);
     const outbox = await loadOutbox();
     setPendingOutbox(hasPendingOutbox(outbox));
   }, []);
@@ -238,15 +247,92 @@ export function PlayScreen({ token }: PlayScreenProps) {
     void syncBox();
   }
 
+  async function handlePhotoTask(
+    step: GamePackStep,
+    task: GamePackStep['tasks'][0],
+    fromGallery: boolean,
+  ) {
+    setBusy(true);
+    setMessage(null);
+    const allowGallery = Boolean(task.task_config.allow_gallery);
+    if (fromGallery && !allowGallery) {
+      setMessage('Galeria jest wyłączona dla tego zadania.');
+      setBusy(false);
+      return;
+    }
+
+    const permission = fromGallery
+      ? await ImagePicker.requestMediaLibraryPermissionsAsync()
+      : await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      setMessage('Brak uprawnień do aparatu lub galerii.');
+      setBusy(false);
+      return;
+    }
+
+    const result = fromGallery
+      ? await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          quality: 0.85,
+        })
+      : await ImagePicker.launchCameraAsync({
+          mediaTypes: ['images'],
+          quality: 0.85,
+        });
+
+    if (result.canceled || !result.assets[0]) {
+      setBusy(false);
+      return;
+    }
+
+    const asset = result.assets[0];
+    const clientId = Crypto.randomUUID();
+    const { lat, lng } = await deviceCoords();
+    try {
+      const savedUri = await persistPhoto(clientId, asset.uri);
+      const local = stepLocal!;
+      const pending = [...local.pendingPhotoTaskIds, task.id];
+      await persistLocal(step.checkpoint_id, { pendingPhotoTaskIds: pending });
+      await appendOutbox({
+        clientSubmissionId: clientId,
+        kind: 'task',
+        status: 'pending',
+        checkpointId: step.checkpoint_id,
+        taskId: task.id,
+        capturedAt: nowIso(),
+        clientLat: lat,
+        clientLng: lng,
+        photoUri: savedUri,
+        photoMimeType: asset.mimeType ?? 'image/jpeg',
+      });
+      setPendingOutbox(true);
+      const afterLocal = { ...local, pendingPhotoTaskIds: pending };
+      if (allTasksDone(step, afterLocal)) {
+        await persistLocal(step.checkpoint_id, { storyUnlocked: true });
+      }
+      setMessage('Zdjęcie zapisane — wyślij przez synchronizację (punkty po akceptacji).');
+      void syncBox();
+    } catch {
+      setMessage('Nie udało się zapisać zdjęcia.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleTask(step: GamePackStep, task: GamePackStep['tasks'][0]) {
     setBusy(true);
     setMessage(null);
+    if (task.task_type === 'photo_upload') {
+      setMessage('Użyj przycisku aparatu dla tego zadania.');
+      setBusy(false);
+      return;
+    }
     if (
       task.task_type !== 'text_input' &&
       task.task_type !== 'single_choice' &&
       task.task_type !== 'gps_only'
     ) {
-      setMessage('Ten typ zadania (np. zdjęcie) będzie w kolejnej wersji.');
+      setMessage('Ten typ zadania nie jest jeszcze obsługiwany w aplikacji.');
       setBusy(false);
       return;
     }
@@ -397,7 +483,9 @@ export function PlayScreen({ token }: PlayScreenProps) {
   const local = stepLocal!;
   const discovered = local.discoveryConfirmed;
   const openTasks = currentStep.tasks.filter(
-    (t) => !local.completedTaskIds.includes(t.id),
+    (t) =>
+      !local.completedTaskIds.includes(t.id) &&
+      !local.pendingPhotoTaskIds.includes(t.id),
   );
   const activeTask = openTasks[0];
   const storyVisible =
@@ -507,11 +595,44 @@ export function PlayScreen({ token }: PlayScreenProps) {
                 ))}
               </View>
             ) : null}
-            <PrimaryButton
-              label="Wyślij odpowiedź"
-              loading={busy}
-              onPress={() => void handleTask(currentStep, activeTask)}
-            />
+            {activeTask.task_type === 'gps_only' ? (
+              <Text style={styles.muted}>
+                Zadanie GPS — wyślij po dotarciu w promień punktu.
+              </Text>
+            ) : null}
+            {activeTask.task_type === 'photo_upload' ? (
+              <>
+                {typeof activeTask.task_config.hint === 'string' &&
+                String(activeTask.task_config.hint).trim() ? (
+                  <Text style={styles.muted}>
+                    {String(activeTask.task_config.hint)}
+                  </Text>
+                ) : null}
+                <PrimaryButton
+                  label="Zrób zdjęcie"
+                  loading={busy}
+                  onPress={() =>
+                    void handlePhotoTask(currentStep, activeTask, false)
+                  }
+                />
+                {activeTask.task_config.allow_gallery !== false ? (
+                  <PrimaryButton
+                    label="Wybierz z galerii"
+                    variant="secondary"
+                    loading={busy}
+                    onPress={() =>
+                      void handlePhotoTask(currentStep, activeTask, true)
+                    }
+                  />
+                ) : null}
+              </>
+            ) : (
+              <PrimaryButton
+                label="Wyślij odpowiedź"
+                loading={busy}
+                onPress={() => void handleTask(currentStep, activeTask)}
+              />
+            )}
           </View>
         ) : null}
 

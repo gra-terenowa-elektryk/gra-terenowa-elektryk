@@ -1,5 +1,8 @@
 import { defineConfig } from '@playwright/test';
 
+const E2E_API_PORT = '8765';
+const E2E_API_HOST = `http://127.0.0.1:${E2E_API_PORT}`;
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -13,10 +16,10 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'python -m uvicorn app.main:app --host 127.0.0.1 --port 8000',
+      command: `python -m uvicorn app.main:app --host 127.0.0.1 --port ${E2E_API_PORT}`,
       cwd: '../api',
-      url: 'http://127.0.0.1:8000/openapi.json',
-      reuseExistingServer: !process.env.CI,
+      url: `${E2E_API_HOST}/openapi.json`,
+      reuseExistingServer: false,
       env: {
         DATABASE_URL: 'sqlite://:memory:',
         ADMIN_TOKEN: 'dev',
@@ -26,6 +29,9 @@ export default defineConfig({
       command: 'npm run dev -- --host 127.0.0.1',
       url: 'http://127.0.0.1:5173',
       reuseExistingServer: !process.env.CI,
+      env: {
+        VITE_API_PROXY_TARGET: E2E_API_HOST,
+      },
     },
   ],
 });

@@ -307,11 +307,11 @@ export function GameEditorPage() {
             <Button variant="primary">Dodaj punkt</Button>
           </Link>
         </div>
-        {game.checkpoints.length === 0 ? (
+        {(game.checkpoints ?? []).length === 0 ? (
           <p className={styles.muted}>Brak punktów — dodaj pierwszy punkt na trasie.</p>
         ) : (
           <ol className={styles.checkpointList}>
-            {game.checkpoints.map((cp) => (
+            {(game.checkpoints ?? []).map((cp) => (
               <li key={cp.id} className={styles.checkpointRow}>
                 <span className={styles.order}>{cp.sort_order}.</span>
                 <Link
@@ -321,7 +321,7 @@ export function GameEditorPage() {
                   {cp.place_name}
                 </Link>
                 <span className={styles.mono}>
-                  {cp.tasks.length} zadań · promień {cp.radius_m} m
+                  {(cp.tasks ?? []).length} zadań · promień {cp.radius_m} m
                 </span>
               </li>
             ))}

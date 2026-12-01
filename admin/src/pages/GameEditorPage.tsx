@@ -1,9 +1,15 @@
 ﻿import type { FormEvent } from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { getGame, updateGameMetadata, updateGameScoring } from '../api/games';
+import {
+  getGame,
+  publishGame,
+  revertGameToDraft,
+  updateGameMetadata,
+  updateGameScoring,
+} from '../api/games';
 import { HttpError } from '../api/client';
-import type { GameDetail, GameScoring } from '../api/types';
+import type { ApiErrorDetail, GameDetail, GameScoring } from '../api/types';
 import { Button } from '../components/Button';
 import { TextArea } from '../components/TextArea';
 import { TextField } from '../components/TextField';
@@ -34,6 +40,10 @@ export function GameEditorPage() {
   const [scoringLocked, setScoringLocked] = useState(false);
   const [scoringError, setScoringError] = useState<string | null>(null);
   const [scoringSaving, setScoringSaving] = useState(false);
+
+  const [publishBusy, setPublishBusy] = useState(false);
+  const [publishMessage, setPublishMessage] = useState<string | null>(null);
+  const [publishDetails, setPublishDetails] = useState<ApiErrorDetail[]>([]);
 
   const load = useCallback(async () => {
     if (!gameId) {
@@ -115,6 +125,59 @@ export function GameEditorPage() {
   function updateScoringField(key: keyof GameScoring, raw: string) {
     const value = Math.max(0, Number.parseInt(raw, 10) || 0);
     setScoring((prev) => (prev ? { ...prev, [key]: value } : prev));
+  }
+
+  async function handlePublish() {
+    if (!gameId) {
+      return;
+    }
+    setPublishBusy(true);
+    setPublishMessage(null);
+    setPublishDetails([]);
+    try {
+      await publishGame(gameId);
+      await load();
+      setPublishMessage('Gra została opublikowana.');
+    } catch (err) {
+      if (err instanceof HttpError) {
+        setPublishMessage(err.message);
+        if (err.details?.length) {
+          setPublishDetails(err.details);
+        }
+        if (err.code === 'game_in_use') {
+          await load();
+        }
+      } else {
+        setPublishMessage('Nie udało się opublikować gry.');
+      }
+    } finally {
+      setPublishBusy(false);
+    }
+  }
+
+  async function handleRevert() {
+    if (!gameId) {
+      return;
+    }
+    if (!window.confirm('Cofnąć grę do szkicu? Lobby waiting/active zablokuje tę akcję.')) {
+      return;
+    }
+    setPublishBusy(true);
+    setPublishMessage(null);
+    setPublishDetails([]);
+    try {
+      await revertGameToDraft(gameId);
+      await load();
+      setPublishMessage('Gra wróciła do statusu szkic.');
+    } catch (err) {
+      if (err instanceof HttpError) {
+        setPublishMessage(err.message);
+      } else {
+        setPublishMessage('Nie udało się cofnąć do szkicu.');
+      }
+    } finally {
+      setPublishBusy(false);
+    }
   }
 
   if (!gameId) {
@@ -264,6 +327,74 @@ export function GameEditorPage() {
             ))}
           </ol>
         )}
+      </section>
+
+      <section className={styles.section} aria-labelledby="publish-heading">
+        <h2 id="publish-heading" className={styles.sectionTitle}>
+          Publikacja
+        </h2>
+        <p className={styles.muted}>
+          Publikacja wymaga co najmniej jednego punktu i co najmniej jednego
+          zadania na każdym punkcie.
+        </p>
+        {publishMessage ? (
+          <p
+            className={
+              publishDetails.length > 0 ? styles.publishError : styles.publishOk
+            }
+            role={publishDetails.length > 0 ? 'alert' : 'status'}
+          >
+            {publishMessage}
+          </p>
+        ) : null}
+        {publishDetails.length > 0 ? (
+          <ul className={styles.publishList}>
+            {publishDetails.map((d, index) => (
+              <li key={`${d.field}-${index}`}>
+                <span className={styles.mono}>{d.field}</span>
+                {d.checkpoint_id ? (
+                  <>
+                    {' '}
+                    · punkt{' '}
+                    <Link
+                      to={`/games/${gameId}/editor/checkpoints/${d.checkpoint_id}`}
+                    >
+                      {d.checkpoint_id}
+                    </Link>
+                  </>
+                ) : null}
+                {' — '}
+                {d.message}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <div className={styles.publishActions}>
+          {game.status === 'draft' ? (
+            <Button
+              type="button"
+              variant="primary"
+              disabled={publishBusy}
+              onClick={() => void handlePublish()}
+            >
+              {publishBusy ? 'Publikowanie…' : 'Opublikuj grę'}
+            </Button>
+          ) : (
+            <>
+              <p className={styles.muted} role="status">
+                Status opublikowana — można zakładać lobby.
+              </p>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={publishBusy}
+                onClick={() => void handleRevert()}
+              >
+                Cofnij do szkicu
+              </Button>
+            </>
+          )}
+        </div>
       </section>
     </div>
   );

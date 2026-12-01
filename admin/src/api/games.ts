@@ -66,3 +66,17 @@ export async function updateGameScoring(
     body: JSON.stringify(body),
   });
 }
+
+export async function publishGame(gameId: string): Promise<Game> {
+  return apiFetch<Game>(`/games/${gameId}/publish`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+
+export async function revertGameToDraft(gameId: string): Promise<Game> {
+  return apiFetch<Game>(`/games/${gameId}/revert-to-draft`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}

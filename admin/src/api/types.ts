@@ -84,10 +84,18 @@ export type GameScoringUpdate = {
   scoring: GameScoring;
 };
 
+export type ApiErrorDetail = {
+  field: string;
+  message: string;
+  code: string;
+  checkpoint_id?: string;
+  task_id?: string;
+};
+
 export type ApiError = {
   error: {
     code: string;
     message: string;
-    details?: Array<{ field: string; message: string; code: string }>;
+    details?: ApiErrorDetail[];
   };
 };

@@ -15,3 +15,7 @@
 - Aliasy kompatybilności: `src/api/types.ts` (w tym `ApiError` spoza OpenAPI).
 
 Po zmianie endpointów w API: uruchom `openapi:sync` i dostosuj cienkie wrappery, jeśli potrzeba.
+
+## Testy E2E
+
+`npm run e2e:install` (jednorazowo Chromium), potem `npm run e2e`. Konfiguracja uruchamia API (`sqlite://:memory:`) i `vite` — wymaga Pythona z zależnościami API w PATH.

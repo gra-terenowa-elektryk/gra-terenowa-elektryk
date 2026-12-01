@@ -44,6 +44,8 @@ jobs:
           npm run codegen
           git diff --exit-code src/api/model src/api/generated
           npm run build
+          npx playwright install chromium
+          npm run e2e
 
       - name: Mobile — instalacja, codegen, typecheck
         working-directory: mobile

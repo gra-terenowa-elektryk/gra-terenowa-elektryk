@@ -2112,6 +2112,134 @@
               }
             }
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "client_submission_id": {
+                    "format": "uuid",
+                    "title": "Client Submission Id",
+                    "type": "string"
+                  },
+                  "captured_at": {
+                    "format": "date-time",
+                    "title": "Captured At",
+                    "type": "string"
+                  },
+                  "client_lat": {
+                    "title": "Client Lat",
+                    "type": "number"
+                  },
+                  "client_lng": {
+                    "title": "Client Lng",
+                    "type": "number"
+                  },
+                  "answer_text": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Answer Text"
+                  },
+                  "selected_option_ids": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Selected Option Ids"
+                  },
+                  "matches": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Matches"
+                  }
+                },
+                "required": [
+                  "client_submission_id",
+                  "captured_at",
+                  "client_lat",
+                  "client_lng"
+                ],
+                "title": "TaskSubmissionJson",
+                "type": "object"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "client_submission_id",
+                  "captured_at",
+                  "client_lat",
+                  "client_lng"
+                ],
+                "properties": {
+                  "client_submission_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "captured_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "client_lat": {
+                    "type": "number"
+                  },
+                  "client_lng": {
+                    "type": "number"
+                  },
+                  "answer_text": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "selected_option_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "nullable": true
+                  },
+                  "matches": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "nullable": true
+                  },
+                  "photo": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },

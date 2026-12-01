@@ -1,4 +1,4 @@
-import { API_PREFIX, ApiError, type ApiErrorBody, apiFetch } from './client';
+import { API_PREFIX, ApiError, type ApiErrorBody } from './client';
 import type {
   ClueRequest,
   ClueResultResponse,
@@ -30,7 +30,9 @@ import {
   requestClueApiV1TeamsCheckpointsCheckpointIdCluesPost,
   skipCheckpointTasksApiV1TeamsCheckpointsCheckpointIdSkipTasksPost,
   startRouteApiV1TeamsStartPost,
+  submitTaskApiV1TeamsCheckpointsCheckpointIdTasksTaskIdSubmissionsPost,
 } from './generated/teams';
+import type { SubmitTaskApiV1TeamsCheckpointsCheckpointIdTasksTaskIdSubmissionsPostBodyOne } from './model';
 import type { GamePack } from '../game/types';
 import { teamFetch } from './teamFetch';
 import { unwrapOrval } from './unwrapOrval';
@@ -124,13 +126,15 @@ export async function postTaskSubmission(
   taskId: string,
   body: TaskBody,
 ) {
-  return apiFetch<TaskResult>(
-    `/teams/checkpoints/${checkpointId}/tasks/${taskId}/submissions`,
-    {
-      method: 'POST',
-      token,
-      body: JSON.stringify(body),
-    },
+  const payload =
+    body as SubmitTaskApiV1TeamsCheckpointsCheckpointIdTasksTaskIdSubmissionsPostBodyOne;
+  return unwrapOrval<TaskResult>(
+    await submitTaskApiV1TeamsCheckpointsCheckpointIdTasksTaskIdSubmissionsPost(
+      checkpointId,
+      taskId,
+      payload,
+      teamFetch(token),
+    ),
   );
 }
 

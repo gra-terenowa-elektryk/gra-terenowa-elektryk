@@ -532,9 +532,54 @@ def _fill_clue_reveal(
     return data
 
 
+_SUBMIT_TASK_OPENAPI = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            "application/json": {
+                "schema": TaskSubmissionJson.model_json_schema(),
+            },
+            "multipart/form-data": {
+                "schema": {
+                    "type": "object",
+                    "required": [
+                        "client_submission_id",
+                        "captured_at",
+                        "client_lat",
+                        "client_lng",
+                    ],
+                    "properties": {
+                        "client_submission_id": {
+                            "type": "string",
+                            "format": "uuid",
+                        },
+                        "captured_at": {"type": "string", "format": "date-time"},
+                        "client_lat": {"type": "number"},
+                        "client_lng": {"type": "number"},
+                        "answer_text": {"type": "string", "nullable": True},
+                        "selected_option_ids": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "nullable": True,
+                        },
+                        "matches": {
+                            "type": "array",
+                            "items": {"type": "object"},
+                            "nullable": True,
+                        },
+                        "photo": {"type": "string", "format": "binary"},
+                    },
+                },
+            },
+        },
+    },
+}
+
+
 @router.post(
     "/checkpoints/{checkpoint_id}/tasks/{task_id}/submissions",
     response_model=TaskResultResponse,
+    openapi_extra=_SUBMIT_TASK_OPENAPI,
 )
 async def submit_task(
     checkpoint_id: UUID,

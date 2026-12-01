@@ -39,6 +39,8 @@ import type {
   SubmissionListResponse,
   SubmissionReviewAccept,
   SubmissionReviewReject,
+  SubmitTaskApiV1TeamsCheckpointsCheckpointIdTasksTaskIdSubmissionsPostBodyOne,
+  SubmitTaskApiV1TeamsCheckpointsCheckpointIdTasksTaskIdSubmissionsPostBodyTwo,
   TaskOrderUpdate,
   TaskResultResponse,
   TeamAdminListResponse,
@@ -1771,14 +1773,15 @@ export const getSubmitTaskApiV1TeamsCheckpointsCheckpointIdTasksTaskIdSubmission
  * @summary Submit Task
  */
 export const submitTaskApiV1TeamsCheckpointsCheckpointIdTasksTaskIdSubmissionsPost = async (checkpointId: string,
-    taskId: string, options?: Parameters<typeof customInstance>[1]): Promise<submitTaskApiV1TeamsCheckpointsCheckpointIdTasksTaskIdSubmissionsPostResponse> => {
+    taskId: string,
+    submitTaskApiV1TeamsCheckpointsCheckpointIdTasksTaskIdSubmissionsPostBody: SubmitTaskApiV1TeamsCheckpointsCheckpointIdTasksTaskIdSubmissionsPostBodyOne | SubmitTaskApiV1TeamsCheckpointsCheckpointIdTasksTaskIdSubmissionsPostBodyTwo, options?: Parameters<typeof customInstance>[1]): Promise<submitTaskApiV1TeamsCheckpointsCheckpointIdTasksTaskIdSubmissionsPostResponse> => {
 
   return customInstance<submitTaskApiV1TeamsCheckpointsCheckpointIdTasksTaskIdSubmissionsPostResponse>(getSubmitTaskApiV1TeamsCheckpointsCheckpointIdTasksTaskIdSubmissionsPostUrl(checkpointId,taskId),
   {
     ...options,
     method: 'POST'
-
-
+    ,
+    body: JSON.stringify(submitTaskApiV1TeamsCheckpointsCheckpointIdTasksTaskIdSubmissionsPostBody)
   }
 );}
 

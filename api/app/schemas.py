@@ -149,6 +149,8 @@ class ErrorDetail(BaseModel):
     field: str
     message: str
     code: str
+    checkpoint_id: UUID | None = None
+    task_id: UUID | None = None
 
 
 class ErrorBody(BaseModel):

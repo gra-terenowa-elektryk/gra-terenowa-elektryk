@@ -18,6 +18,7 @@ from app.schemas import (
     PaginationMeta,
 )
 from app.services.game_detail import checkpoint_count, game_to_detail
+from app.services.publish import raise_if_game_in_use, validate_game_publishable
 
 router = APIRouter(prefix="/games", tags=["games"])
 
@@ -165,5 +166,61 @@ async def update_game(
         game.rules_text = body.rules_text
 
     await game.save()
+    count = await checkpoint_count(game)
+    return _game_to_detail(game, count)
+
+
+@router.post("/{game_id}/publish", response_model=GameSchema)
+async def publish_game(
+    game_id: UUID,
+    _: None = Depends(require_admin),
+) -> GameSchema:
+    game = await Game.get_or_none(id=game_id)
+    if game is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "error": {
+                    "code": "not_found",
+                    "message": "Nie znaleziono gry.",
+                }
+            },
+        )
+
+    if game.status == "published":
+        count = await checkpoint_count(game)
+        return _game_to_detail(game, count)
+
+    await validate_game_publishable(game)
+    game.status = "published"
+    await game.save(update_fields=["status", "updated_at"])
+    count = await checkpoint_count(game)
+    return _game_to_detail(game, count)
+
+
+@router.post("/{game_id}/revert-to-draft", response_model=GameSchema)
+async def revert_game_to_draft(
+    game_id: UUID,
+    _: None = Depends(require_admin),
+) -> GameSchema:
+    game = await Game.get_or_none(id=game_id)
+    if game is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "error": {
+                    "code": "not_found",
+                    "message": "Nie znaleziono gry.",
+                }
+            },
+        )
+
+    if game.status == "draft":
+        count = await checkpoint_count(game)
+        return _game_to_detail(game, count)
+
+    await raise_if_game_in_use(game_id)
+    game.status = "draft"
+    await game.save(update_fields=["status", "updated_at"])
     count = await checkpoint_count(game)
     return _game_to_detail(game, count)

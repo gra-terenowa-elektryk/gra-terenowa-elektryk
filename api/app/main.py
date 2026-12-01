@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from tortoise.contrib.fastapi import register_tortoise
 
 from app.config import DATABASE_URL, UPLOAD_DIR
-from app.routers import checkpoints, games, lobbies, submissions, tasks, uploads
+from app.routers import checkpoints, games, lobbies, submissions, tasks, teams, uploads
 
 app = FastAPI(title="Gra terenowa")
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -81,3 +81,4 @@ app.include_router(lobbies.lobby_router, prefix="/api/v1")
 app.include_router(submissions.lobby_submissions_router, prefix="/api/v1")
 app.include_router(submissions.submission_actions_router, prefix="/api/v1")
 app.include_router(uploads.router, prefix="/api/v1")
+app.include_router(teams.router, prefix="/api/v1")

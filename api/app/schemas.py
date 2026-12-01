@@ -248,3 +248,186 @@ class SubmissionReviewAccept(BaseModel):
 
 class SubmissionReviewReject(BaseModel):
     review_note: str = Field(default="", max_length=2000)
+
+
+class TeamJoin(BaseModel):
+    join_code: str = Field(min_length=6, max_length=6)
+    team_name: str = Field(min_length=2, max_length=24)
+    origin: Literal["resident", "visitor"]
+    points_to_visit: int = Field(ge=1)
+
+
+class TeamPublic(BaseModel):
+    id: UUID
+    team_name: str
+    origin: Literal["resident", "visitor"]
+    points_to_visit: int
+    status: Literal["active", "kicked", "blocked"]
+    play_status: Literal["lobby", "ready", "playing", "finished"]
+    score: int
+    current_index: int
+
+
+class LobbyTeamView(BaseModel):
+    id: UUID
+    status: Literal["waiting", "active", "finished"]
+    game_title: str
+    welcome_text: str
+    rules_text: str
+
+
+class TeamSessionCreatedData(BaseModel):
+    access_token: str
+    team: TeamPublic
+    lobby: LobbyTeamView
+
+
+class TeamSessionCreatedResponse(BaseModel):
+    data: TeamSessionCreatedData
+
+
+class TeamSession(BaseModel):
+    team: TeamPublic
+    lobby: LobbyTeamView
+    checkpoint_count: int
+
+
+class TeamRegistrationPatch(BaseModel):
+    origin: Literal["resident", "visitor"] | None = None
+    points_to_visit: int | None = Field(default=None, ge=1)
+
+
+class GamePackTask(BaseModel):
+    id: UUID
+    order: int
+    prompt: str
+    task_type: str
+    task_config: dict[str, Any]
+
+
+class GamePackStep(BaseModel):
+    position: int
+    checkpoint_id: UUID
+    place_name: str
+    clue_text: str
+    story_text: str
+    extra_clue_text: str
+    letter_mask: str
+    confirm_by: Literal["gps", "name", "either"]
+    reveal_as: Literal["route", "name"]
+    lat: float
+    lng: float
+    radius_m: int
+    clues_used: int
+    discovery_confirmed: bool
+    discovery_points: int
+    tasks_skipped: bool
+    story_unlocked: bool
+    tasks: list[GamePackTask]
+
+
+class GamePackData(BaseModel):
+    team: TeamPublic
+    scoring: dict[str, Any]
+    steps: list[GamePackStep]
+
+
+class GamePackResponse(BaseModel):
+    data: GamePackData
+
+
+class LeaderboardEntry(BaseModel):
+    team_id: UUID
+    team_name: str
+    score: int
+    closed_steps: int
+    joined_at: datetime
+
+
+class LeaderboardResponse(BaseModel):
+    data: list[LeaderboardEntry]
+
+
+class DiscoverRequest(BaseModel):
+    client_submission_id: UUID
+    captured_at: datetime
+    client_lat: float
+    client_lng: float
+    place_name: str | None = None
+
+
+class DiscoverResultData(BaseModel):
+    submission_id: UUID
+    client_submission_id: UUID
+    discovery_confirmed: bool
+    verification_status: Literal[
+        "pending", "accepted", "rejected", "auto_accepted"
+    ]
+    discovery_points: int
+    score: int
+
+
+class DiscoverResultResponse(BaseModel):
+    data: DiscoverResultData
+
+
+class ClueRequest(BaseModel):
+    client_submission_id: UUID
+    captured_at: datetime
+    clue_index: Literal[1, 2, 3]
+
+
+class ClueResultData(BaseModel):
+    clues_used: int
+    points_awarded: int
+    score: int
+    letter_mask: str | None = None
+    lat: float | None = None
+    lng: float | None = None
+    radius_m: int | None = None
+    place_name: str | None = None
+    extra_clue_text: str | None = None
+
+
+class ClueResultResponse(BaseModel):
+    data: ClueResultData
+
+
+class TaskSubmissionJson(BaseModel):
+    client_submission_id: UUID
+    captured_at: datetime
+    client_lat: float
+    client_lng: float
+    answer_text: str | None = None
+    selected_option_ids: list[str] | None = None
+    matches: list[dict[str, str]] | None = None
+
+
+class TaskResultData(BaseModel):
+    submission_id: UUID
+    client_submission_id: UUID
+    verification_status: Literal[
+        "pending", "accepted", "rejected", "auto_accepted"
+    ]
+    points_awarded: int
+    score: int
+    story_unlocked: bool
+
+
+class TaskResultResponse(BaseModel):
+    data: TaskResultData
+
+
+class TeamSubmissionItem(BaseModel):
+    id: UUID
+    kind: str
+    checkpoint_id: UUID
+    task_id: UUID | None
+    client_submission_id: UUID
+    verification_status: str
+    points_awarded: int
+    submitted_at: datetime
+
+
+class TeamSubmissionListResponse(BaseModel):
+    data: list[TeamSubmissionItem]

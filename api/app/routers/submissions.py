@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.config import DEFAULT_SCORING
 from app.deps import require_admin
-from app.models import CheckpointTask, Game, Lobby, Submission, Team
+from app.models import CheckpointTask, Game, Lobby, Submission, Team, TeamStep
 from app.schemas import (
     PaginationMeta,
     SubmissionAdminSchema,
@@ -16,6 +16,7 @@ from app.schemas import (
     SubmissionReviewReject,
 )
 from app.services.submission_admin import submission_to_admin, team_ids_for_lobby
+from app.services.team_play import recompute_story_unlocked
 
 lobby_submissions_router = APIRouter(prefix="/lobbies", tags=["submissions"])
 submission_actions_router = APIRouter(prefix="/submissions", tags=["submissions"])
@@ -169,6 +170,13 @@ async def accept_submission(
 
     team.score += points
     await team.save()
+
+    step = await TeamStep.get_or_none(
+        team_id=team.id,
+        checkpoint_id=row.checkpoint_id,
+    )
+    if step is not None:
+        await recompute_story_unlocked(team, step)
 
     return await submission_to_admin(row)
 

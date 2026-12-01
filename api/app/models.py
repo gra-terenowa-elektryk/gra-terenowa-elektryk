@@ -74,7 +74,7 @@ class Submission(Model):
     checkpoint_id = fields.UUIDField()
     task_id = fields.UUIDField(null=True)
     kind = fields.CharField(max_length=16, default="task")
-    client_submission_id = fields.UUIDField()
+    client_submission_id = fields.UUIDField(unique=True)
     captured_at = fields.DatetimeField()
     answer_text = fields.TextField(null=True)
     selected_option_ids = fields.JSONField(null=True)

@@ -10,6 +10,7 @@ import {
 import { HttpError } from '../api/client';
 import { Button } from '../components/Button';
 import { TextField } from '../components/TextField';
+import { connectAdminLobbySocket } from '../realtime/socket';
 import styles from './PhotoQueuePage.module.css';
 
 export function PhotoQueuePage() {
@@ -44,6 +45,20 @@ export function PhotoQueuePage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!lobbyId) {
+      return;
+    }
+    return connectAdminLobbySocket(lobbyId, (envelope) => {
+      if (
+        envelope.event === 'submission.created' ||
+        envelope.event === 'submission.reviewed'
+      ) {
+        void load();
+      }
+    });
+  }, [lobbyId, load]);
 
   async function handleAccept(row: SubmissionAdmin) {
     setBusyId(row.id);

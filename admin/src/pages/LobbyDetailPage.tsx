@@ -13,6 +13,7 @@ import {
 import type { LobbyDetail, TeamAdmin } from '../api/lobbies';
 import { HttpError } from '../api/client';
 import { Button } from '../components/Button';
+import { connectAdminLobbySocket } from '../realtime/socket';
 import styles from './LobbyDetailPage.module.css';
 
 function formatSynced(iso: string | null): string {
@@ -58,9 +59,30 @@ export function LobbyDetailPage() {
     void load();
     const timer = window.setInterval(() => {
       void load();
-    }, 15000);
+    }, 60000);
     return () => window.clearInterval(timer);
   }, [load]);
+
+  useEffect(() => {
+    if (!lobbyId) {
+      return;
+    }
+    const refreshEvents = new Set([
+      'lobby.team_joined',
+      'lobby.team_removed',
+      'lobby.team_kicked',
+      'lobby.team_blocked',
+      'lobby.started',
+      'lobby.finished',
+      'team.route_started',
+      'leaderboard.updated',
+    ]);
+    return connectAdminLobbySocket(lobbyId, (envelope) => {
+      if (refreshEvents.has(envelope.event)) {
+        void load();
+      }
+    });
+  }, [lobbyId, load]);
 
   async function runAction(action: () => Promise<void>) {
     setActionBusy(true);

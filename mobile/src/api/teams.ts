@@ -1,4 +1,5 @@
 import { apiFetch } from './client';
+import type { GamePack } from '../game/types';
 
 export type TeamPublic = {
   id: string;
@@ -23,14 +24,6 @@ export type TeamSession = {
   team: TeamPublic;
   lobby: LobbyTeamView;
   checkpoint_count: number;
-};
-
-export type GamePackResponse = {
-  data: {
-    team: TeamPublic;
-    scoring: Record<string, number>;
-    steps: unknown[];
-  };
 };
 
 export type JoinBody = {
@@ -69,9 +62,114 @@ export async function patchRegistration(
 }
 
 export async function startGame(token: string) {
-  return apiFetch<GamePackResponse>('/teams/start', { method: 'POST', token });
+  return apiFetch<GamePack>('/teams/start', { method: 'POST', token });
 }
 
 export async function fetchGamePack(token: string) {
-  return apiFetch<GamePackResponse>('/teams/game', { token });
+  return apiFetch<GamePack>('/teams/game', { token });
+}
+
+export type DiscoverBody = {
+  client_submission_id: string;
+  captured_at: string;
+  client_lat: number;
+  client_lng: number;
+  place_name?: string | null;
+};
+
+export async function postDiscover(
+  token: string,
+  checkpointId: string,
+  body: DiscoverBody,
+) {
+  return apiFetch<{ data: Record<string, unknown> }>(
+    `/teams/checkpoints/${checkpointId}/discover`,
+    {
+      method: 'POST',
+      token,
+      body: JSON.stringify(body),
+    },
+  );
+}
+
+export type ClueBody = {
+  client_submission_id: string;
+  captured_at: string;
+  clue_index: 1 | 2 | 3;
+};
+
+export async function postClue(
+  token: string,
+  checkpointId: string,
+  body: ClueBody,
+) {
+  return apiFetch<{
+    data: {
+      clues_used: number;
+      points_awarded: number;
+      score: number;
+      letter_mask?: string | null;
+      lat?: number | null;
+      lng?: number | null;
+      radius_m?: number | null;
+      place_name?: string | null;
+      extra_clue_text?: string | null;
+    };
+  }>(`/teams/checkpoints/${checkpointId}/clues`, {
+    method: 'POST',
+    token,
+    body: JSON.stringify(body),
+  });
+}
+
+export type TaskBody = {
+  client_submission_id: string;
+  captured_at: string;
+  client_lat: number;
+  client_lng: number;
+  answer_text: string | null;
+  selected_option_ids: string[] | null;
+  matches: Record<string, string>[] | null;
+};
+
+export async function postTaskSubmission(
+  token: string,
+  checkpointId: string,
+  taskId: string,
+  body: TaskBody,
+) {
+  return apiFetch<{ data: Record<string, unknown> }>(
+    `/teams/checkpoints/${checkpointId}/tasks/${taskId}/submissions`,
+    {
+      method: 'POST',
+      token,
+      body: JSON.stringify(body),
+    },
+  );
+}
+
+export async function postSkipTasks(
+  token: string,
+  checkpointId: string,
+  body: { client_submission_id: string; captured_at: string },
+) {
+  return apiFetch<{ data: Record<string, unknown> }>(
+    `/teams/checkpoints/${checkpointId}/skip-tasks`,
+    {
+      method: 'POST',
+      token,
+      body: JSON.stringify(body),
+    },
+  );
+}
+
+export async function postFinish(token: string) {
+  return apiFetch<{
+    data: {
+      play_status: 'finished';
+      score: number;
+      place: number;
+      closed_steps: number;
+    };
+  }>('/teams/finish', { method: 'POST', token });
 }

@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { JoinScreen } from './src/screens/JoinScreen';
 import { LobbyScreen } from './src/screens/LobbyScreen';
-import { PlayPlaceholderScreen } from './src/screens/PlayPlaceholderScreen';
+import { PlayScreen } from './src/screens/PlayScreen';
 import { loadAccessToken, loadGamePack } from './src/storage/auth';
 import { colors } from './src/theme/tokens';
 
@@ -55,7 +55,7 @@ export default function App() {
           }}
         />
       ) : null}
-      {phase === 'play' ? <PlayPlaceholderScreen /> : null}
+      {phase === 'play' && token ? <PlayScreen token={token} /> : null}
     </SafeAreaProvider>
   );
 }

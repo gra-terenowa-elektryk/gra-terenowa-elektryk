@@ -1,0 +1,608 @@
+import * as Crypto from 'expo-crypto';
+import * as Location from 'expo-location';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ApiError } from '../api/client';
+import { fetchGamePack, postFinish } from '../api/teams';
+import { PrimaryButton } from '../components/PrimaryButton';
+import { TextField } from '../components/TextField';
+import { evaluateDiscoveryLocal } from '../game/geo';
+import { gradeTaskLocal } from '../game/gradeTask';
+import {
+  allTasksDone,
+  initLocalScoreFromPack,
+  loadLocalScore,
+  loadStepLocalState,
+  mergeStepLocal,
+  saveLocalScore,
+  saveStepLocalState,
+} from '../game/localPlay';
+import {
+  findCurrentStep,
+  parseGamePack,
+  type GamePack,
+  type GamePackStep,
+  type StepLocalState,
+} from '../game/types';
+import { flushOutbox } from '../outbox/flush';
+import { appendOutbox, hasPendingOutbox, loadOutbox } from '../outbox/store';
+import { loadGamePack, saveGamePack } from '../storage/auth';
+import { colors, space, typography } from '../theme/tokens';
+
+type PlayScreenProps = {
+  token: string;
+};
+
+async function deviceCoords(): Promise<{ lat: number; lng: number }> {
+  const { status } = await Location.requestForegroundPermissionsAsync();
+  if (status !== 'granted') {
+    return { lat: 0, lng: 0 };
+  }
+  const pos = await Location.getCurrentPositionAsync({
+    accuracy: Location.Accuracy.Balanced,
+  });
+  return { lat: pos.coords.latitude, lng: pos.coords.longitude };
+}
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+export function PlayScreen({ token }: PlayScreenProps) {
+  const [pack, setPack] = useState<GamePack | null>(null);
+  const [localSteps, setLocalSteps] = useState<Record<string, StepLocalState>>(
+    {},
+  );
+  const [localScore, setLocalScore] = useState(0);
+  const [pendingOutbox, setPendingOutbox] = useState(false);
+  const [placeName, setPlaceName] = useState('');
+  const [taskAnswer, setTaskAnswer] = useState('');
+  const [selectedOption, setSelectedOption] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [finishResult, setFinishResult] = useState<{
+    score: number;
+    place: number;
+  } | null>(null);
+
+  const reload = useCallback(async () => {
+    const raw = await loadGamePack();
+    const parsed = parseGamePack(raw);
+    if (!parsed) {
+      setPack(null);
+      return;
+    }
+    setPack(parsed);
+    const stored = await loadStepLocalState();
+    const merged: Record<string, StepLocalState> = { ...stored };
+    for (const step of parsed.data.steps) {
+      merged[step.checkpoint_id] = mergeStepLocal(
+        step,
+        stored[step.checkpoint_id],
+      );
+    }
+    setLocalSteps(merged);
+    const score = await initLocalScoreFromPack(parsed);
+    setLocalScore(score);
+    const outbox = await loadOutbox();
+    setPendingOutbox(hasPendingOutbox(outbox));
+  }, []);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  const currentStep = useMemo(() => {
+    if (!pack) {
+      return null;
+    }
+    return findCurrentStep(pack, localSteps);
+  }, [pack, localSteps]);
+
+  const stepLocal = currentStep
+    ? localSteps[currentStep.checkpoint_id]
+    : undefined;
+
+  const scoring = pack?.data.scoring ?? {};
+  const isResident = pack?.data.team.origin === 'resident';
+
+  async function persistLocal(
+    checkpointId: string,
+    patch: Partial<StepLocalState>,
+  ) {
+    const next = {
+      ...localSteps,
+      [checkpointId]: {
+        ...mergeStepLocal(
+          pack!.data.steps.find((s) => s.checkpoint_id === checkpointId)!,
+          localSteps[checkpointId],
+        ),
+        ...patch,
+      },
+    };
+    setLocalSteps(next);
+    await saveStepLocalState(next);
+  }
+
+  async function syncBox() {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const result = await flushOutbox(token);
+      if (result.refreshedPack) {
+        const fresh = await fetchGamePack(token);
+        await saveGamePack(fresh);
+        await reload();
+      }
+      const outbox = await loadOutbox();
+      setPendingOutbox(hasPendingOutbox(outbox));
+      const official = await loadLocalScore();
+      if (official !== null) {
+        setLocalScore(official);
+      }
+      if (result.errors.length) {
+        setMessage(result.errors.join(' '));
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDiscover(step: GamePackStep) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const { lat, lng } = await deviceCoords();
+      const ok = evaluateDiscoveryLocal(
+        step.confirm_by,
+        placeName,
+        step.place_name,
+        lat,
+        lng,
+        step.lat,
+        step.lng,
+        step.radius_m,
+      );
+      if (!ok) {
+        setMessage('To jeszcze nie to miejsce — spróbuj ponownie.');
+        return;
+      }
+      const clientId = Crypto.randomUUID();
+      const discoveryGain = Number(scoring.discovery_base ?? 0);
+      const nextScore = localScore + discoveryGain;
+      setLocalScore(nextScore);
+      await saveLocalScore(nextScore);
+      await persistLocal(step.checkpoint_id, { discoveryConfirmed: true });
+      await appendOutbox({
+        clientSubmissionId: clientId,
+        kind: 'discovery',
+        status: 'pending',
+        checkpointId: step.checkpoint_id,
+        capturedAt: nowIso(),
+        clientLat: lat,
+        clientLng: lng,
+        placeName: placeName.trim() || undefined,
+      });
+      setPendingOutbox(true);
+      void syncBox();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleClue(step: GamePackStep, index: 1 | 2 | 3) {
+    const local = stepLocal!;
+    if (local.cluesUsed + 1 !== index) {
+      return;
+    }
+    setBusy(true);
+    const clientId = Crypto.randomUUID();
+    const costKey = `clue_${index}_cost`;
+    const cost = index < 3 ? Number(scoring[costKey] ?? 0) : 0;
+    const nextScore = localScore - cost;
+    setLocalScore(nextScore);
+    await saveLocalScore(nextScore);
+    const revealPatch: Partial<StepLocalState> = { cluesUsed: index };
+    if (index === 1) {
+      revealPatch.revealLetterMask = step.letter_mask;
+    } else if (index === 2) {
+      if (step.reveal_as === 'route') {
+        revealPatch.revealLat = step.lat;
+        revealPatch.revealLng = step.lng;
+        revealPatch.revealRadiusM = step.radius_m;
+      } else {
+        revealPatch.revealPlaceName = step.place_name;
+      }
+    } else {
+      revealPatch.revealExtraClue = step.extra_clue_text;
+    }
+    await persistLocal(step.checkpoint_id, revealPatch);
+    await appendOutbox({
+      clientSubmissionId: clientId,
+      kind: 'clue',
+      status: 'pending',
+      checkpointId: step.checkpoint_id,
+      capturedAt: nowIso(),
+      clientLat: 0,
+      clientLng: 0,
+      clueIndex: index,
+    });
+    setPendingOutbox(true);
+    setBusy(false);
+    void syncBox();
+  }
+
+  async function handleTask(step: GamePackStep, task: GamePackStep['tasks'][0]) {
+    setBusy(true);
+    setMessage(null);
+    if (
+      task.task_type !== 'text_input' &&
+      task.task_type !== 'single_choice' &&
+      task.task_type !== 'gps_only'
+    ) {
+      setMessage('Ten typ zadania (np. zdjęcie) będzie w kolejnej wersji.');
+      setBusy(false);
+      return;
+    }
+    const { lat, lng } = await deviceCoords();
+    const ok = gradeTaskLocal(
+      task,
+      taskAnswer,
+      selectedOption ? [selectedOption] : undefined,
+      lat,
+      lng,
+      step.lat,
+      step.lng,
+      step.radius_m,
+    );
+    if (!ok) {
+      setMessage('Niepoprawna odpowiedź — spróbuj jeszcze raz.');
+      setBusy(false);
+      return;
+    }
+    const clientId = Crypto.randomUUID();
+    const taskBase = Number(scoring.task_base ?? 0);
+    const nextScore = localScore + taskBase;
+    setLocalScore(nextScore);
+    await saveLocalScore(nextScore);
+    const local = stepLocal!;
+    const completed = [...local.completedTaskIds, task.id];
+    await persistLocal(step.checkpoint_id, {
+      completedTaskIds: completed,
+    });
+    await appendOutbox({
+      clientSubmissionId: clientId,
+      kind: 'task',
+      status: 'pending',
+      checkpointId: step.checkpoint_id,
+      taskId: task.id,
+      capturedAt: nowIso(),
+      clientLat: lat,
+      clientLng: lng,
+      answerText: task.task_type === 'text_input' ? taskAnswer : undefined,
+      selectedOptionIds:
+        task.task_type === 'single_choice' && selectedOption
+          ? [selectedOption]
+          : undefined,
+    });
+    setTaskAnswer('');
+    setSelectedOption(null);
+    setPendingOutbox(true);
+    const afterLocal = {
+      ...local,
+      completedTaskIds: completed,
+    };
+    if (allTasksDone(step, afterLocal)) {
+      await persistLocal(step.checkpoint_id, { storyUnlocked: true });
+    }
+    setBusy(false);
+    void syncBox();
+  }
+
+  async function handleSkipTasks(step: GamePackStep) {
+    setBusy(true);
+    const clientId = Crypto.randomUUID();
+    const skipCost = Number(scoring.task_skip_cost ?? 0);
+    const nextScore = localScore - skipCost;
+    setLocalScore(nextScore);
+    await saveLocalScore(nextScore);
+    await persistLocal(step.checkpoint_id, {
+      tasksSkipped: true,
+      storyUnlocked: true,
+    });
+    await appendOutbox({
+      clientSubmissionId: clientId,
+      kind: 'skip',
+      status: 'pending',
+      checkpointId: step.checkpoint_id,
+      capturedAt: nowIso(),
+      clientLat: 0,
+      clientLng: 0,
+    });
+    setPendingOutbox(true);
+    setBusy(false);
+    void syncBox();
+  }
+
+  async function handleFinish() {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await syncBox();
+      const res = await postFinish(token);
+      setFinishResult({
+        score: res.data.score,
+        place: res.data.place,
+      });
+    } catch (err) {
+      setMessage(err instanceof ApiError ? err.message : 'Finish nie powiódł się.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!pack) {
+    return (
+      <View style={styles.centered}>
+        <Text style={styles.muted}>Brak paczki gry.</Text>
+      </View>
+    );
+  }
+
+  if (finishResult) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <View style={styles.centerBlock}>
+          <Text style={styles.title}>Koniec gry</Text>
+          <Text style={styles.body}>
+            Oficjalny wynik: {finishResult.score} pkt · miejsce {finishResult.place}
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (!currentStep) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <View style={styles.centerBlock}>
+          <Text style={styles.title}>Wszystkie punkty zamknięte</Text>
+          <Text style={styles.muted}>
+            Wynik lokalny: {localScore} pkt
+            {pendingOutbox ? ' — skrzynka ma niewysłane wpisy.' : ''}
+          </Text>
+          <PrimaryButton
+            label="Synchronizuj"
+            variant="secondary"
+            loading={busy}
+            onPress={() => void syncBox()}
+          />
+          <PrimaryButton
+            label="Zakończ i wyślij"
+            loading={busy}
+            onPress={() => void handleFinish()}
+          />
+          {message ? <Text style={styles.error}>{message}</Text> : null}
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const local = stepLocal!;
+  const discovered = local.discoveryConfirmed;
+  const openTasks = currentStep.tasks.filter(
+    (t) => !local.completedTaskIds.includes(t.id),
+  );
+  const activeTask = openTasks[0];
+  const storyVisible =
+    local.storyUnlocked && allTasksDone(currentStep, local);
+
+  const visitorReveal =
+    pack.data.team.origin === 'visitor'
+      ? currentStep.reveal_as === 'name'
+        ? currentStep.place_name
+        : `${currentStep.lat.toFixed(5)}, ${currentStep.lng.toFixed(5)} (r=${currentStep.radius_m} m)`
+      : null;
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <View style={styles.scoreBar}>
+          <Text style={styles.scoreLabel}>Wynik lokalny</Text>
+          <Text style={styles.scoreValue}>{localScore}</Text>
+          {pendingOutbox ? (
+            <Text style={styles.localHint}>Oczekują wpisy w skrzynce</Text>
+          ) : null}
+        </View>
+
+        <Text style={styles.stepMeta}>Krok {currentStep.position + 1}</Text>
+
+        {isResident ? (
+          <Text style={styles.clue}>{currentStep.clue_text}</Text>
+        ) : (
+          <Text style={styles.body}>Cel: {visitorReveal}</Text>
+        )}
+
+        {local.revealLetterMask ? (
+          <Text style={styles.reveal}>Maska: {local.revealLetterMask}</Text>
+        ) : null}
+        {local.revealPlaceName ? (
+          <Text style={styles.reveal}>Nazwa: {local.revealPlaceName}</Text>
+        ) : null}
+        {local.revealLat != null ? (
+          <Text style={styles.reveal}>
+            GPS: {local.revealLat.toFixed(5)}, {local.revealLng?.toFixed(5)}
+          </Text>
+        ) : null}
+        {local.revealExtraClue ? (
+          <Text style={styles.reveal}>{local.revealExtraClue}</Text>
+        ) : null}
+
+        {isResident && !discovered && local.cluesUsed < 3 ? (
+          <View style={styles.row}>
+            <PrimaryButton
+              label={`Podpowiedź ${local.cluesUsed + 1}`}
+              variant="secondary"
+              disabled={busy}
+              onPress={() =>
+                void handleClue(
+                  currentStep,
+                  (local.cluesUsed + 1) as 1 | 2 | 3,
+                )
+              }
+            />
+          </View>
+        ) : null}
+
+        {!discovered ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Potwierdź miejsce</Text>
+            {currentStep.confirm_by !== 'gps' ? (
+              <TextField
+                label="Nazwa miejsca"
+                value={placeName}
+                onChangeText={setPlaceName}
+              />
+            ) : null}
+            <PrimaryButton
+              label={
+                currentStep.confirm_by === 'gps' ? 'Lokalizuj' : 'Potwierdź'
+              }
+              loading={busy}
+              onPress={() => void handleDiscover(currentStep)}
+            />
+          </View>
+        ) : null}
+
+        {discovered && activeTask && !storyVisible ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>{activeTask.prompt}</Text>
+            {activeTask.task_type === 'text_input' ? (
+              <TextField
+                label="Odpowiedź"
+                value={taskAnswer}
+                onChangeText={setTaskAnswer}
+              />
+            ) : null}
+            {activeTask.task_type === 'single_choice' ? (
+              <View style={styles.options}>
+                {(
+                  (activeTask.task_config.options as { id: string; label: string }[]) ??
+                  []
+                ).map((opt) => (
+                  <PrimaryButton
+                    key={opt.id}
+                    label={opt.label}
+                    variant={
+                      selectedOption === opt.id ? 'primary' : 'secondary'
+                    }
+                    onPress={() => setSelectedOption(opt.id)}
+                  />
+                ))}
+              </View>
+            ) : null}
+            <PrimaryButton
+              label="Wyślij odpowiedź"
+              loading={busy}
+              onPress={() => void handleTask(currentStep, activeTask)}
+            />
+          </View>
+        ) : null}
+
+        {isResident &&
+        discovered &&
+        local.cluesUsed >= 3 &&
+        openTasks.length > 0 &&
+        !local.tasksSkipped ? (
+          <PrimaryButton
+            label="Pomiń zadania"
+            variant="secondary"
+            onPress={() => void handleSkipTasks(currentStep)}
+          />
+        ) : null}
+
+        {storyVisible ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Notatka</Text>
+            <Text style={styles.body}>{currentStep.story_text}</Text>
+            <PrimaryButton
+              label="Następny punkt"
+              onPress={async () => {
+                await reload();
+              }}
+            />
+          </View>
+        ) : null}
+
+        <PrimaryButton
+          label="Synchronizuj skrzynkę"
+          variant="secondary"
+          loading={busy}
+          onPress={() => void syncBox()}
+        />
+        {message ? <Text style={styles.error}>{message}</Text> : null}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.oat },
+  scroll: { padding: space[300], gap: space[200] },
+  centered: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: colors.oat,
+  },
+  centerBlock: {
+    flex: 1,
+    padding: space[300],
+    gap: space[200],
+    justifyContent: 'center',
+  },
+  scoreBar: {
+    backgroundColor: colors.oatRaised,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.oatLine,
+    padding: space[200],
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: space[100],
+  },
+  scoreLabel: { color: colors.forestMuted, fontSize: typography.label },
+  scoreValue: {
+    color: colors.forest,
+    fontSize: typography.title,
+    fontWeight: '700',
+  },
+  localHint: { color: colors.tomato, fontSize: typography.label, width: '100%' },
+  stepMeta: { color: colors.forestMuted, fontSize: typography.label },
+  clue: { color: colors.forest, fontSize: typography.body, lineHeight: 22 },
+  body: { color: colors.forest, fontSize: typography.body, lineHeight: 22 },
+  reveal: { color: colors.forest, fontSize: typography.label },
+  section: { gap: space[200] },
+  sectionTitle: {
+    fontSize: typography.body,
+    fontWeight: '600',
+    color: colors.forest,
+  },
+  row: { flexDirection: 'row', gap: space[200] },
+  options: { gap: space[100] },
+  title: {
+    fontSize: typography.title,
+    fontWeight: '700',
+    color: colors.forest,
+  },
+  muted: { color: colors.forestMuted, fontSize: typography.label },
+  error: { color: colors.tomato, fontSize: typography.label },
+});

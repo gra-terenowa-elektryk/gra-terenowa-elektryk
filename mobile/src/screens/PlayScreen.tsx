@@ -115,9 +115,9 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
     const parsed = parseGamePack(raw);
     if (!parsed) {
       setPack(null);
+      setLocalSteps({});
       return;
     }
-    setPack(parsed);
     const stored = await loadStepLocalState();
     const merged: Record<string, StepLocalState> = { ...stored };
     for (const step of parsed.data.steps) {
@@ -126,7 +126,6 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
         stored[step.checkpoint_id],
       );
     }
-    setLocalSteps(merged);
     const score = await initLocalScoreFromPack(parsed);
     const scoreStored = await loadLocalScore();
     const mergedScore = Math.max(
@@ -135,8 +134,10 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
       parsed.data.team.score,
     );
     await saveLocalScore(mergedScore);
-    setLocalScore(mergedScore);
     const outbox = await loadOutbox();
+    setPack(parsed);
+    setLocalSteps(merged);
+    setLocalScore(mergedScore);
     setPendingOutbox(hasPendingOutbox(outbox));
     void loadLeaderboard();
   }, [loadLeaderboard]);
@@ -159,9 +160,12 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
     return findCurrentStep(pack, localSteps);
   }, [pack, localSteps]);
 
-  const stepLocal = currentStep
-    ? localSteps[currentStep.checkpoint_id]
-    : undefined;
+  const stepLocal = useMemo(() => {
+    if (!currentStep) {
+      return undefined;
+    }
+    return mergeStepLocal(currentStep, localSteps[currentStep.checkpoint_id]);
+  }, [currentStep, localSteps]);
 
   const scoring = pack?.data.scoring ?? {};
   const isResident = pack?.data.team.origin === 'resident';
@@ -622,6 +626,14 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
           </Text>
         </View>
       </SafeAreaView>
+    );
+  }
+
+  if (currentStep && !stepLocal) {
+    return (
+      <View style={styles.centered}>
+        <Text style={styles.muted}>Wczytywanie kroku…</Text>
+      </View>
     );
   }
 

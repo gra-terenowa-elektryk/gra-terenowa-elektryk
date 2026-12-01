@@ -1,0 +1,151 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-section);
+}
+
+.pageHeader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+}
+
+.lead {
+  margin: 0;
+  color: var(--forest-muted);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-stack);
+  padding: var(--space-200);
+  background: var(--oat-raised);
+  border: 1px solid var(--oat-line);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-raised);
+}
+
+.sectionTitle {
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+.filterForm,
+.createForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-stack);
+  max-width: 32rem;
+}
+
+.fieldBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-50);
+}
+
+.selectLabel {
+  font-size: var(--text-label);
+  font-weight: 500;
+  color: var(--color-forest);
+}
+
+.select {
+  min-height: var(--space-600);
+  padding: var(--space-100) var(--space-200);
+  font-family: var(--font-ui);
+  font-size: var(--text-body);
+  color: var(--color-forest);
+  background: var(--oat-sunken);
+  border: 1px solid var(--oat-line);
+  border-radius: var(--radius-control);
+}
+
+.select:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.filterActions {
+  display: flex;
+  gap: var(--gap-inline);
+}
+
+.gameList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+}
+
+.gameRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-150) var(--space-200);
+  padding: var(--space-150) var(--space-200);
+  background: var(--color-oat);
+  border: 1px solid var(--oat-line);
+  border-radius: var(--radius-control);
+}
+
+.gameMain {
+  flex: 1 1 12rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-100);
+}
+
+.gameTitle {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.gameTitle:hover {
+  text-decoration: underline;
+}
+
+.gameTitle:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.statusBadge {
+  font-size: var(--text-label);
+  color: var(--forest-muted);
+}
+
+.gameMeta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-50);
+  font-size: var(--text-label);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--forest-muted);
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-inline);
+}
+
+.rowActions a {
+  text-decoration: none;
+}
+
+.listError {
+  margin: 0;
+  color: var(--color-tomato);
+}

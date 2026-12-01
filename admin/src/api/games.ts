@@ -1,0 +1,36 @@
+import { apiFetch } from './client';
+import type { Game, GameCreateBody, GameListResponse, GameStatus } from './types';
+
+export type ListGamesParams = {
+  status?: GameStatus;
+  q?: string;
+  page?: number;
+  per_page?: number;
+};
+
+export async function listGames(
+  params: ListGamesParams = {},
+): Promise<GameListResponse> {
+  const search = new URLSearchParams();
+  if (params.status) {
+    search.set('status', params.status);
+  }
+  if (params.q) {
+    search.set('q', params.q);
+  }
+  if (params.page) {
+    search.set('page', String(params.page));
+  }
+  if (params.per_page) {
+    search.set('per_page', String(params.per_page));
+  }
+  const query = search.toString();
+  return apiFetch<GameListResponse>(`/games${query ? `?${query}` : ''}`);
+}
+
+export async function createGame(body: GameCreateBody): Promise<Game> {
+  return apiFetch<Game>('/games', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}

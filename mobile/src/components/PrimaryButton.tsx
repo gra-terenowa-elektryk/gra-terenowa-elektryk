@@ -8,6 +8,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { colors, fonts, radius, space, typography } from '../theme/tokens';
+import { useReducedMotion } from '../theme/useReducedMotion';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 
@@ -50,6 +51,7 @@ function containerStyle(
   variant: ButtonVariant,
   pressed: boolean,
   disabled: boolean,
+  reduceMotion: boolean,
 ): StyleProp<ViewStyle>[] {
   const base: StyleProp<ViewStyle>[] = [
     styles.base,
@@ -57,11 +59,19 @@ function containerStyle(
   ];
   switch (variant) {
     case 'primary':
-      return [...base, styles.primary, pressed ? styles.primaryPressed : null];
+      return [
+        ...base,
+        styles.primary,
+        pressed && !reduceMotion ? styles.primaryPressed : null,
+      ];
     case 'secondary':
       return [...base, styles.secondary];
     case 'ghost':
-      return [...base, styles.ghost, pressed ? styles.ghostPressed : null];
+      return [
+        ...base,
+        styles.ghost,
+        pressed && !reduceMotion ? styles.ghostPressed : null,
+      ];
     default: {
       const _exhaustive: never = variant;
       return _exhaustive;
@@ -76,12 +86,15 @@ export function PrimaryButton({
   disabled,
   ...rest
 }: PrimaryButtonProps) {
+  const reduceMotion = useReducedMotion();
   const isDisabled = Boolean(disabled || loading);
   return (
     <Pressable
       accessibilityRole="button"
       disabled={isDisabled}
-      style={({ pressed }) => containerStyle(variant, pressed, isDisabled)}
+      style={({ pressed }) =>
+        containerStyle(variant, pressed, isDisabled, reduceMotion)
+      }
       {...rest}
     >
       {loading ? (

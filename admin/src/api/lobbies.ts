@@ -1,41 +1,17 @@
 import { apiFetch } from './client';
+import type {
+  LobbyDetailSchema,
+  LobbyListItem,
+  LobbySchema,
+  LobbySchemaStatus,
+  TeamAdminSchema,
+} from './model';
 
-export type LobbyStatus = 'waiting' | 'active' | 'finished';
-
-export type Lobby = {
-  id: string;
-  game_id: string;
-  join_code: string;
-  status: LobbyStatus;
-  created_at: string;
-  started_at: string | null;
-  finished_at: string | null;
-};
-
-export type LobbyListItem = Lobby & {
-  team_count: number;
-};
-
-export type LobbyDetail = Lobby & {
-  team_count: number;
-  active_team_count: number;
-  finished_team_count: number;
-};
-
-export type TeamAdmin = {
-  id: string;
-  team_name: string;
-  origin: 'resident' | 'visitor';
-  points_to_visit: number;
-  status: 'active' | 'kicked' | 'blocked';
-  play_status: 'lobby' | 'ready' | 'playing' | 'finished';
-  score: number;
-  current_index: number;
-  last_synced_at: string | null;
-  joined_at: string;
-  route: string[];
-  current_clues_used: number;
-};
+export type LobbyStatus = LobbySchemaStatus;
+export type Lobby = LobbySchema;
+export type { LobbyListItem };
+export type LobbyDetail = LobbyDetailSchema;
+export type TeamAdmin = TeamAdminSchema;
 
 export async function listGameLobbies(
   gameId: string,
@@ -74,7 +50,9 @@ export async function finishLobby(lobbyId: string): Promise<Lobby> {
 }
 
 export async function listLobbyTeams(lobbyId: string): Promise<TeamAdmin[]> {
-  const res = await apiFetch<{ data: TeamAdmin[] }>(`/lobbies/${lobbyId}/teams`);
+  const res = await apiFetch<{ data: TeamAdmin[] }>(
+    `/lobbies/${lobbyId}/teams`,
+  );
   return res.data;
 }
 

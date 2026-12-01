@@ -1,33 +1,12 @@
 import { apiFetch } from './client';
+import type {
+  SubmissionAdminSchema,
+  SubmissionListResponse,
+  SubmissionReviewAccept,
+  SubmissionReviewReject,
+} from './model';
 
-export type SubmissionAdmin = {
-  id: string;
-  team_id: string;
-  team_name: string;
-  checkpoint_id: string;
-  checkpoint_name: string;
-  task_id: string | null;
-  task_prompt: string | null;
-  task_type: string | null;
-  kind: string;
-  verification_status: string;
-  photo_url: string | null;
-  photo_content_type: string | null;
-  points_awarded: number;
-  review_note: string;
-  submitted_at: string;
-  reviewed_at: string | null;
-};
-
-export type SubmissionListResponse = {
-  data: SubmissionAdmin[];
-  meta: {
-    page: number;
-    per_page: number;
-    total: number;
-    total_pages: number;
-  };
-};
+export type SubmissionAdmin = SubmissionAdminSchema;
 
 export async function listPendingPhotoSubmissions(
   lobbyId: string,
@@ -35,12 +14,14 @@ export async function listPendingPhotoSubmissions(
   const res = await apiFetch<SubmissionListResponse>(
     `/lobbies/${lobbyId}/submissions?verification_status=pending&kind=task&per_page=100`,
   );
-  return res.data.filter((row) => row.task_type === 'photo_upload' && row.photo_url);
+  return res.data.filter(
+    (row) => row.task_type === 'photo_upload' && row.photo_url,
+  );
 }
 
 export async function acceptSubmission(
   submissionId: string,
-  body: { points_awarded?: number; review_note?: string } = {},
+  body: SubmissionReviewAccept = {},
 ): Promise<SubmissionAdmin> {
   return apiFetch<SubmissionAdmin>(`/submissions/${submissionId}/accept`, {
     method: 'POST',
@@ -52,9 +33,10 @@ export async function rejectSubmission(
   submissionId: string,
   reviewNote = '',
 ): Promise<SubmissionAdmin> {
+  const body: SubmissionReviewReject = { review_note: reviewNote };
   return apiFetch<SubmissionAdmin>(`/submissions/${submissionId}/reject`, {
     method: 'POST',
-    body: JSON.stringify({ review_note: reviewNote }),
+    body: JSON.stringify(body),
   });
 }
 

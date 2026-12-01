@@ -7,7 +7,10 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { ApiError } from '../api/client';
 import { joinTeam, type JoinBody } from '../api/teams';
 import { PrimaryButton } from '../components/PrimaryButton';
@@ -20,6 +23,7 @@ type JoinScreenProps = {
 };
 
 export function JoinScreen({ onJoined }: JoinScreenProps) {
+  const insets = useSafeAreaInsets();
   const [joinCode, setJoinCode] = useState('');
   const [teamName, setTeamName] = useState('');
   const [origin, setOrigin] = useState<JoinBody['origin']>('resident');
@@ -87,12 +91,14 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={space[200]}
       >
         <ScrollView
+          style={styles.scrollFlex}
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
         >
@@ -132,6 +138,13 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
             onChangeText={setPoints}
             error={fieldErrors.points_to_visit}
           />
+        </ScrollView>
+        <View
+          style={[
+            styles.ctaBar,
+            { paddingBottom: Math.max(insets.bottom, space[200]) },
+          ]}
+        >
           {formError ? (
             <Text style={styles.formError} accessibilityLiveRegion="polite">
               {formError}
@@ -142,7 +155,7 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
             loading={loading}
             onPress={() => void handleSubmit()}
           />
-        </ScrollView>
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -156,9 +169,19 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
+  scrollFlex: { flex: 1 },
   scroll: {
     padding: space[300],
-    gap: space[300],
+    gap: space[200],
+    paddingBottom: space[300],
+  },
+  ctaBar: {
+    backgroundColor: colors.oatRaised,
+    borderTopWidth: 1,
+    borderTopColor: colors.oatLine,
+    paddingHorizontal: space[300],
+    paddingTop: space[200],
+    gap: space[150],
   },
   title: {
     fontSize: typography.title,

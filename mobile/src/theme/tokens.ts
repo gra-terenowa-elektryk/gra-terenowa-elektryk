@@ -19,6 +19,7 @@ export const space = {
   400: 32,
   500: 40,
   600: 48,
+  800: 64,
 } as const;
 
 export const radius = {
@@ -26,7 +27,10 @@ export const radius = {
 } as const;
 
 export const typography = {
+  hero: 32,
   title: 22,
   body: 16,
   label: 14,
 } as const;
+
+export const tabularNums = { fontVariant: ['tabular-nums'] as const };

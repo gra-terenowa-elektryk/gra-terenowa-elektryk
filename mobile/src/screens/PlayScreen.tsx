@@ -49,7 +49,7 @@ import { flushOutbox } from '../outbox/flush';
 import { appendOutbox, hasPendingOutbox, loadOutbox } from '../outbox/store';
 import { loadGamePack, saveGamePack } from '../storage/auth';
 import { persistPhoto } from '../storage/photos';
-import { colors, space, typography } from '../theme/tokens';
+import { colors, space, tabularNums, typography } from '../theme/tokens';
 
 type PlayScreenProps = {
   token: string;
@@ -592,10 +592,14 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
   if (finishResult) {
     return (
       <SafeAreaView style={styles.safe}>
-        <View style={styles.centerBlock}>
-          <Text style={styles.title}>Koniec gry</Text>
-          <Text style={styles.body}>
-            Oficjalny wynik: {finishResult.score} pkt · miejsce {finishResult.place}
+        <View style={styles.finishHero}>
+          <Text style={styles.finishTitle}>Koniec gry</Text>
+          <Text style={styles.finishLabel}>Oficjalny wynik</Text>
+          <Text style={[styles.finishScoreOfficial, tabularNums]}>
+            {finishResult.score} pkt
+          </Text>
+          <Text style={[styles.finishPlace, tabularNums]}>
+            Miejsce {finishResult.place}
           </Text>
         </View>
       </SafeAreaView>
@@ -606,11 +610,17 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
     return (
       <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
         <View style={styles.endScroll}>
-          <Text style={styles.title}>Wszystkie punkty zamknięte</Text>
-          <Text style={styles.muted}>
-            Wynik lokalny: {localScore} pkt
-            {pendingOutbox ? ' — skrzynka ma niewysłane wpisy.' : ''}
+          <Text style={styles.finishTitle}>Wszystkie punkty zamknięte</Text>
+          <Text style={styles.finishLabel}>Wynik lokalny</Text>
+          <Text style={[styles.finishScoreLocal, tabularNums]}>
+            {localScore} pkt
           </Text>
+          <Text style={styles.muted}>
+            Finish nie zwrócił jeszcze 200 — wyślij grę, gdy skrzynka jest pusta.
+          </Text>
+          {pendingOutbox ? (
+            <Text style={styles.localHint}>Skrzynka ma niewysłane wpisy.</Text>
+          ) : null}
           <PrimaryButton
             label="Synchronizuj"
             variant="secondary"
@@ -722,9 +732,9 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
       >
         <View style={styles.scoreBar}>
           <Text style={styles.scoreLabel}>Wynik lokalny</Text>
-          <Text style={styles.scoreValue}>{localScore}</Text>
+          <Text style={[styles.scoreValue, tabularNums]}>{localScore}</Text>
           {officialRow ? (
-            <Text style={styles.muted}>
+            <Text style={[styles.muted, tabularNums]}>
               Oficjalnie: {officialRow.score} pkt
               {officialPlace ? ` · miejsce ${officialPlace}` : ''}
             </Text>
@@ -991,9 +1001,11 @@ const styles = StyleSheet.create({
   },
   endScroll: {
     flex: 1,
-    padding: space[300],
+    paddingHorizontal: space[300],
+    paddingVertical: space[800],
     gap: space[200],
     justifyContent: 'center',
+    alignItems: 'center',
   },
   ctaBar: {
     backgroundColor: colors.oatRaised,
@@ -1014,6 +1026,43 @@ const styles = StyleSheet.create({
     padding: space[300],
     gap: space[200],
     justifyContent: 'center',
+  },
+  finishHero: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: space[300],
+    paddingVertical: space[800],
+    gap: space[200],
+  },
+  finishTitle: {
+    fontSize: typography.hero,
+    fontWeight: '700',
+    color: colors.forest,
+    textAlign: 'center',
+  },
+  finishLabel: {
+    fontSize: typography.label,
+    color: colors.forestMuted,
+    textAlign: 'center',
+  },
+  finishScoreOfficial: {
+    fontSize: typography.hero,
+    fontWeight: '700',
+    color: colors.forest,
+    textAlign: 'center',
+  },
+  finishScoreLocal: {
+    fontSize: typography.hero,
+    fontWeight: '700',
+    color: colors.tomato,
+    textAlign: 'center',
+  },
+  finishPlace: {
+    fontSize: typography.title,
+    fontWeight: '600',
+    color: colors.forest,
+    textAlign: 'center',
   },
   scoreBar: {
     backgroundColor: colors.oatRaised,

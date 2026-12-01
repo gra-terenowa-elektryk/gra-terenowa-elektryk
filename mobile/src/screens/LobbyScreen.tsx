@@ -18,6 +18,7 @@ import {
 import { PrimaryButton } from '../components/PrimaryButton';
 import { TextField } from '../components/TextField';
 import { clearAccessToken, saveGamePack } from '../storage/auth';
+import { connectTeamSocket } from '../realtime/teamSocket';
 import { colors, space, typography } from '../theme/tokens';
 
 type LobbyScreenProps = {
@@ -64,6 +65,24 @@ export function LobbyScreen({ token, onPlayReady, onKicked }: LobbyScreenProps) 
     }, POLL_MS);
     return () => clearInterval(id);
   }, [load]);
+
+  useEffect(() => {
+    const disconnect = connectTeamSocket(
+      token,
+      (envelope) => {
+        if (
+          envelope.event === 'lobby.started' ||
+          envelope.event === 'lobby.finished'
+        ) {
+          void load();
+        }
+      },
+      () => {
+        void onKicked();
+      },
+    );
+    return disconnect;
+  }, [token, load, onKicked]);
 
   const canEdit =
     session &&

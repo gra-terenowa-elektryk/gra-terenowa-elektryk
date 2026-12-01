@@ -4,10 +4,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from tortoise.contrib.fastapi import register_tortoise
 
-from app.config import DATABASE_URL
-from app.routers import checkpoints, games, lobbies, tasks
+from app.config import DATABASE_URL, UPLOAD_DIR
+from app.routers import checkpoints, games, lobbies, submissions, tasks, uploads
 
 app = FastAPI(title="Gra terenowa")
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 register_tortoise(
     app,
@@ -77,3 +78,6 @@ app.include_router(checkpoints.router, prefix="/api/v1")
 app.include_router(tasks.router, prefix="/api/v1")
 app.include_router(lobbies.games_router, prefix="/api/v1")
 app.include_router(lobbies.lobby_router, prefix="/api/v1")
+app.include_router(submissions.lobby_submissions_router, prefix="/api/v1")
+app.include_router(submissions.submission_actions_router, prefix="/api/v1")
+app.include_router(uploads.router, prefix="/api/v1")

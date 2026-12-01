@@ -60,6 +60,14 @@ class TeamStep(Model):
     updated_at = fields.DatetimeField(auto_now=True)
 
 
+class UploadedFile(Model):
+    id = fields.UUIDField(pk=True)
+    content_type = fields.CharField(max_length=128)
+    storage_name = fields.CharField(max_length=256)
+    byte_size = fields.IntField(default=0)
+    created_at = fields.DatetimeField(auto_now_add=True)
+
+
 class Submission(Model):
     id = fields.UUIDField(pk=True)
     team = fields.ForeignKeyField("models.Team", related_name="submissions")
@@ -68,9 +76,20 @@ class Submission(Model):
     kind = fields.CharField(max_length=16, default="task")
     client_submission_id = fields.UUIDField()
     captured_at = fields.DatetimeField()
+    answer_text = fields.TextField(null=True)
+    selected_option_ids = fields.JSONField(null=True)
+    matches = fields.JSONField(null=True)
+    clue_index = fields.IntField(null=True)
+    photo_file_id = fields.UUIDField(null=True)
+    photo_content_type = fields.CharField(max_length=128, null=True)
+    photo_byte_size = fields.IntField(null=True)
+    client_lat = fields.FloatField(default=0.0)
+    client_lng = fields.FloatField(default=0.0)
     verification_status = fields.CharField(max_length=16, default="pending")
     points_awarded = fields.IntField(default=0)
+    review_note = fields.TextField(default="")
     submitted_at = fields.DatetimeField(auto_now_add=True)
+    reviewed_at = fields.DatetimeField(null=True)
 
 
 class Checkpoint(Model):

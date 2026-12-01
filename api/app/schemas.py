@@ -213,3 +213,38 @@ class TeamAdminSchema(BaseModel):
 
 class TeamAdminListResponse(BaseModel):
     data: list[TeamAdminSchema]
+
+
+class SubmissionAdminSchema(BaseModel):
+    id: UUID
+    team_id: UUID
+    team_name: str
+    checkpoint_id: UUID
+    checkpoint_name: str
+    task_id: UUID | None
+    task_prompt: str | None
+    task_type: str | None
+    kind: str
+    verification_status: Literal[
+        "pending", "accepted", "rejected", "auto_accepted"
+    ]
+    photo_url: str | None
+    photo_content_type: str | None
+    points_awarded: int
+    review_note: str
+    submitted_at: datetime
+    reviewed_at: datetime | None
+
+
+class SubmissionListResponse(BaseModel):
+    data: list[SubmissionAdminSchema]
+    meta: PaginationMeta
+
+
+class SubmissionReviewAccept(BaseModel):
+    points_awarded: int | None = Field(default=None, ge=0)
+    review_note: str = Field(default="", max_length=2000)
+
+
+class SubmissionReviewReject(BaseModel):
+    review_note: str = Field(default="", max_length=2000)

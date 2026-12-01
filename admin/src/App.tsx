@@ -3,7 +3,8 @@ import { PanelLayout } from './components/PanelLayout';
 import { CheckpointFormPage } from './pages/CheckpointFormPage';
 import { GameEditorPage } from './pages/GameEditorPage';
 import { GamesListPage } from './pages/GamesListPage';
-import { PlaceholderPage } from './pages/PlaceholderPage';
+import { GameLobbiesPage } from './pages/GameLobbiesPage';
+import { LobbyDetailPage } from './pages/LobbyDetailPage';
 
 export default function App() {
   return (
@@ -19,11 +20,10 @@ export default function App() {
             path="games/:gameId/editor/checkpoints/:checkpointId"
             element={<CheckpointFormPage />}
           />
+          <Route path="games/:gameId/lobbies" element={<GameLobbiesPage />} />
           <Route
-            path="games/:gameId/lobbies"
-            element={
-              <PlaceholderPage title="Lobby" specSection="04-panel-admina — Lobby" />
-            }
+            path="games/:gameId/lobbies/:lobbyId"
+            element={<LobbyDetailPage />}
           />
         </Route>
       </Routes>

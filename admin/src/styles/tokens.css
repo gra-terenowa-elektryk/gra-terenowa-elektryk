@@ -1,0 +1,54 @@
+:root {
+  --color-oat: #eee5d4;
+  --color-forest: #1d4a35;
+  --color-tomato: #f2462e;
+
+  --oat-raised: #f2eadc;
+  --oat-sunken: #e6ddcc;
+  --oat-line: rgba(29, 74, 53, 0.18);
+
+  --on-oat: var(--color-forest);
+  --forest-muted: rgba(29, 74, 53, 0.72);
+  --on-tomato: #ffffff;
+  --tomato-pressed: #c73622;
+
+  --space-50: 4px;
+  --space-100: 8px;
+  --space-150: 12px;
+  --space-200: 16px;
+  --space-300: 24px;
+  --space-400: 32px;
+  --space-500: 40px;
+  --space-600: 48px;
+  --space-800: 64px;
+
+  --padding-page: var(--space-200);
+  --gap-stack: var(--space-300);
+  --gap-inline: var(--space-100);
+  --gap-section: var(--space-400);
+
+  --radius-control: 8px;
+  --font-ui: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --text-body: 16px;
+  --text-label: 14px;
+  --text-title: 24px;
+  --text-hero: 32px;
+
+  --shadow-raised: 0 1px 3px rgba(29, 74, 53, 0.12);
+  --focus-ring: 2px solid var(--color-forest);
+  --focus-offset: 2px;
+}
+
+@media (min-width: 600px) {
+  :root {
+    --padding-page: var(--space-300);
+  }
+}
+
+@media (min-width: 840px) {
+  :root {
+    --padding-page: var(--space-300);
+  }
+}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useAppFonts } from './src/theme/useAppFonts';
 import { JoinScreen } from './src/screens/JoinScreen';
 import {
   ExcludedScreen,
@@ -15,6 +16,7 @@ import { colors } from './src/theme/tokens';
 type AppPhase = 'boot' | 'join' | 'lobby' | 'play' | 'excluded';
 
 export default function App() {
+  const fontsLoaded = useAppFonts();
   const [phase, setPhase] = useState<AppPhase>('boot');
   const [token, setToken] = useState<string | null>(null);
   const [exclusionReason, setExclusionReason] =
@@ -32,8 +34,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!fontsLoaded) {
+      return;
+    }
     void boot();
-  }, [boot]);
+  }, [boot, fontsLoaded]);
 
   const handleExcluded = useCallback((reason: ExclusionReason) => {
     void clearAccessToken();
@@ -45,12 +50,12 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      {phase === 'boot' ? (
+      {!fontsLoaded || phase === 'boot' ? (
         <View style={{ flex: 1, justifyContent: 'center', backgroundColor: colors.oat }}>
           <ActivityIndicator color={colors.forest} size="large" />
         </View>
       ) : null}
-      {phase === 'join' ? (
+      {fontsLoaded && phase === 'join' ? (
         <JoinScreen
           onJoined={(accessToken) => {
             setToken(accessToken);
@@ -58,17 +63,17 @@ export default function App() {
           }}
         />
       ) : null}
-      {phase === 'lobby' && token ? (
+      {fontsLoaded && phase === 'lobby' && token ? (
         <LobbyScreen
           token={token}
           onPlayReady={() => setPhase('play')}
           onExcluded={handleExcluded}
         />
       ) : null}
-      {phase === 'play' && token ? (
+      {fontsLoaded && phase === 'play' && token ? (
         <PlayScreen token={token} onExcluded={handleExcluded} />
       ) : null}
-      {phase === 'excluded' ? (
+      {fontsLoaded && phase === 'excluded' ? (
         <ExcludedScreen
           reason={exclusionReason}
           onLeave={() => setPhase('join')}

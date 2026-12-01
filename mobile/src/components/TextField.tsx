@@ -1,5 +1,5 @@
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
-import { colors, radius, space, typography } from '../theme/tokens';
+import { colors, fonts, radius, space, typography } from '../theme/tokens';
 
 type TextFieldProps = TextInputProps & {
   label: string;
@@ -31,8 +31,8 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: typography.label,
+    fontFamily: fonts.sansSemi,
     color: colors.forest,
-    fontWeight: '500',
   },
   input: {
     minHeight: space[600],
@@ -42,6 +42,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.oatSunken,
     paddingHorizontal: space[200],
     fontSize: typography.body,
+    fontFamily: fonts.sans,
     color: colors.forest,
   },
   inputError: {
@@ -49,6 +50,7 @@ const styles = StyleSheet.create({
   },
   error: {
     fontSize: typography.label,
+    fontFamily: fonts.sans,
     color: colors.tomato,
   },
 });

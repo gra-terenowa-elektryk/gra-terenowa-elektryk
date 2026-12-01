@@ -4,6 +4,7 @@ import * as Location from 'expo-location';
 import NetInfo from '@react-native-community/netinfo';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -49,7 +50,7 @@ import { flushOutbox } from '../outbox/flush';
 import { appendOutbox, hasPendingOutbox, loadOutbox } from '../outbox/store';
 import { loadGamePack, saveGamePack } from '../storage/auth';
 import { persistPhoto } from '../storage/photos';
-import { colors, space, tabularNums, typography } from '../theme/tokens';
+import { colors, fonts, space, tabularNums, typography } from '../theme/tokens';
 
 type PlayScreenProps = {
   token: string;
@@ -535,6 +536,24 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
     void syncBox();
   }
 
+  function confirmSkipTasks(step: GamePackStep) {
+    const skipCost = Number(scoring.task_skip_cost ?? 0);
+    Alert.alert(
+      'Pomiń zadania?',
+      `Nierozwiązane zadania tego punktu zostaną zamknięte. Kara: ${skipCost} pkt.`,
+      [
+        { text: 'Anuluj', style: 'cancel' },
+        {
+          text: 'Pomiń zadania',
+          style: 'destructive',
+          onPress: () => {
+            void handleSkipTasks(step);
+          },
+        },
+      ],
+    );
+  }
+
   async function handleSkipTasks(step: GamePackStep) {
     setBusy(true);
     const clientId = Crypto.randomUUID();
@@ -942,8 +961,8 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
         !local.tasksSkipped ? (
           <PrimaryButton
             label="Pomiń zadania"
-            variant="secondary"
-            onPress={() => void handleSkipTasks(currentStep)}
+            variant="ghost"
+            onPress={() => confirmSkipTasks(currentStep)}
           />
         ) : null}
 
@@ -1037,30 +1056,31 @@ const styles = StyleSheet.create({
   },
   finishTitle: {
     fontSize: typography.hero,
-    fontWeight: '700',
+    fontFamily: fonts.sansBold,
     color: colors.forest,
     textAlign: 'center',
   },
   finishLabel: {
     fontSize: typography.label,
+    fontFamily: fonts.sans,
     color: colors.forestMuted,
     textAlign: 'center',
   },
   finishScoreOfficial: {
     fontSize: typography.hero,
-    fontWeight: '700',
+    fontFamily: fonts.monoSemi,
     color: colors.forest,
     textAlign: 'center',
   },
   finishScoreLocal: {
     fontSize: typography.hero,
-    fontWeight: '700',
+    fontFamily: fonts.monoSemi,
     color: colors.tomato,
     textAlign: 'center',
   },
   finishPlace: {
     fontSize: typography.title,
-    fontWeight: '600',
+    fontFamily: fonts.monoSemi,
     color: colors.forest,
     textAlign: 'center',
   },
@@ -1076,26 +1096,54 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: space[100],
   },
-  scoreLabel: { color: colors.forestMuted, fontSize: typography.label },
+  scoreLabel: {
+    color: colors.forestMuted,
+    fontSize: typography.label,
+    fontFamily: fonts.sans,
+  },
   scoreValue: {
     color: colors.forest,
     fontSize: typography.title,
-    fontWeight: '700',
+    fontFamily: fonts.monoSemi,
   },
-  localHint: { color: colors.tomato, fontSize: typography.label, width: '100%' },
+  localHint: {
+    color: colors.tomato,
+    fontSize: typography.label,
+    fontFamily: fonts.sans,
+    width: '100%',
+  },
   localNote: {
     color: colors.forestMuted,
     fontSize: typography.label,
+    fontFamily: fonts.sans,
     width: '100%',
   },
-  stepMeta: { color: colors.forestMuted, fontSize: typography.label },
-  clue: { color: colors.forest, fontSize: typography.body, lineHeight: 22 },
-  body: { color: colors.forest, fontSize: typography.body, lineHeight: 22 },
-  reveal: { color: colors.forest, fontSize: typography.label },
+  stepMeta: {
+    color: colors.forestMuted,
+    fontSize: typography.label,
+    fontFamily: fonts.sans,
+  },
+  clue: {
+    color: colors.forest,
+    fontSize: typography.body,
+    fontFamily: fonts.sans,
+    lineHeight: 22,
+  },
+  body: {
+    color: colors.forest,
+    fontSize: typography.body,
+    fontFamily: fonts.sans,
+    lineHeight: 22,
+  },
+  reveal: {
+    color: colors.forest,
+    fontSize: typography.label,
+    fontFamily: fonts.mono,
+  },
   section: { gap: space[200] },
   sectionTitle: {
     fontSize: typography.body,
-    fontWeight: '600',
+    fontFamily: fonts.sansSemi,
     color: colors.forest,
   },
   row: { flexDirection: 'row', gap: space[200] },
@@ -1103,15 +1151,23 @@ const styles = StyleSheet.create({
   matchRow: { gap: space[100] },
   matchLeft: {
     fontSize: typography.label,
-    fontWeight: '600',
+    fontFamily: fonts.sansSemi,
     color: colors.forest,
   },
   matchOptions: { gap: space[50] },
   title: {
     fontSize: typography.title,
-    fontWeight: '700',
+    fontFamily: fonts.sansBold,
     color: colors.forest,
   },
-  muted: { color: colors.forestMuted, fontSize: typography.label },
-  error: { color: colors.tomato, fontSize: typography.label },
+  muted: {
+    color: colors.forestMuted,
+    fontSize: typography.label,
+    fontFamily: fonts.sans,
+  },
+  error: {
+    color: colors.tomato,
+    fontSize: typography.label,
+    fontFamily: fonts.sans,
+  },
 });

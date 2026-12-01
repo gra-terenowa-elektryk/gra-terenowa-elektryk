@@ -4,14 +4,70 @@ import {
   StyleSheet,
   Text,
   type PressableProps,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
-import { colors, radius, space, typography } from '../theme/tokens';
+import { colors, fonts, radius, space, typography } from '../theme/tokens';
+
+type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 
 type PrimaryButtonProps = PressableProps & {
   label: string;
-  variant?: 'primary' | 'secondary';
+  variant?: ButtonVariant;
   loading?: boolean;
 };
+
+function indicatorColor(variant: ButtonVariant): string {
+  switch (variant) {
+    case 'primary':
+      return colors.onTomato;
+    case 'secondary':
+    case 'ghost':
+      return colors.forest;
+    default: {
+      const _exhaustive: never = variant;
+      return _exhaustive;
+    }
+  }
+}
+
+function labelStyle(variant: ButtonVariant) {
+  switch (variant) {
+    case 'primary':
+      return styles.onPrimary;
+    case 'secondary':
+      return styles.onSecondary;
+    case 'ghost':
+      return styles.onGhost;
+    default: {
+      const _exhaustive: never = variant;
+      return _exhaustive;
+    }
+  }
+}
+
+function containerStyle(
+  variant: ButtonVariant,
+  pressed: boolean,
+  disabled: boolean,
+): StyleProp<ViewStyle>[] {
+  const base: StyleProp<ViewStyle>[] = [
+    styles.base,
+    disabled ? styles.disabled : null,
+  ];
+  switch (variant) {
+    case 'primary':
+      return [...base, styles.primary, pressed ? styles.primaryPressed : null];
+    case 'secondary':
+      return [...base, styles.secondary];
+    case 'ghost':
+      return [...base, styles.ghost, pressed ? styles.ghostPressed : null];
+    default: {
+      const _exhaustive: never = variant;
+      return _exhaustive;
+    }
+  }
+}
 
 export function PrimaryButton({
   label,
@@ -20,25 +76,18 @@ export function PrimaryButton({
   disabled,
   ...rest
 }: PrimaryButtonProps) {
-  const isPrimary = variant === 'primary';
+  const isDisabled = Boolean(disabled || loading);
   return (
     <Pressable
       accessibilityRole="button"
-      disabled={disabled || loading}
-      style={({ pressed }) => [
-        styles.base,
-        isPrimary ? styles.primary : styles.secondary,
-        (disabled || loading) && styles.disabled,
-        pressed && isPrimary && styles.primaryPressed,
-      ]}
+      disabled={isDisabled}
+      style={({ pressed }) => containerStyle(variant, pressed, isDisabled)}
       {...rest}
     >
       {loading ? (
-        <ActivityIndicator color={isPrimary ? colors.onTomato : colors.forest} />
+        <ActivityIndicator color={indicatorColor(variant)} />
       ) : (
-        <Text style={[styles.label, isPrimary ? styles.onPrimary : styles.onSecondary]}>
-          {label}
-        </Text>
+        <Text style={[styles.label, labelStyle(variant)]}>{label}</Text>
       )}
     </Pressable>
   );
@@ -63,17 +112,26 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.oatLine,
   },
+  ghost: {
+    backgroundColor: 'transparent',
+  },
+  ghostPressed: {
+    opacity: 0.72,
+  },
   disabled: {
     opacity: 0.55,
   },
   label: {
     fontSize: typography.body,
-    fontWeight: '600',
+    fontFamily: fonts.sansSemi,
   },
   onPrimary: {
     color: colors.onTomato,
   },
   onSecondary: {
+    color: colors.forest,
+  },
+  onGhost: {
     color: colors.forest,
   },
 });

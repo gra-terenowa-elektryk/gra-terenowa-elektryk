@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { colors, space, typography } from '../theme/tokens';
+import { colors, fonts, space, typography } from '../theme/tokens';
 
 export type ExclusionReason = 'kick' | 'block' | 'removed';
 
@@ -57,11 +57,12 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: typography.title,
-    fontWeight: '700',
+    fontFamily: fonts.sansBold,
     color: colors.forest,
   },
   body: {
     fontSize: typography.body,
+    fontFamily: fonts.sans,
     color: colors.forest,
     lineHeight: 22,
   },

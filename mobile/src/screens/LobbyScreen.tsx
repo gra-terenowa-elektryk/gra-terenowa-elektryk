@@ -23,7 +23,7 @@ import { TextField } from '../components/TextField';
 import { saveGamePack } from '../storage/auth';
 import { connectTeamSocket } from '../realtime/teamSocket';
 import type { ExclusionReason } from './ExcludedScreen';
-import { colors, space, typography } from '../theme/tokens';
+import { colors, fonts, space, typography } from '../theme/tokens';
 
 type LobbyScreenProps = {
   token: string;
@@ -264,11 +264,12 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: typography.title,
-    fontWeight: '700',
+    fontFamily: fonts.sansBold,
     color: colors.forest,
   },
   meta: {
     fontSize: typography.label,
+    fontFamily: fonts.sans,
     color: colors.forestMuted,
   },
   card: {
@@ -280,21 +281,24 @@ const styles = StyleSheet.create({
     gap: space[100],
   },
   cardTitle: {
-    fontWeight: '600',
+    fontFamily: fonts.sansSemi,
     color: colors.forest,
     fontSize: typography.body,
   },
   body: {
     color: colors.forest,
     fontSize: typography.body,
+    fontFamily: fonts.sans,
     lineHeight: 22,
   },
   hint: {
     color: colors.forestMuted,
     fontSize: typography.label,
+    fontFamily: fonts.sans,
   },
   error: {
     color: colors.tomato,
     fontSize: typography.label,
+    fontFamily: fonts.sans,
   },
 });

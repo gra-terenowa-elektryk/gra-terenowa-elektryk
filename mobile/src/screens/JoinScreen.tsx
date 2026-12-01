@@ -16,7 +16,7 @@ import { joinTeam, type JoinBody } from '../api/teams';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { TextField } from '../components/TextField';
 import { saveAccessToken } from '../storage/auth';
-import { colors, space, typography } from '../theme/tokens';
+import { colors, fonts, space, typography } from '../theme/tokens';
 
 type JoinScreenProps = {
   onJoined: (token: string) => void;
@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: typography.title,
-    fontWeight: '700',
+    fontFamily: fonts.sansBold,
     color: colors.forest,
     marginBottom: space[100],
   },
@@ -199,5 +199,6 @@ const styles = StyleSheet.create({
   formError: {
     color: colors.tomato,
     fontSize: typography.label,
+    fontFamily: fonts.sans,
   },
 });

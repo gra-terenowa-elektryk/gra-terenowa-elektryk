@@ -22,7 +22,8 @@
           "photosPermission": "Aplikacja zapisuje zdjęcia zadań do wysłania na serwer.",
           "cameraPermission": "Aplikacja robi zdjęcia do zadań na trasie."
         }
-      ]
+      ],
+      "expo-font"
     ],
     "android": {
       "adaptiveIcon": {

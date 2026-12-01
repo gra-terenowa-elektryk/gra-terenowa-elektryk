@@ -34,3 +34,11 @@ export const typography = {
 } as const;
 
 export const tabularNums = { fontVariant: ['tabular-nums'] as const };
+
+export const fonts = {
+  sans: 'IBMPlexSans_400Regular',
+  sansSemi: 'IBMPlexSans_600SemiBold',
+  sansBold: 'IBMPlexSans_700Bold',
+  mono: 'IBMPlexMono_400Regular',
+  monoSemi: 'IBMPlexMono_600SemiBold',
+} as const;

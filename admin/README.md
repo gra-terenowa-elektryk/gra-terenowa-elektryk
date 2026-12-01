@@ -1,32 +1,17 @@
-# React + TypeScript + Vite
+# Panel admina (Vite + React)
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+## Uruchomienie
 
-Currently, two official plugins are available:
+1. API na `http://127.0.0.1:8000` (`uvicorn` w `api/`).
+2. `npm install` → `npm run dev` (proxy `/api` → API).
+3. `VITE_ADMIN_TOKEN` (domyślnie `dev`) — nagłówek Bearer.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Kontrakt API (Orval)
 
-## React Compiler
+- `openapi.json` — zrzut schematu FastAPI (`npm run openapi:export` wywołuje `api/scripts/export_openapi.py`).
+- `npm run codegen` — regeneruje `src/api/model/*` i `src/api/generated/endpoints.ts`.
+- `npm run openapi:sync` — eksport + codegen.
+- Ręczne wywołania HTTP: `src/api/*.ts` + `apiFetch`. Mutator Orval: `src/api/orvalMutator.ts`.
+- Aliasy kompatybilności: `src/api/types.ts` (w tym `ApiError` spoza OpenAPI).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Po zmianie endpointów w API: uruchom `openapi:sync` i dostosuj cienkie wrappery, jeśli potrzeba.

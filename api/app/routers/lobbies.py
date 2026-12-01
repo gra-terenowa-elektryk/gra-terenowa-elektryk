@@ -13,6 +13,13 @@ from app.schemas import (
     TeamAdminSchema,
 )
 from app.services.join_code import generate_join_code
+from app.services.realtime import (
+    on_lobby_finished,
+    on_lobby_started,
+    on_team_blocked,
+    on_team_kicked,
+    on_team_removed,
+)
 from app.services.lobby_admin import (
     _utc_now,
     lobby_detail,
@@ -133,6 +140,7 @@ async def start_lobby(
     await lobby.save()
 
     await Team.filter(lobby_id=lobby.id, status="active").update(play_status="ready")
+    await on_lobby_started(lobby)
     return await lobby_to_schema(lobby)
 
 
@@ -155,6 +163,7 @@ async def finish_lobby(
     lobby.status = "finished"
     lobby.finished_at = _utc_now()
     await lobby.save()
+    await on_lobby_finished(lobby)
     return await lobby_to_schema(lobby)
 
 
@@ -200,6 +209,7 @@ async def kick_team(
         )
     team.status = "kicked"
     await team.save()
+    await on_team_kicked(team.id, lobby_id)
     return await team_to_admin(team)
 
 
@@ -225,6 +235,7 @@ async def block_team(
         )
     team.status = "blocked"
     await team.save()
+    await on_team_blocked(team.id, lobby_id)
     return await team_to_admin(team)
 
 
@@ -249,5 +260,6 @@ async def remove_team(
                 }
             },
         )
+    await on_team_removed(team.id, lobby_id)
     await team.delete()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

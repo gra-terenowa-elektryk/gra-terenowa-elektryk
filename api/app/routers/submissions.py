@@ -16,6 +16,7 @@ from app.schemas import (
     SubmissionReviewReject,
 )
 from app.services.submission_admin import submission_to_admin, team_ids_for_lobby
+from app.services.realtime import on_submission_reviewed
 from app.services.team_play import recompute_story_unlocked
 
 lobby_submissions_router = APIRouter(prefix="/lobbies", tags=["submissions"])
@@ -175,8 +176,16 @@ async def accept_submission(
         team_id=team.id,
         checkpoint_id=row.checkpoint_id,
     )
+    story_unlocked = False
     if step is not None:
-        await recompute_story_unlocked(team, step)
+        story_unlocked = await recompute_story_unlocked(team, step)
+
+    await on_submission_reviewed(
+        row,
+        team,
+        story_unlocked=story_unlocked,
+        review_note=body.review_note,
+    )
 
     return await submission_to_admin(row)
 
@@ -198,5 +207,13 @@ async def reject_submission(
     row.review_note = body.review_note
     row.reviewed_at = _utc_now()
     await row.save()
+
+    team = await Team.get(id=row.team_id)
+    await on_submission_reviewed(
+        row,
+        team,
+        story_unlocked=False,
+        review_note=body.review_note,
+    )
 
     return await submission_to_admin(row)

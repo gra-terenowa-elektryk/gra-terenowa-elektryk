@@ -44,6 +44,11 @@ from app.schemas import (
 from app.services.access_token import generate_access_token, hash_access_token
 from app.services.file_store import store_upload
 from app.services.letter_mask import mask_for_checkpoint
+from app.services.realtime import (
+    on_route_started,
+    on_submission_created,
+    on_team_joined,
+)
 from app.services.route_start import generate_route_for_team, persist_route
 from app.services.team_play import (
     assert_current_checkpoint,
@@ -158,6 +163,7 @@ async def join_team(body: TeamJoin) -> TeamSessionCreatedResponse:
         points_to_visit=body.points_to_visit,
         access_token_hash=hash_access_token(access_token),
     )
+    await on_team_joined(team, lobby)
     return await team_session_created(access_token, team, lobby)
 
 
@@ -265,6 +271,7 @@ async def start_route(team: Team = Depends(require_team)) -> GamePackResponse:
 
     await persist_route(team, route)
     await team.refresh_from_db()
+    await on_route_started(team, lobby.id)
     return await build_game_pack(team)
 
 
@@ -400,6 +407,7 @@ async def discover_checkpoint(
         verification_status=v_status,
         points_awarded=points,
     )
+    await on_submission_created(sub, team)
 
     return DiscoverResultResponse(
         data=DiscoverResultData(
@@ -490,6 +498,8 @@ async def request_clue(
         verification_status="auto_accepted",
         points_awarded=points,
     )
+    await team.refresh_from_db()
+    await on_submission_created(sub, team)
 
     cp = await Checkpoint.get(id=checkpoint_id)
     data = ClueResultData(
@@ -702,6 +712,7 @@ async def submit_task(
     story_unlocked = await recompute_story_unlocked(team, step)
     await team.refresh_from_db()
     await step.refresh_from_db()
+    await on_submission_created(sub, team, story_unlocked=story_unlocked)
 
     return TaskResultResponse(
         data=TaskResultData(
@@ -841,7 +852,7 @@ async def skip_checkpoint_tasks(
     await team.save()
     await _maybe_advance_index_after_skip(team, step)
 
-    await Submission.create(
+    sub = await Submission.create(
         team_id=team.id,
         checkpoint_id=checkpoint_id,
         kind="task",
@@ -851,6 +862,8 @@ async def skip_checkpoint_tasks(
         points_awarded=points,
         answer_text="__skip_tasks__",
     )
+    await team.refresh_from_db()
+    await on_submission_created(sub, team, story_unlocked=True)
 
     return SkipTasksResultResponse(
         data=SkipTasksResultData(

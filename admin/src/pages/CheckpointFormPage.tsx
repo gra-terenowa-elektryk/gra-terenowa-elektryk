@@ -10,6 +10,7 @@ import {
 import { HttpError } from '../api/client';
 import { Button } from '../components/Button';
 import { CheckpointMap } from '../components/CheckpointMap';
+import { CheckpointTasksPanel } from '../components/CheckpointTasksPanel';
 import { TextArea } from '../components/TextArea';
 import { TextField } from '../components/TextField';
 import { maskPreview } from '../utils/letterMask';
@@ -309,6 +310,14 @@ export function CheckpointFormPage() {
           />
         </div>
       </form>
+
+      {!isNew && checkpointId ? (
+        <CheckpointTasksPanel checkpointId={checkpointId} />
+      ) : (
+        <p className={styles.muted}>
+          Zadania dodasz po pierwszym zapisaniu punktu.
+        </p>
+      )}
     </div>
   );
 }

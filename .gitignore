@@ -7,6 +7,7 @@ __pycache__/
 .venv/
 api/.venv/
 api/db.sqlite3
+api/db.sqlite3-*
 venv/
 *.db
 .DS_Store

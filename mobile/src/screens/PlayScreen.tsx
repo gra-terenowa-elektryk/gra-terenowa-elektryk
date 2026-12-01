@@ -9,7 +9,10 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { ApiError } from '../api/client';
 import {
   fetchGamePack,
@@ -68,7 +71,15 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
+type StickyCta = {
+  label: string;
+  variant?: 'primary' | 'secondary';
+  disabled?: boolean;
+  onPress: () => void;
+};
+
 export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
+  const insets = useSafeAreaInsets();
   const [pack, setPack] = useState<GamePack | null>(null);
   const [localSteps, setLocalSteps] = useState<Record<string, StepLocalState>>(
     {},
@@ -593,8 +604,8 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
 
   if (!currentStep) {
     return (
-      <SafeAreaView style={styles.safe}>
-        <View style={styles.centerBlock}>
+      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+        <View style={styles.endScroll}>
           <Text style={styles.title}>Wszystkie punkty zamknięte</Text>
           <Text style={styles.muted}>
             Wynik lokalny: {localScore} pkt
@@ -606,9 +617,21 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
             loading={busy}
             onPress={() => void syncBox()}
           />
+        </View>
+        <View
+          style={[
+            styles.ctaBar,
+            { paddingBottom: Math.max(insets.bottom, space[200]) },
+          ]}
+        >
           {!isOnline ? (
             <Text style={styles.muted}>
               Do zakończenia gry potrzebny jest internet.
+            </Text>
+          ) : null}
+          {message ? (
+            <Text style={styles.error} accessibilityLiveRegion="polite">
+              {message}
             </Text>
           ) : null}
           <PrimaryButton
@@ -617,7 +640,6 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
             disabled={!isOnline}
             onPress={() => void handleFinish()}
           />
-          {message ? <Text style={styles.error}>{message}</Text> : null}
         </View>
       </SafeAreaView>
     );
@@ -650,9 +672,54 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
       ? leaderboard.findIndex((e) => e.team_id === pack.data.team.id) + 1
       : null;
 
+  let stickyCta: StickyCta | null = null;
+  if (storyVisible) {
+    stickyCta = {
+      label: 'Następny punkt',
+      onPress: () => {
+        void reload();
+      },
+    };
+  } else if (!discovered) {
+    stickyCta = {
+      label:
+        currentStep.confirm_by === 'gps' ? 'Lokalizuj' : 'Potwierdź',
+      onPress: () => {
+        void handleDiscover(currentStep);
+      },
+    };
+  } else if (activeTask) {
+    if (activeTask.task_type === 'photo_upload') {
+      stickyCta = {
+        label: 'Zrób zdjęcie',
+        onPress: () => {
+          void handlePhotoTask(currentStep, activeTask, false);
+        },
+      };
+    } else if (activeTask.task_type === 'gps_only') {
+      stickyCta = {
+        label: 'Lokalizuj',
+        onPress: () => {
+          void handleTask(currentStep, activeTask);
+        },
+      };
+    } else {
+      stickyCta = {
+        label: 'Wyślij odpowiedź',
+        onPress: () => {
+          void handleTask(currentStep, activeTask);
+        },
+      };
+    }
+  }
+
   return (
-    <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+      <ScrollView
+        style={styles.scrollFlex}
+        contentContainerStyle={styles.scroll}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.scoreBar}>
           <Text style={styles.scoreLabel}>Wynik lokalny</Text>
           <Text style={styles.scoreValue}>{localScore}</Text>
@@ -733,13 +800,6 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
                 onChangeText={setPlaceName}
               />
             ) : null}
-            <PrimaryButton
-              label={
-                currentStep.confirm_by === 'gps' ? 'Lokalizuj' : 'Potwierdź'
-              }
-              loading={busy}
-              onPress={() => void handleDiscover(currentStep)}
-            />
           </View>
         ) : null}
 
@@ -850,13 +910,6 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
                     {String(activeTask.task_config.hint)}
                   </Text>
                 ) : null}
-                <PrimaryButton
-                  label="Zrób zdjęcie"
-                  loading={busy}
-                  onPress={() =>
-                    void handlePhotoTask(currentStep, activeTask, false)
-                  }
-                />
                 {activeTask.task_config.allow_gallery !== false ? (
                   <PrimaryButton
                     label="Wybierz z galerii"
@@ -868,13 +921,7 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
                   />
                 ) : null}
               </>
-            ) : (
-              <PrimaryButton
-                label="Wyślij odpowiedź"
-                loading={busy}
-                onPress={() => void handleTask(currentStep, activeTask)}
-              />
-            )}
+            ) : null}
           </View>
         ) : null}
 
@@ -894,12 +941,6 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Notatka</Text>
             <Text style={styles.body}>{currentStep.story_text}</Text>
-            <PrimaryButton
-              label="Następny punkt"
-              onPress={async () => {
-                await reload();
-              }}
-            />
           </View>
         ) : null}
 
@@ -909,15 +950,59 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
           loading={busy}
           onPress={() => void syncBox()}
         />
-        {message ? <Text style={styles.error}>{message}</Text> : null}
+        {message && !stickyCta ? (
+          <Text style={styles.error} accessibilityLiveRegion="polite">
+            {message}
+          </Text>
+        ) : null}
       </ScrollView>
+      {stickyCta ? (
+        <View
+          style={[
+            styles.ctaBar,
+            { paddingBottom: Math.max(insets.bottom, space[200]) },
+          ]}
+        >
+          {message ? (
+            <Text style={styles.error} accessibilityLiveRegion="polite">
+              {message}
+            </Text>
+          ) : null}
+          <PrimaryButton
+            label={stickyCta.label}
+            variant={stickyCta.variant ?? 'primary'}
+            loading={busy}
+            disabled={stickyCta.disabled}
+            onPress={stickyCta.onPress}
+          />
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.oat },
-  scroll: { padding: space[300], gap: space[200] },
+  scrollFlex: { flex: 1 },
+  scroll: {
+    padding: space[300],
+    gap: space[200],
+    paddingBottom: space[400],
+  },
+  endScroll: {
+    flex: 1,
+    padding: space[300],
+    gap: space[200],
+    justifyContent: 'center',
+  },
+  ctaBar: {
+    backgroundColor: colors.oatRaised,
+    borderTopWidth: 1,
+    borderTopColor: colors.oatLine,
+    paddingHorizontal: space[300],
+    paddingTop: space[200],
+    gap: space[150],
+  },
   centered: {
     flex: 1,
     justifyContent: 'center',

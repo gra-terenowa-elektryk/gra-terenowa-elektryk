@@ -6,7 +6,10 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { ApiError } from '../api/client';
 import {
   fetchGamePack,
@@ -31,6 +34,7 @@ type LobbyScreenProps = {
 const POLL_MS = 5000;
 
 export function LobbyScreen({ token, onPlayReady, onExcluded }: LobbyScreenProps) {
+  const insets = useSafeAreaInsets();
   const [session, setSession] = useState<TeamSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -154,8 +158,12 @@ export function LobbyScreen({ token, onPlayReady, onExcluded }: LobbyScreenProps
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+      <ScrollView
+        style={styles.scrollFlex}
+        contentContainerStyle={styles.scroll}
+        keyboardShouldPersistTaps="handled"
+      >
         <Text style={styles.title}>{session.lobby.game_title}</Text>
         <Text style={styles.meta}>
           Status lobby: {session.lobby.status} · Drużyna: {session.team.play_status}
@@ -196,18 +204,34 @@ export function LobbyScreen({ token, onPlayReady, onExcluded }: LobbyScreenProps
         ) : null}
 
         {canStart ? (
-          <>
-            <Text style={styles.hint}>Lobby jest aktywne — możesz rozpocząć grę.</Text>
-            <PrimaryButton
-              label="Rozpocznij grę"
-              loading={starting}
-              onPress={() => void handleStart()}
-            />
-          </>
+          <Text style={styles.hint}>Lobby jest aktywne — możesz rozpocząć grę.</Text>
         ) : null}
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error && !canStart ? (
+          <Text style={styles.error} accessibilityLiveRegion="polite">
+            {error}
+          </Text>
+        ) : null}
       </ScrollView>
+      {canStart ? (
+        <View
+          style={[
+            styles.ctaBar,
+            { paddingBottom: Math.max(insets.bottom, space[200]) },
+          ]}
+        >
+          {error ? (
+            <Text style={styles.error} accessibilityLiveRegion="polite">
+              {error}
+            </Text>
+          ) : null}
+          <PrimaryButton
+            label="Rozpocznij grę"
+            loading={starting}
+            onPress={() => void handleStart()}
+          />
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -217,9 +241,19 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.oat,
   },
+  scrollFlex: { flex: 1 },
   scroll: {
     padding: space[300],
     gap: space[300],
+    paddingBottom: space[400],
+  },
+  ctaBar: {
+    backgroundColor: colors.oatRaised,
+    borderTopWidth: 1,
+    borderTopColor: colors.oatLine,
+    paddingHorizontal: space[300],
+    paddingTop: space[200],
+    gap: space[150],
   },
   centered: {
     flex: 1,

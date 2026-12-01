@@ -61,6 +61,41 @@
   font-weight: 600;
 }
 
+.rankList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+}
+
+.rankRow {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--space-100) var(--space-200);
+  align-items: baseline;
+  padding: var(--space-100) var(--space-150);
+  background: var(--color-oat);
+  border: 1px solid var(--oat-line);
+  border-radius: var(--radius-control);
+}
+
+.rankRow .muted {
+  grid-column: 2 / -1;
+}
+
+.rankPlace {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--color-forest);
+}
+
+.rankScore {
+  justify-self: end;
+  font-weight: 600;
+}
+
 .teamList {
   list-style: none;
   margin: 0;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import QRCode from 'react-qr-code';
 import {
@@ -84,6 +84,22 @@ export function LobbyDetailPage() {
     });
   }, [lobbyId, load]);
 
+  const rankedTeams = useMemo(() => {
+    return [...teams]
+      .filter((team) => team.status === 'active')
+      .sort((a, b) => {
+        if (b.score !== a.score) {
+          return b.score - a.score;
+        }
+        if (b.current_index !== a.current_index) {
+          return b.current_index - a.current_index;
+        }
+        return (
+          new Date(a.joined_at).getTime() - new Date(b.joined_at).getTime()
+        );
+      });
+  }, [teams]);
+
   async function runAction(action: () => Promise<void>) {
     setActionBusy(true);
     setError(null);
@@ -120,6 +136,8 @@ export function LobbyDetailPage() {
 
   const canStart = lobby.status === 'waiting' && lobby.active_team_count >= 1;
   const canFinish = lobby.status === 'active';
+  const showRanking =
+    lobby.status === 'active' || lobby.status === 'finished';
 
   return (
     <div className={styles.page}>
@@ -156,6 +174,31 @@ export function LobbyDetailPage() {
           {lobby.active_team_count} aktywnych)
         </p>
       </section>
+
+      {showRanking && rankedTeams.length > 0 ? (
+        <section className={styles.section} aria-labelledby="ranking-heading">
+          <h2 id="ranking-heading" className={styles.sectionTitle}>
+            Ranking
+          </h2>
+          <p className={styles.muted}>
+            Wynik z serwera; odświeża się przy zdarzeniach i co minutę.
+          </p>
+          <ol className={styles.rankList}>
+            {rankedTeams.map((team, index) => (
+              <li key={team.id} className={styles.rankRow}>
+                <span className={styles.rankPlace}>{index + 1}.</span>
+                <span className={styles.teamName}>{team.team_name}</span>
+                <span className={`${styles.mono} ${styles.rankScore}`}>
+                  {team.score} pkt
+                </span>
+                <span className={styles.muted}>
+                  krok {team.current_index} · {team.play_status}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
 
       <section className={styles.section} aria-labelledby="teams-heading">
         <h2 id="teams-heading" className={styles.sectionTitle}>

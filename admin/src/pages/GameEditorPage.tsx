@@ -239,16 +239,24 @@ export function GameEditorPage() {
         <h2 id="points-heading" className={styles.sectionTitle}>
           Punkty
         </h2>
+        <div className={styles.pointsToolbar}>
+          <Link to={`/games/${gameId}/editor/checkpoints/new`}>
+            <Button variant="primary">Dodaj punkt</Button>
+          </Link>
+        </div>
         {game.checkpoints.length === 0 ? (
-          <p className={styles.muted}>
-            Brak punktów. Formularz punktu i mapa Leaflet — w następnym kroku.
-          </p>
+          <p className={styles.muted}>Brak punktów — dodaj pierwszy punkt na trasie.</p>
         ) : (
           <ol className={styles.checkpointList}>
             {game.checkpoints.map((cp) => (
               <li key={cp.id} className={styles.checkpointRow}>
                 <span className={styles.order}>{cp.sort_order}.</span>
-                <span className={styles.placeName}>{cp.place_name}</span>
+                <Link
+                  to={`/games/${gameId}/editor/checkpoints/${cp.id}`}
+                  className={styles.placeName}
+                >
+                  {cp.place_name}
+                </Link>
                 <span className={styles.mono}>
                   {cp.tasks.length} zadań · promień {cp.radius_m} m
                 </span>

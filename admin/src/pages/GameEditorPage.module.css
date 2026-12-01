@@ -90,9 +90,24 @@
   color: var(--forest-muted);
 }
 
+.pointsToolbar {
+  display: flex;
+  gap: var(--gap-inline);
+}
+
+.pointsToolbar a {
+  text-decoration: none;
+}
+
 .placeName {
   font-weight: 500;
   flex: 1 1 8rem;
+  color: var(--color-forest);
+  text-decoration: none;
+}
+
+.placeName:hover {
+  text-decoration: underline;
 }
 
 .mono {

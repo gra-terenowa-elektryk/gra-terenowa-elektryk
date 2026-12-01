@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { PanelLayout } from './components/PanelLayout';
+import { CheckpointFormPage } from './pages/CheckpointFormPage';
 import { GameEditorPage } from './pages/GameEditorPage';
 import { GamesListPage } from './pages/GamesListPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
@@ -13,6 +14,10 @@ export default function App() {
           <Route
             path="games/:gameId/editor"
             element={<GameEditorPage />}
+          />
+          <Route
+            path="games/:gameId/editor/checkpoints/:checkpointId"
+            element={<CheckpointFormPage />}
           />
           <Route
             path="games/:gameId/lobbies"

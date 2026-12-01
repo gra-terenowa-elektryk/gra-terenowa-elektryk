@@ -1,0 +1,12 @@
+.wrap {
+  width: 100%;
+  min-height: 320px;
+  border: 1px solid var(--oat-line);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.map {
+  width: 100%;
+  height: 360px;
+}

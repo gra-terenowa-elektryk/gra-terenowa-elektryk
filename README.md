@@ -4,7 +4,7 @@ Monorepo: **API** (FastAPI), **panel admina** (Vite + React), **aplikacja mobiln
 
 ## Szybki start
 
-1. **API** — katalog `api/`: venv, `pip install -r requirements.txt`, `uvicorn app.main:app --reload --port 8000`.
+1. **API** — katalog `api/`: venv, `pip install -r requirements.txt`, `uvicorn app.main:app --reload --port 8000`. Testy: `python -m pytest`.
 2. **Admin** — `admin/`: `npm install`, `npm run dev` (proxy na `:8000`). Token: `VITE_ADMIN_TOKEN=dev`.
 3. **Mobile** — `mobile/`: `npm install`, ustaw `EXPO_PUBLIC_API_URL`, `npm start`.
 

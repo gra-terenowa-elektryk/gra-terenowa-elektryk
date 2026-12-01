@@ -9,9 +9,14 @@ function toRelativePath(url: string): string {
   return url;
 }
 
+export type TeamInstanceOptions = RequestInit & {
+  /** Token drużyny — przekazywany do apiFetch (poza generowanym OpenAPI). */
+  token?: string;
+};
+
 export async function customInstance<T>(
   url: string,
-  options?: RequestInit,
+  options?: TeamInstanceOptions,
 ): Promise<T> {
   return apiFetch<T>(toRelativePath(url), options);
 }

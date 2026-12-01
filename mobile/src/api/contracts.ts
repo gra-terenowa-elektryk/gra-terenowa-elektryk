@@ -2,7 +2,9 @@
 
 export type {
   ClueRequest,
+  ClueResultResponse,
   DiscoverRequest,
+  DiscoverResultResponse,
   FinishResultData,
   FinishResultResponse,
   GamePackResponse,
@@ -10,6 +12,7 @@ export type {
   LeaderboardResponse,
   LobbyTeamView,
   SkipTasksRequest,
+  SkipTasksResultResponse,
   TaskResultResponse,
   TeamJoin as JoinBody,
   TeamPublic,

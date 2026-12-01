@@ -25,6 +25,10 @@ jobs:
       - name: Sprawdź aktualność openapi.json
         run: git diff --exit-code admin/openapi.json
 
+      - name: Testy kontraktu API (pytest)
+        working-directory: api
+        run: pytest -q
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

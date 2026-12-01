@@ -1,12 +1,15 @@
 import { API_PREFIX, ApiError, type ApiErrorBody, apiFetch } from './client';
 import type {
   ClueRequest,
+  ClueResultResponse,
   DiscoverRequest,
+  DiscoverResultResponse,
   FinishResultResponse,
   JoinBody,
   LeaderboardEntry,
   LeaderboardResponse,
   SkipTasksRequest,
+  SkipTasksResultResponse,
   TaskResultResponse,
   TeamPublic,
   TeamRegistrationPatch,
@@ -15,7 +18,22 @@ import type {
   TeamSubmissionListResponse,
   TeamSubmissionRow,
 } from './contracts';
+import {
+  discoverCheckpointApiV1TeamsCheckpointsCheckpointIdDiscoverPost,
+  finishTeamApiV1TeamsFinishPost,
+  getGamePackApiV1TeamsGameGet,
+  getSessionApiV1TeamsSessionGet,
+  joinTeamApiV1TeamsJoinPost,
+  leaderboardApiV1TeamsLeaderboardGet,
+  listTeamSubmissionsApiV1TeamsSubmissionsGet,
+  patchRegistrationApiV1TeamsRegistrationPatch,
+  requestClueApiV1TeamsCheckpointsCheckpointIdCluesPost,
+  skipCheckpointTasksApiV1TeamsCheckpointsCheckpointIdSkipTasksPost,
+  startRouteApiV1TeamsStartPost,
+} from './generated/teams';
 import type { GamePack } from '../game/types';
+import { teamFetch } from './teamFetch';
+import { unwrapOrval } from './unwrapOrval';
 
 export type {
   JoinBody,
@@ -40,33 +58,36 @@ export type TaskBody = {
 };
 
 export async function joinTeam(body: JoinBody) {
-  return apiFetch<TeamSessionCreatedResponse>('/teams/join', {
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
+  return unwrapOrval<TeamSessionCreatedResponse>(
+    await joinTeamApiV1TeamsJoinPost(body),
+  );
 }
 
 export async function getSession(token: string) {
-  return apiFetch<TeamSession>('/teams/session', { token });
+  return unwrapOrval<TeamSession>(
+    await getSessionApiV1TeamsSessionGet(teamFetch(token)),
+  );
 }
 
 export async function patchRegistration(
   token: string,
   body: TeamRegistrationPatch,
 ) {
-  return apiFetch<TeamPublic>('/teams/registration', {
-    method: 'PATCH',
-    token,
-    body: JSON.stringify(body),
-  });
+  return unwrapOrval<TeamPublic>(
+    await patchRegistrationApiV1TeamsRegistrationPatch(body, teamFetch(token)),
+  );
 }
 
 export async function startGame(token: string) {
-  return apiFetch<GamePack>('/teams/start', { method: 'POST', token });
+  return unwrapOrval<GamePack>(
+    await startRouteApiV1TeamsStartPost(teamFetch(token)),
+  );
 }
 
 export async function fetchGamePack(token: string) {
-  return apiFetch<GamePack>('/teams/game', { token });
+  return unwrapOrval<GamePack>(
+    await getGamePackApiV1TeamsGameGet(teamFetch(token)),
+  );
 }
 
 export async function postDiscover(
@@ -74,13 +95,12 @@ export async function postDiscover(
   checkpointId: string,
   body: DiscoverBody,
 ) {
-  return apiFetch<{ data: Record<string, unknown> }>(
-    `/teams/checkpoints/${checkpointId}/discover`,
-    {
-      method: 'POST',
-      token,
-      body: JSON.stringify(body),
-    },
+  return unwrapOrval<DiscoverResultResponse>(
+    await discoverCheckpointApiV1TeamsCheckpointsCheckpointIdDiscoverPost(
+      checkpointId,
+      body,
+      teamFetch(token),
+    ),
   );
 }
 
@@ -89,23 +109,13 @@ export async function postClue(
   checkpointId: string,
   body: ClueBody,
 ) {
-  return apiFetch<{
-    data: {
-      clues_used: number;
-      points_awarded: number;
-      score: number;
-      letter_mask?: string | null;
-      lat?: number | null;
-      lng?: number | null;
-      radius_m?: number | null;
-      place_name?: string | null;
-      extra_clue_text?: string | null;
-    };
-  }>(`/teams/checkpoints/${checkpointId}/clues`, {
-    method: 'POST',
-    token,
-    body: JSON.stringify(body),
-  });
+  return unwrapOrval<ClueResultResponse>(
+    await requestClueApiV1TeamsCheckpointsCheckpointIdCluesPost(
+      checkpointId,
+      body,
+      teamFetch(token),
+    ),
+  );
 }
 
 export async function postTaskSubmission(
@@ -177,29 +187,29 @@ export async function postSkipTasks(
   checkpointId: string,
   body: SkipTasksRequest,
 ) {
-  return apiFetch<{ data: Record<string, unknown> }>(
-    `/teams/checkpoints/${checkpointId}/skip-tasks`,
-    {
-      method: 'POST',
-      token,
-      body: JSON.stringify(body),
-    },
+  return unwrapOrval<SkipTasksResultResponse>(
+    await skipCheckpointTasksApiV1TeamsCheckpointsCheckpointIdSkipTasksPost(
+      checkpointId,
+      body,
+      teamFetch(token),
+    ),
   );
 }
 
 export async function fetchLeaderboard(token: string) {
-  return apiFetch<LeaderboardResponse>('/teams/leaderboard', { token });
+  return unwrapOrval<LeaderboardResponse>(
+    await leaderboardApiV1TeamsLeaderboardGet(teamFetch(token)),
+  );
 }
 
 export async function listTeamSubmissions(token: string) {
-  return apiFetch<TeamSubmissionListResponse>('/teams/submissions', {
-    token,
-  });
+  return unwrapOrval<TeamSubmissionListResponse>(
+    await listTeamSubmissionsApiV1TeamsSubmissionsGet(teamFetch(token)),
+  );
 }
 
 export async function postFinish(token: string) {
-  return apiFetch<FinishResultResponse>('/teams/finish', {
-    method: 'POST',
-    token,
-  });
+  return unwrapOrval<FinishResultResponse>(
+    await finishTeamApiV1TeamsFinishPost(teamFetch(token)),
+  );
 }

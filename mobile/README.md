@@ -1,0 +1,15 @@
+# Gra terenowa — aplikacja mobilna (Expo)
+
+## Uruchomienie
+
+1. Uruchom API na porcie 8000 (`uvicorn` w katalogu `api/`).
+2. Skopiuj `.env.example` do `.env` i ustaw `EXPO_PUBLIC_API_URL`.
+3. `npm install` → `npm start`.
+
+Na Androidzie w emulatorze użyj `http://10.0.2.2:8000/api/v1`. Fizyczne urządzenie wymaga adresu LAN komputera z API.
+
+## Zakres (bieżący)
+
+- Ekran dołączenia (`POST /teams/join`).
+- Poczekalnia z odświeżaniem sesji co 5 s i startem trasy.
+- Zapis tokenu (Secure Store) i paczki gry (Async Storage).

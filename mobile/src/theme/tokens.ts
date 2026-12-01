@@ -1,0 +1,32 @@
+export const colors = {
+  oat: '#eee5d4',
+  oatRaised: '#f2ebe0',
+  oatSunken: '#e8dfd0',
+  oatLine: 'rgba(29, 74, 53, 0.18)',
+  forest: '#1d4a35',
+  forestMuted: 'rgba(29, 74, 53, 0.72)',
+  tomato: '#f2462e',
+  tomatoPressed: '#c73622',
+  onTomato: '#ffffff',
+} as const;
+
+export const space = {
+  50: 4,
+  100: 8,
+  150: 12,
+  200: 16,
+  300: 24,
+  400: 32,
+  500: 40,
+  600: 48,
+} as const;
+
+export const radius = {
+  control: 12,
+} as const;
+
+export const typography = {
+  title: 22,
+  body: 16,
+  label: 14,
+} as const;

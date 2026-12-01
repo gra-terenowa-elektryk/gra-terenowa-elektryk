@@ -1,0 +1,249 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ApiError } from '../api/client';
+import {
+  fetchGamePack,
+  getSession,
+  patchRegistration,
+  startGame,
+  type TeamSession,
+} from '../api/teams';
+import { PrimaryButton } from '../components/PrimaryButton';
+import { TextField } from '../components/TextField';
+import { clearAccessToken, saveGamePack } from '../storage/auth';
+import { colors, space, typography } from '../theme/tokens';
+
+type LobbyScreenProps = {
+  token: string;
+  onPlayReady: () => void;
+  onKicked: () => void;
+};
+
+const POLL_MS = 5000;
+
+export function LobbyScreen({ token, onPlayReady, onKicked }: LobbyScreenProps) {
+  const [session, setSession] = useState<TeamSession | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [points, setPoints] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [starting, setStarting] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const data = await getSession(token);
+      setSession(data);
+      setPoints(String(data.team.points_to_visit));
+      setError(null);
+      if (data.team.play_status === 'playing') {
+        onPlayReady();
+      }
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        await clearAccessToken();
+        onKicked();
+        return;
+      }
+      setError(err instanceof ApiError ? err.message : 'Błąd sesji.');
+    } finally {
+      setLoading(false);
+    }
+  }, [token, onPlayReady, onKicked]);
+
+  useEffect(() => {
+    void load();
+    const id = setInterval(() => {
+      void load();
+    }, POLL_MS);
+    return () => clearInterval(id);
+  }, [load]);
+
+  const canEdit =
+    session &&
+    (session.team.play_status === 'lobby' || session.team.play_status === 'ready');
+
+  const canStart =
+    session &&
+    session.lobby.status === 'active' &&
+    session.team.play_status === 'ready';
+
+  async function saveRegistration() {
+    if (!session) {
+      return;
+    }
+    const pointsNum = Number.parseInt(points, 10);
+    if (!Number.isFinite(pointsNum) || pointsNum < 1) {
+      setError('Niepoprawna liczba punktów.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await patchRegistration(token, {
+        origin: session.team.origin,
+        points_to_visit: pointsNum,
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Zapis nie powiódł się.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleStart() {
+    setStarting(true);
+    setError(null);
+    try {
+      let pack;
+      try {
+        pack = await startGame(token);
+      } catch (err) {
+        if (err instanceof ApiError && err.code === 'route_already_started') {
+          pack = await fetchGamePack(token);
+        } else {
+          throw err;
+        }
+      }
+      await saveGamePack(pack);
+      onPlayReady();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Start nie powiódł się.');
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  if (loading && !session) {
+    return (
+      <View style={styles.centered}>
+        <ActivityIndicator color={colors.forest} size="large" />
+      </View>
+    );
+  }
+
+  if (!session) {
+    return (
+      <View style={styles.centered}>
+        <Text style={styles.error}>{error ?? 'Brak sesji.'}</Text>
+      </View>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <Text style={styles.title}>{session.lobby.game_title}</Text>
+        <Text style={styles.meta}>
+          Status lobby: {session.lobby.status} · Drużyna: {session.team.play_status}
+        </Text>
+        {session.lobby.welcome_text ? (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Powitanie</Text>
+            <Text style={styles.body}>{session.lobby.welcome_text}</Text>
+          </View>
+        ) : null}
+        {session.lobby.rules_text ? (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Zasady</Text>
+            <Text style={styles.body}>{session.lobby.rules_text}</Text>
+          </View>
+        ) : null}
+
+        {session.team.play_status === 'lobby' ? (
+          <Text style={styles.hint}>Oczekiwanie na start lobby przez organizatora.</Text>
+        ) : null}
+
+        {canEdit ? (
+          <TextField
+            label={`Punkty do odwiedzenia (max ${session.checkpoint_count})`}
+            keyboardType="number-pad"
+            value={points}
+            onChangeText={setPoints}
+          />
+        ) : null}
+
+        {canEdit ? (
+          <PrimaryButton
+            label="Zapisz ustawienia"
+            variant="secondary"
+            loading={saving}
+            onPress={() => void saveRegistration()}
+          />
+        ) : null}
+
+        {canStart ? (
+          <>
+            <Text style={styles.hint}>Lobby jest aktywne — możesz rozpocząć grę.</Text>
+            <PrimaryButton
+              label="Rozpocznij grę"
+              loading={starting}
+              onPress={() => void handleStart()}
+            />
+          </>
+        ) : null}
+
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+    backgroundColor: colors.oat,
+  },
+  scroll: {
+    padding: space[300],
+    gap: space[300],
+  },
+  centered: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: colors.oat,
+    padding: space[300],
+  },
+  title: {
+    fontSize: typography.title,
+    fontWeight: '700',
+    color: colors.forest,
+  },
+  meta: {
+    fontSize: typography.label,
+    color: colors.forestMuted,
+  },
+  card: {
+    backgroundColor: colors.oatRaised,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.oatLine,
+    padding: space[200],
+    gap: space[100],
+  },
+  cardTitle: {
+    fontWeight: '600',
+    color: colors.forest,
+    fontSize: typography.body,
+  },
+  body: {
+    color: colors.forest,
+    fontSize: typography.body,
+    lineHeight: 22,
+  },
+  hint: {
+    color: colors.forestMuted,
+    fontSize: typography.label,
+  },
+  error: {
+    color: colors.tomato,
+    fontSize: typography.label,
+  },
+});

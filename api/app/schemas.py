@@ -83,6 +83,34 @@ class CheckpointListResponse(BaseModel):
     data: list[CheckpointSchema]
 
 
+class CheckpointCreate(BaseModel):
+    place_name: str = Field(min_length=1, max_length=160)
+    clue_text: str = Field(min_length=1, max_length=4000)
+    story_text: str = Field(default="", max_length=8000)
+    extra_clue_text: str = Field(default="", max_length=2000)
+    letter_mask: str = Field(default="", max_length=200)
+    confirm_by: Literal["gps", "name", "either"] = "gps"
+    reveal_as: Literal["route", "name"] = "route"
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    radius_m: int = Field(ge=1, le=5000)
+    sort_order: int | None = Field(default=None, ge=1)
+
+
+class CheckpointUpdate(BaseModel):
+    place_name: str | None = Field(default=None, min_length=1, max_length=160)
+    clue_text: str | None = Field(default=None, min_length=1, max_length=4000)
+    story_text: str | None = Field(default=None, max_length=8000)
+    extra_clue_text: str | None = Field(default=None, max_length=2000)
+    letter_mask: str | None = Field(default=None, max_length=200)
+    confirm_by: Literal["gps", "name", "either"] | None = None
+    reveal_as: Literal["route", "name"] | None = None
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lng: float | None = Field(default=None, ge=-180, le=180)
+    radius_m: int | None = Field(default=None, ge=1, le=5000)
+    sort_order: int | None = Field(default=None, ge=1)
+
+
 class PaginationMeta(BaseModel):
     page: int
     per_page: int

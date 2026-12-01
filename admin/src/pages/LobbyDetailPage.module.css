@@ -10,6 +10,17 @@
   gap: var(--space-100);
 }
 
+.headerLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-inline);
+}
+
+.headerLinks a {
+  text-decoration: none;
+}
+
 .backLink {
   font-size: var(--text-label);
   text-decoration: none;

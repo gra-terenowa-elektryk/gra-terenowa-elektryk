@@ -103,9 +103,16 @@ export function LobbyDetailPage() {
     <div className={styles.page}>
       <header className={styles.header}>
         <h1>Lobby</h1>
-        <Link to={`/games/${gameId}/lobbies`} className={styles.backLink}>
-          ← Lista lobby
-        </Link>
+        <div className={styles.headerLinks}>
+          <Link to={`/games/${gameId}/lobbies`} className={styles.backLink}>
+            ← Lista lobby
+          </Link>
+          <Link to={`/games/${gameId}/lobbies/${lobbyId}/queue`}>
+            <Button type="button" variant="secondary">
+              Kolejka zdjęć
+            </Button>
+          </Link>
+        </div>
       </header>
 
       {error ? (

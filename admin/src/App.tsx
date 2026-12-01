@@ -5,6 +5,7 @@ import { GameEditorPage } from './pages/GameEditorPage';
 import { GamesListPage } from './pages/GamesListPage';
 import { GameLobbiesPage } from './pages/GameLobbiesPage';
 import { LobbyDetailPage } from './pages/LobbyDetailPage';
+import { PhotoQueuePage } from './pages/PhotoQueuePage';
 
 export default function App() {
   return (
@@ -24,6 +25,10 @@ export default function App() {
           <Route
             path="games/:gameId/lobbies/:lobbyId"
             element={<LobbyDetailPage />}
+          />
+          <Route
+            path="games/:gameId/lobbies/:lobbyId/queue"
+            element={<PhotoQueuePage />}
           />
         </Route>
       </Routes>

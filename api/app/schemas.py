@@ -161,3 +161,55 @@ class ErrorBody(BaseModel):
 
 class ErrorResponse(BaseModel):
     error: ErrorBody
+
+
+class LobbySchema(BaseModel):
+    id: UUID
+    game_id: UUID
+    join_code: str
+    status: Literal["waiting", "active", "finished"]
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class LobbyListItem(LobbySchema):
+    team_count: int
+
+
+class LobbyListResponse(BaseModel):
+    data: list[LobbyListItem]
+
+
+class LobbyDetailSchema(LobbySchema):
+    team_count: int
+    active_team_count: int
+    finished_team_count: int
+
+
+class TeamStepSummary(BaseModel):
+    position: int
+    clues_used: int
+    discovery_confirmed: bool
+    tasks_skipped: bool
+    story_unlocked: bool
+
+
+class TeamAdminSchema(BaseModel):
+    id: UUID
+    team_name: str
+    origin: Literal["resident", "visitor"]
+    points_to_visit: int
+    status: Literal["active", "kicked", "blocked"]
+    play_status: Literal["lobby", "ready", "playing", "finished"]
+    score: int
+    current_index: int
+    last_synced_at: datetime | None
+    joined_at: datetime
+    route: list[UUID]
+    steps: list[TeamStepSummary]
+    current_clues_used: int
+
+
+class TeamAdminListResponse(BaseModel):
+    data: list[TeamAdminSchema]

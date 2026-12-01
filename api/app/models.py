@@ -25,6 +25,53 @@ class Lobby(Model):
     started_at = fields.DatetimeField(null=True)
     finished_at = fields.DatetimeField(null=True)
 
+    teams: fields.ReverseRelation["Team"]
+
+
+class Team(Model):
+    id = fields.UUIDField(pk=True)
+    lobby = fields.ForeignKeyField("models.Lobby", related_name="teams")
+    team_name = fields.CharField(max_length=24)
+    origin = fields.CharField(max_length=16, default="resident")
+    points_to_visit = fields.IntField(default=1)
+    status = fields.CharField(max_length=16, default="active")
+    play_status = fields.CharField(max_length=16, default="lobby")
+    route = fields.JSONField(default=list)
+    score = fields.IntField(default=0)
+    current_index = fields.IntField(default=0)
+    last_synced_at = fields.DatetimeField(null=True)
+    access_token_hash = fields.CharField(max_length=128, default="")
+    joined_at = fields.DatetimeField(auto_now_add=True)
+    updated_at = fields.DatetimeField(auto_now=True)
+
+    steps: fields.ReverseRelation["TeamStep"]
+
+
+class TeamStep(Model):
+    id = fields.UUIDField(pk=True)
+    team = fields.ForeignKeyField("models.Team", related_name="steps")
+    checkpoint_id = fields.UUIDField()
+    position = fields.IntField()
+    clues_used = fields.IntField(default=0)
+    discovery_confirmed = fields.BooleanField(default=False)
+    discovery_points = fields.IntField(default=0)
+    tasks_skipped = fields.BooleanField(default=False)
+    story_unlocked = fields.BooleanField(default=False)
+    updated_at = fields.DatetimeField(auto_now=True)
+
+
+class Submission(Model):
+    id = fields.UUIDField(pk=True)
+    team = fields.ForeignKeyField("models.Team", related_name="submissions")
+    checkpoint_id = fields.UUIDField()
+    task_id = fields.UUIDField(null=True)
+    kind = fields.CharField(max_length=16, default="task")
+    client_submission_id = fields.UUIDField()
+    captured_at = fields.DatetimeField()
+    verification_status = fields.CharField(max_length=16, default="pending")
+    points_awarded = fields.IntField(default=0)
+    submitted_at = fields.DatetimeField(auto_now_add=True)
+
 
 class Checkpoint(Model):
     id = fields.UUIDField(pk=True)

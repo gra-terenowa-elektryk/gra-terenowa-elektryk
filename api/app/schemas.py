@@ -97,6 +97,28 @@ class CheckpointCreate(BaseModel):
     sort_order: int | None = Field(default=None, ge=1)
 
 
+class CheckpointTaskCreate(BaseModel):
+    prompt: str = Field(min_length=1, max_length=4000)
+    task_type: str = Field(min_length=1, max_length=32)
+    task_config: dict[str, Any]
+    order: int | None = Field(default=None, ge=1)
+
+
+class CheckpointTaskUpdate(BaseModel):
+    prompt: str | None = Field(default=None, min_length=1, max_length=4000)
+    task_type: str | None = Field(default=None, min_length=1, max_length=32)
+    task_config: dict[str, Any] | None = None
+    order: int | None = Field(default=None, ge=1)
+
+
+class TaskOrderUpdate(BaseModel):
+    task_ids: list[UUID] = Field(min_length=1)
+
+
+class CheckpointTaskListResponse(BaseModel):
+    data: list[CheckpointTaskSchema]
+
+
 class CheckpointUpdate(BaseModel):
     place_name: str | None = Field(default=None, min_length=1, max_length=160)
     clue_text: str | None = Field(default=None, min_length=1, max_length=4000)

@@ -30,11 +30,58 @@ export type GameCreateBody = {
   rules_text?: string;
 };
 
+export type GameScoring = {
+  discovery_base: number;
+  task_base: number;
+  clue_1_cost: number;
+  clue_2_cost: number;
+  task_skip_cost: number;
+};
+
 export type Game = GameListItem & {
   description: string;
   welcome_text: string;
   rules_text: string;
-  scoring: Record<string, number>;
+  scoring: GameScoring;
+};
+
+export type CheckpointTask = {
+  id: string;
+  order: number;
+  prompt: string;
+  task_type: string;
+  task_config: Record<string, unknown>;
+};
+
+export type Checkpoint = {
+  id: string;
+  sort_order: number;
+  place_name: string;
+  clue_text: string;
+  story_text: string;
+  extra_clue_text: string;
+  letter_mask: string;
+  confirm_by: 'gps' | 'name' | 'either';
+  reveal_as: 'route' | 'name';
+  lat: number;
+  lng: number;
+  radius_m: number;
+  tasks: CheckpointTask[];
+};
+
+export type GameDetail = Game & {
+  checkpoints: Checkpoint[];
+};
+
+export type GameMetadataUpdate = {
+  title: string;
+  description: string;
+  welcome_text: string;
+  rules_text: string;
+};
+
+export type GameScoringUpdate = {
+  scoring: GameScoring;
 };
 
 export type ApiError = {

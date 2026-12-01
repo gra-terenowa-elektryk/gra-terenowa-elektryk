@@ -1,5 +1,13 @@
 import { apiFetch } from './client';
-import type { Game, GameCreateBody, GameListResponse, GameStatus } from './types';
+import type {
+  Game,
+  GameCreateBody,
+  GameDetail,
+  GameListResponse,
+  GameMetadataUpdate,
+  GameScoringUpdate,
+  GameStatus,
+} from './types';
 
 export type ListGamesParams = {
   status?: GameStatus;
@@ -31,6 +39,30 @@ export async function listGames(
 export async function createGame(body: GameCreateBody): Promise<Game> {
   return apiFetch<Game>('/games', {
     method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function getGame(gameId: string): Promise<GameDetail> {
+  return apiFetch<GameDetail>(`/games/${gameId}`);
+}
+
+export async function updateGameMetadata(
+  gameId: string,
+  body: GameMetadataUpdate,
+): Promise<Game> {
+  return apiFetch<Game>(`/games/${gameId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+}
+
+export async function updateGameScoring(
+  gameId: string,
+  body: GameScoringUpdate,
+): Promise<Game> {
+  return apiFetch<Game>(`/games/${gameId}`, {
+    method: 'PATCH',
     body: JSON.stringify(body),
   });
 }

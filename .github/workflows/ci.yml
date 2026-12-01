@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Zainstaluj zależności API
+        run: pip install -r api/requirements.txt
+
+      - name: Eksport OpenAPI
+        run: python api/scripts/export_openapi.py
+
+      - name: Sprawdź aktualność openapi.json
+        run: git diff --exit-code admin/openapi.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            admin/package-lock.json
+            mobile/package-lock.json
+
+      - name: Admin — instalacja, codegen, build
+        working-directory: admin
+        run: |
+          npm ci
+          npm run codegen
+          git diff --exit-code src/api/model src/api/generated
+          npm run build
+
+      - name: Mobile — instalacja, codegen, typecheck
+        working-directory: mobile
+        run: |
+          npm ci
+          npm run codegen
+          git diff --exit-code src/api/model src/api/generated
+          npx tsc --noEmit

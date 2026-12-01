@@ -1,18 +1,27 @@
-import { apiFetch } from './client';
+import {
+  acceptSubmissionApiV1SubmissionsSubmissionIdAcceptPost,
+  listLobbySubmissionsApiV1LobbiesLobbyIdSubmissionsGet,
+  rejectSubmissionApiV1SubmissionsSubmissionIdRejectPost,
+} from './generated/endpoints';
 import type {
   SubmissionAdminSchema,
   SubmissionListResponse,
   SubmissionReviewAccept,
   SubmissionReviewReject,
 } from './model';
+import { unwrapOrval } from './unwrapOrval';
 
 export type SubmissionAdmin = SubmissionAdminSchema;
 
 export async function listPendingPhotoSubmissions(
   lobbyId: string,
 ): Promise<SubmissionAdmin[]> {
-  const res = await apiFetch<SubmissionListResponse>(
-    `/lobbies/${lobbyId}/submissions?verification_status=pending&kind=task&per_page=100`,
+  const res = unwrapOrval<SubmissionListResponse>(
+    await listLobbySubmissionsApiV1LobbiesLobbyIdSubmissionsGet(lobbyId, {
+      verification_status: 'pending',
+      kind: 'task',
+      per_page: 100,
+    }),
   );
   return res.data.filter(
     (row) => row.task_type === 'photo_upload' && row.photo_url,
@@ -23,10 +32,12 @@ export async function acceptSubmission(
   submissionId: string,
   body: SubmissionReviewAccept = {},
 ): Promise<SubmissionAdmin> {
-  return apiFetch<SubmissionAdmin>(`/submissions/${submissionId}/accept`, {
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
+  return unwrapOrval<SubmissionAdmin>(
+    await acceptSubmissionApiV1SubmissionsSubmissionIdAcceptPost(
+      submissionId,
+      body,
+    ),
+  );
 }
 
 export async function rejectSubmission(
@@ -34,10 +45,12 @@ export async function rejectSubmission(
   reviewNote = '',
 ): Promise<SubmissionAdmin> {
   const body: SubmissionReviewReject = { review_note: reviewNote };
-  return apiFetch<SubmissionAdmin>(`/submissions/${submissionId}/reject`, {
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
+  return unwrapOrval<SubmissionAdmin>(
+    await rejectSubmissionApiV1SubmissionsSubmissionIdRejectPost(
+      submissionId,
+      body,
+    ),
+  );
 }
 
 export function uploadImageUrl(photoUrl: string): string {

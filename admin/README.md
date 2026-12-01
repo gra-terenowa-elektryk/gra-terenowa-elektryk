@@ -11,7 +11,7 @@
 - `openapi.json` — zrzut schematu FastAPI (`npm run openapi:export` wywołuje `api/scripts/export_openapi.py`).
 - `npm run codegen` — regeneruje `src/api/model/*` i `src/api/generated/endpoints.ts`.
 - `npm run openapi:sync` — eksport + codegen.
-- Ręczne wywołania HTTP: `src/api/*.ts` + `apiFetch`. Mutator Orval: `src/api/orvalMutator.ts`.
+- Wrappery HTTP: `src/api/*.ts` wołają funkcje z `src/api/generated/endpoints.ts` (mutator: `orvalMutator.ts`, kast: `unwrapOrval.ts`).
 - Aliasy kompatybilności: `src/api/types.ts` (w tym `ApiError` spoza OpenAPI).
 
 Po zmianie endpointów w API: uruchom `openapi:sync` i dostosuj cienkie wrappery, jeśli potrzeba.

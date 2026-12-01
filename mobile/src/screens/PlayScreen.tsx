@@ -10,7 +10,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '../api/client';
-import { fetchGamePack, postFinish } from '../api/teams';
+import {
+  fetchGamePack,
+  listTeamSubmissions,
+  postFinish,
+} from '../api/teams';
+import type { ExclusionReason } from './ExcludedScreen';
+import { connectTeamSocket } from '../realtime/teamSocket';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { TextField } from '../components/TextField';
 import { evaluateDiscoveryLocal } from '../game/geo';
@@ -39,6 +45,7 @@ import { colors, space, typography } from '../theme/tokens';
 
 type PlayScreenProps = {
   token: string;
+  onExcluded: (reason: ExclusionReason) => void;
 };
 
 async function deviceCoords(): Promise<{ lat: number; lng: number }> {
@@ -56,7 +63,7 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
-export function PlayScreen({ token }: PlayScreenProps) {
+export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
   const [pack, setPack] = useState<GamePack | null>(null);
   const [localSteps, setLocalSteps] = useState<Record<string, StepLocalState>>(
     {},
@@ -66,6 +73,8 @@ export function PlayScreen({ token }: PlayScreenProps) {
   const [placeName, setPlaceName] = useState('');
   const [taskAnswer, setTaskAnswer] = useState('');
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
+  const [selectedMulti, setSelectedMulti] = useState<string[]>([]);
+  const [matchRights, setMatchRights] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [finishResult, setFinishResult] = useState<{
@@ -139,6 +148,67 @@ export function PlayScreen({ token }: PlayScreenProps) {
     await saveStepLocalState(next);
   }
 
+  const handleSubmissionReviewed = useCallback(
+    async (data: Record<string, unknown>) => {
+      const submissionId = String(data.submission_id ?? '');
+      const status = String(data.verification_status ?? '');
+      const subs = await listTeamSubmissions(token);
+      const row = subs.data.find((s) => s.id === submissionId);
+      if (row?.task_id) {
+        const checkpointId = row.checkpoint_id;
+        const taskId = row.task_id;
+        const steps = await loadStepLocalState();
+        const packRaw = await loadGamePack();
+        const parsed = parseGamePack(packRaw);
+        const base = parsed?.data.steps.find(
+          (s) => s.checkpoint_id === checkpointId,
+        );
+        if (base) {
+          const stepState = mergeStepLocal(base, steps[checkpointId]);
+          let pending = stepState.pendingPhotoTaskIds.filter(
+            (id) => id !== taskId,
+          );
+          const completed = [...stepState.completedTaskIds];
+          if (status === 'accepted' || status === 'auto_accepted') {
+            if (!completed.includes(taskId)) {
+              completed.push(taskId);
+            }
+          }
+          if (status === 'rejected') {
+            setMessage('Zdjęcie odrzucone — możesz wysłać ponownie.');
+          }
+          steps[checkpointId] = {
+            ...stepState,
+            pendingPhotoTaskIds: pending,
+            completedTaskIds: completed,
+          };
+          await saveStepLocalState(steps);
+          setLocalSteps(steps);
+        }
+      }
+      const packFresh = await fetchGamePack(token);
+      await saveGamePack(packFresh);
+      if (typeof data.score === 'number') {
+        await saveLocalScore(data.score);
+        setLocalScore(data.score);
+      }
+      await reload();
+    },
+    [token, reload],
+  );
+
+  useEffect(() => {
+    return connectTeamSocket(
+      token,
+      (envelope) => {
+        if (envelope.event === 'submission.reviewed') {
+          void handleSubmissionReviewed(envelope.data);
+        }
+      },
+      onExcluded,
+    );
+  }, [token, onExcluded, handleSubmissionReviewed]);
+
   async function syncBox() {
     setBusy(true);
     setMessage(null);
@@ -158,6 +228,12 @@ export function PlayScreen({ token }: PlayScreenProps) {
       if (result.errors.length) {
         setMessage(result.errors.join(' '));
       }
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        onExcluded('kick');
+        return;
+      }
+      setMessage(err instanceof ApiError ? err.message : 'Synchronizacja nie powiodła się.');
     } finally {
       setBusy(false);
     }
@@ -330,17 +406,30 @@ export function PlayScreen({ token }: PlayScreenProps) {
     if (
       task.task_type !== 'text_input' &&
       task.task_type !== 'single_choice' &&
+      task.task_type !== 'multi_choice' &&
+      task.task_type !== 'matching' &&
       task.task_type !== 'gps_only'
     ) {
       setMessage('Ten typ zadania nie jest jeszcze obsługiwany w aplikacji.');
       setBusy(false);
       return;
     }
+    const matchPayload =
+      task.task_type === 'matching'
+        ? Object.entries(matchRights).map(([id, right]) => ({ id, right }))
+        : undefined;
+    const optionIds =
+      task.task_type === 'multi_choice'
+        ? selectedMulti
+        : selectedOption
+          ? [selectedOption]
+          : undefined;
     const { lat, lng } = await deviceCoords();
     const ok = gradeTaskLocal(
       task,
       taskAnswer,
-      selectedOption ? [selectedOption] : undefined,
+      optionIds,
+      matchPayload,
       lat,
       lng,
       step.lat,
@@ -373,12 +462,15 @@ export function PlayScreen({ token }: PlayScreenProps) {
       clientLng: lng,
       answerText: task.task_type === 'text_input' ? taskAnswer : undefined,
       selectedOptionIds:
-        task.task_type === 'single_choice' && selectedOption
-          ? [selectedOption]
+        task.task_type === 'single_choice' || task.task_type === 'multi_choice'
+          ? optionIds
           : undefined,
+      matches: task.task_type === 'matching' ? matchPayload : undefined,
     });
     setTaskAnswer('');
     setSelectedOption(null);
+    setSelectedMulti([]);
+    setMatchRights({});
     setPendingOutbox(true);
     const afterLocal = {
       ...local,
@@ -427,6 +519,10 @@ export function PlayScreen({ token }: PlayScreenProps) {
         place: res.data.place,
       });
     } catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        onExcluded('kick');
+        return;
+      }
       setMessage(err instanceof ApiError ? err.message : 'Finish nie powiódł się.');
     } finally {
       setBusy(false);
@@ -595,6 +691,73 @@ export function PlayScreen({ token }: PlayScreenProps) {
                 ))}
               </View>
             ) : null}
+            {activeTask.task_type === 'multi_choice' ? (
+              <View style={styles.options}>
+                {(
+                  (activeTask.task_config.options as { id: string; label: string }[]) ??
+                  []
+                ).map((opt) => (
+                  <PrimaryButton
+                    key={opt.id}
+                    label={opt.label}
+                    variant={
+                      selectedMulti.includes(opt.id) ? 'primary' : 'secondary'
+                    }
+                    onPress={() =>
+                      setSelectedMulti((current) =>
+                        current.includes(opt.id)
+                          ? current.filter((id) => id !== opt.id)
+                          : [...current, opt.id],
+                      )
+                    }
+                  />
+                ))}
+              </View>
+            ) : null}
+            {activeTask.task_type === 'matching' ? (
+              <View style={styles.options}>
+                {(
+                  (activeTask.task_config.pairs as {
+                    id: string;
+                    left: string;
+                    right: string;
+                  }[]) ?? []
+                ).map((pair) => {
+                  const rights = [
+                    ...new Set(
+                      (
+                        (activeTask.task_config.pairs as { right: string }[]) ??
+                        []
+                      ).map((p) => p.right),
+                    ),
+                  ];
+                  return (
+                    <View key={pair.id} style={styles.matchRow}>
+                      <Text style={styles.matchLeft}>{pair.left}</Text>
+                      <View style={styles.matchOptions}>
+                        {rights.map((right) => (
+                          <PrimaryButton
+                            key={`${pair.id}-${right}`}
+                            label={right}
+                            variant={
+                              matchRights[pair.id] === right
+                                ? 'primary'
+                                : 'secondary'
+                            }
+                            onPress={() =>
+                              setMatchRights((prev) => ({
+                                ...prev,
+                                [pair.id]: right,
+                              }))
+                            }
+                          />
+                        ))}
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
             {activeTask.task_type === 'gps_only' ? (
               <Text style={styles.muted}>
                 Zadanie GPS — wyślij po dotarciu w promień punktu.
@@ -719,6 +882,13 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: 'row', gap: space[200] },
   options: { gap: space[100] },
+  matchRow: { gap: space[100] },
+  matchLeft: {
+    fontSize: typography.label,
+    fontWeight: '600',
+    color: colors.forest,
+  },
+  matchOptions: { gap: space[50] },
   title: {
     fontSize: typography.title,
     fontWeight: '700',

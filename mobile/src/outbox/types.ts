@@ -17,4 +17,5 @@ export type OutboxEntry = {
   placeName?: string;
   photoUri?: string;
   photoMimeType?: string;
+  matches?: { id: string; right: string }[];
 };

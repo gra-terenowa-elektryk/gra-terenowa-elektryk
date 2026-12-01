@@ -74,7 +74,7 @@ async function sendOne(token: string, entry: OutboxEntry): Promise<void> {
           client_lng: entry.clientLng,
           answer_text: entry.answerText ?? null,
           selected_option_ids: entry.selectedOptionIds ?? null,
-          matches: null,
+          matches: entry.matches ?? null,
         },
       );
       if (jsonResult.data.points_awarded > 0) {

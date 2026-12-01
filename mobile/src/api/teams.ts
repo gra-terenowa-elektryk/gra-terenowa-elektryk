@@ -129,7 +129,7 @@ export type TaskBody = {
   client_lng: number;
   answer_text: string | null;
   selected_option_ids: string[] | null;
-  matches: Record<string, string>[] | null;
+  matches: { id: string; right: string }[] | null;
 };
 
 export type TaskResult = {
@@ -220,6 +220,23 @@ export async function postSkipTasks(
       body: JSON.stringify(body),
     },
   );
+}
+
+export type TeamSubmissionRow = {
+  id: string;
+  kind: string;
+  checkpoint_id: string;
+  task_id: string | null;
+  client_submission_id: string;
+  verification_status: string;
+  points_awarded: number;
+  submitted_at: string;
+};
+
+export async function listTeamSubmissions(token: string) {
+  return apiFetch<{ data: TeamSubmissionRow[] }>('/teams/submissions', {
+    token,
+  });
 }
 
 export async function postFinish(token: string) {

@@ -17,19 +17,20 @@ import {
 } from '../api/teams';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { TextField } from '../components/TextField';
-import { clearAccessToken, saveGamePack } from '../storage/auth';
+import { saveGamePack } from '../storage/auth';
 import { connectTeamSocket } from '../realtime/teamSocket';
+import type { ExclusionReason } from './ExcludedScreen';
 import { colors, space, typography } from '../theme/tokens';
 
 type LobbyScreenProps = {
   token: string;
   onPlayReady: () => void;
-  onKicked: () => void;
+  onExcluded: (reason: ExclusionReason) => void;
 };
 
 const POLL_MS = 5000;
 
-export function LobbyScreen({ token, onPlayReady, onKicked }: LobbyScreenProps) {
+export function LobbyScreen({ token, onPlayReady, onExcluded }: LobbyScreenProps) {
   const [session, setSession] = useState<TeamSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -48,15 +49,14 @@ export function LobbyScreen({ token, onPlayReady, onKicked }: LobbyScreenProps) 
       }
     } catch (err) {
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-        await clearAccessToken();
-        onKicked();
+        onExcluded('kick');
         return;
       }
       setError(err instanceof ApiError ? err.message : 'Błąd sesji.');
     } finally {
       setLoading(false);
     }
-  }, [token, onPlayReady, onKicked]);
+  }, [token, onPlayReady, onExcluded]);
 
   useEffect(() => {
     void load();
@@ -77,12 +77,10 @@ export function LobbyScreen({ token, onPlayReady, onKicked }: LobbyScreenProps) 
           void load();
         }
       },
-      () => {
-        void onKicked();
-      },
+      onExcluded,
     );
     return disconnect;
-  }, [token, load, onKicked]);
+  }, [token, load, onExcluded]);
 
   const canEdit =
     session &&

@@ -1,4 +1,5 @@
 import { API_PREFIX } from '../api/client';
+import type { ExclusionReason } from '../screens/ExcludedScreen';
 
 export type RealtimeEnvelope = {
   event: string;
@@ -14,10 +15,20 @@ export function teamSocketUrl(accessToken: string): string {
   return `${wsProto}//${apiUrl.host}${basePath}/ws/teams?access_token=${encodeURIComponent(accessToken)}`;
 }
 
+function exclusionFromEvent(event: string): ExclusionReason {
+  if (event === 'lobby.team_blocked') {
+    return 'block';
+  }
+  if (event === 'lobby.team_removed') {
+    return 'removed';
+  }
+  return 'kick';
+}
+
 export function connectTeamSocket(
   accessToken: string,
   onEvent: (envelope: RealtimeEnvelope) => void,
-  onKicked: () => void,
+  onExcluded: (reason: ExclusionReason) => void,
 ): () => void {
   const ws = new WebSocket(teamSocketUrl(accessToken));
 
@@ -37,7 +48,7 @@ export function connectTeamSocket(
         envelope.event === 'lobby.team_blocked' ||
         envelope.event === 'lobby.team_removed'
       ) {
-        onKicked();
+        onExcluded(exclusionFromEvent(envelope.event));
         ws.close();
       }
     } catch {
@@ -47,7 +58,7 @@ export function connectTeamSocket(
 
   ws.addEventListener('close', (ev) => {
     if (ev.code === 4403) {
-      onKicked();
+      onExcluded('kick');
     }
   });
 

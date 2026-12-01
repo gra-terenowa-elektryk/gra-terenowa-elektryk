@@ -5,6 +5,7 @@ export function gradeTaskLocal(
   task: GamePackTask,
   answerText: string | undefined,
   selectedOptionIds: string[] | undefined,
+  matches: { id: string; right: string }[] | undefined,
   clientLat: number,
   clientLng: number,
   cpLat: number,
@@ -30,6 +31,27 @@ export function gradeTaskLocal(
       const correct = String(config.correct_option_id ?? '').trim();
       const chosen = selectedOptionIds?.[0];
       return Boolean(chosen && String(chosen).trim() === correct);
+    }
+    case 'multi_choice': {
+      const correct = new Set(
+        ((config.correct_option_ids as string[]) ?? []).map((id) =>
+          String(id).trim(),
+        ),
+      );
+      const chosen = new Set(
+        (selectedOptionIds ?? []).map((id) => String(id).trim()),
+      );
+      return chosen.size === correct.size && [...correct].every((id) => chosen.has(id));
+    }
+    case 'matching': {
+      const pairs = (config.pairs as { id: string; right: string }[]) ?? [];
+      const expected = Object.fromEntries(
+        pairs.map((p) => [String(p.id), String(p.right)]),
+      );
+      const provided = Object.fromEntries(
+        (matches ?? []).map((m) => [String(m.id), String(m.right)]),
+      );
+      return JSON.stringify(expected) === JSON.stringify(provided);
     }
     case 'gps_only':
       return distanceM(clientLat, clientLng, cpLat, cpLng) <= cpRadiusM;

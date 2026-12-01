@@ -22,9 +22,14 @@ from app.schemas import (
     DiscoverRequest,
     DiscoverResultData,
     DiscoverResultResponse,
+    FinishResultData,
+    FinishResultResponse,
     GamePackResponse,
     LeaderboardEntry,
     LeaderboardResponse,
+    SkipTasksRequest,
+    SkipTasksResultData,
+    SkipTasksResultResponse,
     TaskResultData,
     TaskResultResponse,
     TaskSubmissionJson,
@@ -52,6 +57,11 @@ from app.services.team_play import (
     submission_by_client_id,
     task_is_closed,
     utc_now,
+)
+from app.services.team_finish import (
+    assert_finishable,
+    count_closed_steps,
+    finish_place,
 )
 from app.services.team_views import (
     build_game_pack,
@@ -729,6 +739,175 @@ def _parse_matches(raw) -> list[dict[str, str]] | None:
         except json.JSONDecodeError:
             return None
     return None
+
+
+@router.post(
+    "/checkpoints/{checkpoint_id}/skip-tasks",
+    response_model=SkipTasksResultResponse,
+)
+async def skip_checkpoint_tasks(
+    checkpoint_id: UUID,
+    body: SkipTasksRequest,
+    team: Team = Depends(require_team),
+) -> SkipTasksResultResponse:
+    if team.origin == "visitor":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "error": {
+                    "code": "origin_has_no_clues",
+                    "message": "Gość nie może pominąć zadań.",
+                }
+            },
+        )
+
+    existing = await submission_by_client_id(body.client_submission_id)
+    if existing:
+        step = await TeamStep.get_or_none(
+            team_id=team.id,
+            checkpoint_id=checkpoint_id,
+        )
+        return SkipTasksResultResponse(
+            data=SkipTasksResultData(
+                score=team.score,
+                tasks_skipped=bool(step.tasks_skipped if step else False),
+                story_unlocked=bool(step.story_unlocked if step else False),
+                points_awarded=existing.points_awarded,
+            )
+        )
+
+    step = await assert_current_checkpoint(team, checkpoint_id)
+    if step.tasks_skipped:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": {
+                    "code": "tasks_already_skipped",
+                    "message": "Zadania zostały już pominięte.",
+                }
+            },
+        )
+    if step.clues_used < 3:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": {
+                    "code": "skip_not_available",
+                    "message": "Potrzebne są trzy podpowiedzi.",
+                }
+            },
+        )
+    if not step.discovery_confirmed:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": {
+                    "code": "skip_not_available",
+                    "message": "Najpierw potwierdź odkrycie miejsca.",
+                }
+            },
+        )
+
+    cp = await Checkpoint.get(id=checkpoint_id)
+    tasks = await cp.tasks.all()
+    open_tasks = [
+        t
+        for t in tasks
+        if not await task_is_closed(team.id, checkpoint_id, t.id)
+    ]
+    if not open_tasks:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": {
+                    "code": "skip_not_available",
+                    "message": "Brak zadań do pominięcia.",
+                }
+            },
+        )
+
+    lobby = await Lobby.get(id=team.lobby_id)
+    game = await Game.get(id=lobby.game_id)
+    skip_cost = int(
+        game.scoring.get("task_skip_cost", DEFAULT_SCORING["task_skip_cost"])
+    )
+    points = -skip_cost
+
+    step.tasks_skipped = True
+    step.story_unlocked = True
+    await step.save()
+    team.score += points
+    team.last_synced_at = utc_now()
+    await team.save()
+    await _maybe_advance_index_after_skip(team, step)
+
+    await Submission.create(
+        team_id=team.id,
+        checkpoint_id=checkpoint_id,
+        kind="task",
+        client_submission_id=body.client_submission_id,
+        captured_at=body.captured_at,
+        verification_status="auto_accepted",
+        points_awarded=points,
+        answer_text="__skip_tasks__",
+    )
+
+    return SkipTasksResultResponse(
+        data=SkipTasksResultData(
+            score=team.score,
+            tasks_skipped=True,
+            story_unlocked=True,
+            points_awarded=points,
+        )
+    )
+
+
+async def _maybe_advance_index_after_skip(team: Team, step: TeamStep) -> None:
+    if step.position == team.current_index and team.current_index < len(team.route) - 1:
+        team.current_index += 1
+        await team.save()
+
+
+@router.post("/finish", response_model=FinishResultResponse)
+async def finish_team(team: Team = Depends(require_team)) -> FinishResultResponse:
+    if team.play_status == "finished":
+        closed = await count_closed_steps(team.id)
+        place = await finish_place(team)
+        return FinishResultResponse(
+            data=FinishResultData(
+                play_status="finished",
+                score=team.score,
+                place=place,
+                closed_steps=closed,
+            )
+        )
+
+    if team.play_status != "playing":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "error": {
+                    "code": "team_not_allowed",
+                    "message": "Gra nie jest w toku.",
+                }
+            },
+        )
+
+    await assert_finishable(team)
+    team.play_status = "finished"
+    team.last_synced_at = utc_now()
+    await team.save()
+
+    closed = await count_closed_steps(team.id)
+    place = await finish_place(team)
+    return FinishResultResponse(
+        data=FinishResultData(
+            play_status="finished",
+            score=team.score,
+            place=place,
+            closed_steps=closed,
+        )
+    )
 
 
 @router.get("/submissions", response_model=TeamSubmissionListResponse)

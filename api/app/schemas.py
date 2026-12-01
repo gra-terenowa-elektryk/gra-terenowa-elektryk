@@ -431,3 +431,30 @@ class TeamSubmissionItem(BaseModel):
 
 class TeamSubmissionListResponse(BaseModel):
     data: list[TeamSubmissionItem]
+
+
+class SkipTasksRequest(BaseModel):
+    client_submission_id: UUID
+    captured_at: datetime
+
+
+class SkipTasksResultData(BaseModel):
+    score: int
+    tasks_skipped: bool
+    story_unlocked: bool
+    points_awarded: int
+
+
+class SkipTasksResultResponse(BaseModel):
+    data: SkipTasksResultData
+
+
+class FinishResultData(BaseModel):
+    play_status: Literal["finished"]
+    score: int
+    place: int
+    closed_steps: int
+
+
+class FinishResultResponse(BaseModel):
+    data: FinishResultData

@@ -1,4 +1,5 @@
 import { apiFetch } from './client';
+import type { ListGamesApiV1GamesGetParams } from './model';
 import type {
   Game,
   GameCreateBody,
@@ -6,15 +7,9 @@ import type {
   GameListResponse,
   GameMetadataUpdate,
   GameScoringUpdate,
-  GameStatus,
 } from './types';
 
-export type ListGamesParams = {
-  status?: GameStatus;
-  q?: string;
-  page?: number;
-  per_page?: number;
-};
+export type ListGamesParams = ListGamesApiV1GamesGetParams;
 
 export async function listGames(
   params: ListGamesParams = {},

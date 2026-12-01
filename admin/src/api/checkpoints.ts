@@ -1,18 +1,13 @@
 import { apiFetch } from './client';
-import type { Checkpoint } from './types';
+import type {
+  CheckpointCreate,
+  CheckpointSchema,
+  CheckpointUpdate,
+} from './model';
 
-export type CheckpointBody = {
-  place_name: string;
-  clue_text: string;
-  story_text?: string;
-  extra_clue_text?: string;
-  letter_mask?: string;
-  confirm_by: 'gps' | 'name' | 'either';
-  reveal_as: 'route' | 'name';
-  lat: number;
-  lng: number;
-  radius_m: number;
-};
+export type Checkpoint = CheckpointSchema;
+export type CheckpointBody = CheckpointCreate;
+export type CheckpointPatch = CheckpointUpdate;
 
 export async function getCheckpoint(
   gameId: string,
@@ -25,7 +20,7 @@ export async function getCheckpoint(
 
 export async function createCheckpoint(
   gameId: string,
-  body: CheckpointBody,
+  body: CheckpointCreate,
 ): Promise<Checkpoint> {
   return apiFetch<Checkpoint>(`/games/${gameId}/checkpoints`, {
     method: 'POST',
@@ -36,7 +31,7 @@ export async function createCheckpoint(
 export async function updateCheckpoint(
   gameId: string,
   checkpointId: string,
-  body: Partial<CheckpointBody>,
+  body: CheckpointUpdate,
 ): Promise<Checkpoint> {
   return apiFetch<Checkpoint>(
     `/games/${gameId}/checkpoints/${checkpointId}`,

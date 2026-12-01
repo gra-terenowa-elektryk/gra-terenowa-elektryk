@@ -1,20 +1,20 @@
 import { apiFetch } from './client';
-import type { CheckpointTask } from './types';
+import type {
+  CheckpointTaskCreate,
+  CheckpointTaskListResponse,
+  CheckpointTaskSchema,
+  CheckpointTaskUpdate,
+  TaskOrderUpdate,
+} from './model';
 
-export type TaskBody = {
-  prompt: string;
-  task_type: string;
-  task_config: Record<string, unknown>;
-};
-
-export type TaskListResponse = {
-  data: CheckpointTask[];
-};
+export type CheckpointTask = CheckpointTaskSchema;
+export type TaskBody = CheckpointTaskCreate;
+export type TaskPatch = CheckpointTaskUpdate;
 
 export async function listCheckpointTasks(
   checkpointId: string,
 ): Promise<CheckpointTask[]> {
-  const res = await apiFetch<TaskListResponse>(
+  const res = await apiFetch<CheckpointTaskListResponse>(
     `/checkpoints/${checkpointId}/tasks`,
   );
   return res.data;
@@ -22,7 +22,7 @@ export async function listCheckpointTasks(
 
 export async function createCheckpointTask(
   checkpointId: string,
-  body: TaskBody,
+  body: CheckpointTaskCreate,
 ): Promise<CheckpointTask> {
   return apiFetch<CheckpointTask>(`/checkpoints/${checkpointId}/tasks`, {
     method: 'POST',
@@ -33,7 +33,7 @@ export async function createCheckpointTask(
 export async function updateCheckpointTask(
   checkpointId: string,
   taskId: string,
-  body: Partial<TaskBody>,
+  body: CheckpointTaskUpdate,
 ): Promise<CheckpointTask> {
   return apiFetch<CheckpointTask>(
     `/checkpoints/${checkpointId}/tasks/${taskId}`,
@@ -57,11 +57,12 @@ export async function reorderCheckpointTasks(
   checkpointId: string,
   taskIds: string[],
 ): Promise<CheckpointTask[]> {
-  const res = await apiFetch<TaskListResponse>(
+  const body: TaskOrderUpdate = { task_ids: taskIds };
+  const res = await apiFetch<CheckpointTaskListResponse>(
     `/checkpoints/${checkpointId}/tasks/order`,
     {
       method: 'PUT',
-      body: JSON.stringify({ task_ids: taskIds }),
+      body: JSON.stringify(body),
     },
   );
   return res.data;

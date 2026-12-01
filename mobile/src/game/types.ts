@@ -1,48 +1,9 @@
-export type GamePackTask = {
-  id: string;
-  order: number;
-  prompt: string;
-  task_type: string;
-  task_config: Record<string, unknown>;
-};
+import type { GamePackStep as ApiGamePackStep } from '../api/model';
+import type { GamePack } from '../api/contracts';
 
-export type GamePackStep = {
-  position: number;
-  checkpoint_id: string;
-  place_name: string;
-  clue_text: string;
-  story_text: string;
-  extra_clue_text: string;
-  letter_mask: string;
-  confirm_by: 'gps' | 'name' | 'either';
-  reveal_as: 'route' | 'name';
-  lat: number;
-  lng: number;
-  radius_m: number;
-  clues_used: number;
-  discovery_confirmed: boolean;
-  discovery_points: number;
-  tasks_skipped: boolean;
-  story_unlocked: boolean;
-  tasks: GamePackTask[];
-};
-
-export type GamePack = {
-  data: {
-    team: {
-      id: string;
-      team_name: string;
-      origin: 'resident' | 'visitor';
-      points_to_visit: number;
-      status: string;
-      play_status: string;
-      score: number;
-      current_index: number;
-    };
-    scoring: Record<string, number>;
-    steps: GamePackStep[];
-  };
-};
+export type { GamePack } from '../api/contracts';
+export type GamePackStep = ApiGamePackStep;
+export type GamePackTask = ApiGamePackStep['tasks'][number];
 
 export function parseGamePack(raw: unknown): GamePack | null {
   if (!raw || typeof raw !== 'object') {

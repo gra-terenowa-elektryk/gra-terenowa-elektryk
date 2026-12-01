@@ -1,6 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
+import NetInfo from '@react-native-community/netinfo';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ScrollView,
@@ -12,9 +13,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '../api/client';
 import {
   fetchGamePack,
+  fetchLeaderboard,
   listTeamSubmissions,
   postFinish,
+  type LeaderboardEntry,
 } from '../api/teams';
+import { navigationTarget } from '../game/navigationTarget';
+import { openMapsNavigation } from '../utils/openMaps';
 import type { ExclusionReason } from './ExcludedScreen';
 import { connectTeamSocket } from '../realtime/teamSocket';
 import { PrimaryButton } from '../components/PrimaryButton';
@@ -81,6 +86,17 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
     score: number;
     place: number;
   } | null>(null);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [isOnline, setIsOnline] = useState(true);
+
+  const loadLeaderboard = useCallback(async () => {
+    try {
+      const res = await fetchLeaderboard(token);
+      setLeaderboard(res.data);
+    } catch {
+      /* ranking tylko przy sieci */
+    }
+  }, [token]);
 
   const reload = useCallback(async () => {
     const raw = await loadGamePack();
@@ -110,11 +126,19 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
     setLocalScore(mergedScore);
     const outbox = await loadOutbox();
     setPendingOutbox(hasPendingOutbox(outbox));
-  }, []);
+    void loadLeaderboard();
+  }, [loadLeaderboard]);
 
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  useEffect(() => {
+    const unsubscribe = NetInfo.addEventListener((state) => {
+      setIsOnline(Boolean(state.isConnected && state.isInternetReachable !== false));
+    });
+    return () => unsubscribe();
+  }, []);
 
   const currentStep = useMemo(() => {
     if (!pack) {
@@ -203,11 +227,28 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
       (envelope) => {
         if (envelope.event === 'submission.reviewed') {
           void handleSubmissionReviewed(envelope.data);
+          return;
+        }
+        if (envelope.event === 'leaderboard.updated') {
+          const rows = envelope.data.leaderboard;
+          if (Array.isArray(rows)) {
+            setLeaderboard(rows as LeaderboardEntry[]);
+          } else {
+            void loadLeaderboard();
+          }
+          return;
+        }
+        if (envelope.event === 'submission.created') {
+          const score = envelope.data.score;
+          if (typeof score === 'number') {
+            void saveLocalScore(score);
+            setLocalScore(score);
+          }
         }
       },
       onExcluded,
     );
-  }, [token, onExcluded, handleSubmissionReviewed]);
+  }, [token, onExcluded, handleSubmissionReviewed, loadLeaderboard]);
 
   async function syncBox() {
     setBusy(true);
@@ -565,9 +606,15 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
             loading={busy}
             onPress={() => void syncBox()}
           />
+          {!isOnline ? (
+            <Text style={styles.muted}>
+              Do zakończenia gry potrzebny jest internet.
+            </Text>
+          ) : null}
           <PrimaryButton
             label="Zakończ i wyślij"
             loading={busy}
+            disabled={!isOnline}
             onPress={() => void handleFinish()}
           />
           {message ? <Text style={styles.error}>{message}</Text> : null}
@@ -594,12 +641,33 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
         : `${currentStep.lat.toFixed(5)}, ${currentStep.lng.toFixed(5)} (r=${currentStep.radius_m} m)`
       : null;
 
+  const nav = navigationTarget(currentStep, local, isResident);
+  const officialRow = leaderboard.find(
+    (entry) => entry.team_id === pack.data.team.id,
+  );
+  const officialPlace =
+    officialRow && leaderboard.length > 0
+      ? leaderboard.findIndex((e) => e.team_id === pack.data.team.id) + 1
+      : null;
+
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.scoreBar}>
           <Text style={styles.scoreLabel}>Wynik lokalny</Text>
           <Text style={styles.scoreValue}>{localScore}</Text>
+          {officialRow ? (
+            <Text style={styles.muted}>
+              Oficjalnie: {officialRow.score} pkt
+              {officialPlace ? ` · miejsce ${officialPlace}` : ''}
+            </Text>
+          ) : null}
+          <Text style={styles.localNote}>
+            Wynik na telefonie jest lokalny do „Zakończ i wyślij”.
+          </Text>
+          {!isOnline ? (
+            <Text style={styles.muted}>Brak sieci</Text>
+          ) : null}
           {pendingOutbox ? (
             <Text style={styles.localHint}>Oczekują wpisy w skrzynce</Text>
           ) : null}
@@ -626,6 +694,17 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
         ) : null}
         {local.revealExtraClue ? (
           <Text style={styles.reveal}>{local.revealExtraClue}</Text>
+        ) : null}
+
+        {nav && !discovered ? (
+          <PrimaryButton
+            label="Nawiguj"
+            variant="secondary"
+            disabled={!isOnline || busy}
+            onPress={() =>
+              void openMapsNavigation(nav.lat, nav.lng, nav.label)
+            }
+          />
         ) : null}
 
         {isResident && !discovered && local.cluesUsed < 3 ? (
@@ -870,6 +949,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   localHint: { color: colors.tomato, fontSize: typography.label, width: '100%' },
+  localNote: {
+    color: colors.forestMuted,
+    fontSize: typography.label,
+    width: '100%',
+  },
   stepMeta: { color: colors.forestMuted, fontSize: typography.label },
   clue: { color: colors.forest, fontSize: typography.body, lineHeight: 22 },
   body: { color: colors.forest, fontSize: typography.body, lineHeight: 22 },

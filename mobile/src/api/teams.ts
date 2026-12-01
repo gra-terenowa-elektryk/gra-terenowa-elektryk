@@ -233,6 +233,20 @@ export type TeamSubmissionRow = {
   submitted_at: string;
 };
 
+export type LeaderboardEntry = {
+  team_id: string;
+  team_name: string;
+  score: number;
+  closed_steps: number;
+  joined_at: string;
+};
+
+export async function fetchLeaderboard(token: string) {
+  return apiFetch<{ data: LeaderboardEntry[] }>('/teams/leaderboard', {
+    token,
+  });
+}
+
 export async function listTeamSubmissions(token: string) {
   return apiFetch<{ data: TeamSubmissionRow[] }>('/teams/submissions', {
     token,

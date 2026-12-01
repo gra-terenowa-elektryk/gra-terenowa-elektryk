@@ -13,4 +13,4 @@ Na Androidzie w emulatorze użyj `http://10.0.2.2:8000/api/v1`. Fizyczne urządz
 - Ekran dołączenia (`POST /teams/join`).
 - Poczekalnia z odświeżaniem sesji co 5 s i startem trasy.
 - Zapis tokenu (Secure Store) i paczki gry (Async Storage).
-- Rozgrywka: bieżący krok, odkrycie, podpowiedzi (mieszkaniec), zadania tekst/wybór/GPS, **zdjęcie (multipart)**, skrzynka sync, finish.
+- Rozgrywka: bieżący krok, odkrycie, podpowiedzi (mieszkaniec), zadania tekst/wybór/GPS, **zdjęcie (multipart)**, skrzynka sync, **ranking oficjalny**, **Nawiguj**, finish.

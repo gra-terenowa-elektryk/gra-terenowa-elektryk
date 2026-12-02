@@ -16,7 +16,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `python -m uvicorn app.main:app --host 127.0.0.1 --port ${E2E_API_PORT}`,
+      command: `uv run python -m app --host 127.0.0.1 --port ${E2E_API_PORT}`,
       cwd: '../api',
       url: `${E2E_API_HOST}/openapi.json`,
       reuseExistingServer: false,

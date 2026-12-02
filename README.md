@@ -6,7 +6,7 @@ Wspólne reguły agenta Cursor (commity, PR, monorepo): [.cursor/README.md](.cur
 
 ## Szybki start
 
-1. **API** — katalog `api/`: venv, `pip install -r requirements.txt`, `uvicorn app.main:app --reload --port 8000`. Testy: `python -m pytest`.
+1. **API** — katalog `api/`: [uv](https://docs.astral.sh/uv/) — `uv sync`, `uv run python -m app --reload`. Testy: `uv run pytest -q`. Szczegóły: [api/README.md](api/README.md).
 2. **Admin** — `admin/`: `npm install`, `npm run dev` (proxy na `:8000`). Token: `VITE_ADMIN_TOKEN=dev`.
 3. **Mobile** — `mobile/`: `npm install`, ustaw `EXPO_PUBLIC_API_URL`, `npm start`.
 
@@ -22,12 +22,12 @@ cd ../mobile && npm run openapi:sync
 - Admin: `src/api/model/`, `src/api/generated/endpoints.ts`; cienkie wrappery w `src/api/*.ts`.
 - Mobile (tag `teams`): `src/api/model/`, `src/api/generated/teams.ts`.
 
-Eksport schematu: `python api/scripts/export_openapi.py`.
+Eksport schematu: `cd api && uv run python scripts/export_openapi.py`.
 
 ## CI lokalnie (jak na GitHub Actions)
 
 ```bash
-python api/scripts/export_openapi.py
+cd api && uv sync --frozen && uv run python scripts/export_openapi.py
 git diff --exit-code admin/openapi.json
 cd admin && npm ci && npm run openapi:sync && npm run build
 cd ../mobile && npm ci && npm run codegen && npx tsc --noEmit

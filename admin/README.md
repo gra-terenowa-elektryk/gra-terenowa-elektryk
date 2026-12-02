@@ -2,7 +2,7 @@
 
 ## Uruchomienie
 
-1. API na `http://127.0.0.1:8000` (`uvicorn` w `api/`).
+1. API na `http://127.0.0.1:8000` (`cd api && uv run python -m app --reload`).
 2. `npm install` → `npm run dev` (proxy `/api` → API).
 3. `VITE_ADMIN_TOKEN` (domyślnie `dev`) — nagłówek Bearer.
 

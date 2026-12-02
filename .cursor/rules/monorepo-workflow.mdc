@@ -15,7 +15,7 @@ alwaysApply: true
 ## Po zmianie API / schematów
 
 ```bash
-python api/scripts/export_openapi.py
+cd api && uv run python scripts/export_openapi.py
 cd admin && npm run openapi:sync
 cd ../mobile && npm run openapi:sync
 ```
@@ -24,7 +24,7 @@ Commituj zaktualizowane `openapi.json` oraz wygenerowany kod Orval razem ze zmia
 
 ## Weryfikacja przed „gotowe” / PR
 
-- `cd api && python -m pytest -q`
+- `cd api && uv run pytest -q`
 - `cd admin && npm run build` (e2e: `npm run e2e`, osobny port API w Playwright)
 - `cd mobile && npx tsc --noEmit`
 

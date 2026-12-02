@@ -2,7 +2,7 @@
 
 ## Uruchomienie
 
-1. Uruchom API na porcie 8000 (`uvicorn` w katalogu `api/`).
+1. Uruchom API na porcie 8000 (`cd api && uv run python -m app --reload`).
 2. Skopiuj `.env.example` do `.env` i ustaw `EXPO_PUBLIC_API_URL`.
 3. `npm install` → `npm start`.
 

@@ -2,16 +2,13 @@
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
+
+from app.main import app
 
 API_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = API_ROOT.parent
 OUT = REPO_ROOT / "admin" / "openapi.json"
-
-sys.path.insert(0, str(API_ROOT))
-
-from app.main import app  # noqa: E402
 
 
 def main() -> None:

@@ -4,13 +4,14 @@ import {
   acceptSubmission,
   listPendingPhotoSubmissions,
   rejectSubmission,
-  uploadImageUrl,
   type SubmissionAdmin,
 } from '../api/submissions';
 import { HttpError } from '../api/client';
 import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { TextField } from '../components/TextField';
+import { TextArea } from '../components/TextArea';
+import { SubmissionPhoto } from '../components/SubmissionPhoto';
 import { connectAdminLobbySocket } from '../realtime/socket';
 import { Alert } from '@/components/ui/alert';
 import {
@@ -30,6 +31,7 @@ export function PhotoQueuePage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pointsById, setPointsById] = useState<Record<string, string>>({});
   const [rejectTarget, setRejectTarget] = useState<SubmissionAdmin | null>(null);
+  const [reviewNote, setReviewNote] = useState('');
 
   const load = useCallback(async () => {
     if (!lobbyId) {
@@ -45,7 +47,6 @@ export function PhotoQueuePage() {
           ? err.message
           : 'Nie udało się wczytać kolejki.',
       );
-      setRows([]);
     } finally {
       setLoading(false);
     }
@@ -53,6 +54,8 @@ export function PhotoQueuePage() {
 
   useEffect(() => {
     void load();
+    const timer = window.setInterval(() => void load(), 15000);
+    return () => window.clearInterval(timer);
   }, [load]);
 
   useEffect(() => {
@@ -66,10 +69,17 @@ export function PhotoQueuePage() {
       ) {
         void load();
       }
-    });
+    }, () => void load());
   }, [lobbyId, load]);
 
   async function handleAccept(row: SubmissionAdmin) {
+    if (busyId) return;
+    const raw = pointsById[row.id]?.trim();
+    const points = raw ? Number(raw) : undefined;
+    if (points !== undefined && (!Number.isSafeInteger(points) || points < 0)) {
+      setRowErrors(previous => ({ ...previous, [row.id]: 'Wpisz nieujemną całkowitą liczbę punktów.' }));
+      return;
+    }
     setBusyId(row.id);
     setRowErrors((prev) => {
       const next = { ...prev };
@@ -77,9 +87,6 @@ export function PhotoQueuePage() {
       return next;
     });
     try {
-      const raw = pointsById[row.id];
-      const points =
-        raw !== undefined && raw !== '' ? Number.parseInt(raw, 10) : undefined;
       await acceptSubmission(row.id, {
         points_awarded: points,
       });
@@ -104,7 +111,7 @@ export function PhotoQueuePage() {
       return next;
     });
     try {
-      await rejectSubmission(row.id);
+      await rejectSubmission(row.id, reviewNote.trim());
       setRows((current) => current.filter((r) => r.id !== row.id));
       setRejectTarget(null);
     } catch (err) {
@@ -128,9 +135,10 @@ export function PhotoQueuePage() {
       <header className="flex flex-col gap-2">
         <h1>Kolejka zdjęć</h1>
         <p className="m-0 text-forest-muted">
-          Akceptacja jest jedyną główną akcją. Odrzucenie wymaga potwierdzenia.
+          Obejrzyj zdjęcie w pełnym rozmiarze i oceń zadanie. Wynik drużyny zaktualizuje się po zapisaniu oceny.
         </p>
       </header>
+      <Button variant="secondary" disabled={loading} onClick={() => void load()}>Odśwież kolejkę</Button>
 
       {listError ? <Alert variant="destructive">{listError}</Alert> : null}
 
@@ -140,7 +148,7 @@ export function PhotoQueuePage() {
           <CardDescription>Zdjęcia zadań do ręcznej oceny.</CardDescription>
         </CardHeader>
         <CardContent>
-          {loading ? (
+          {loading && rows.length === 0 ? (
             <p className="m-0 text-forest-muted">Wczytywanie…</p>
           ) : rows.length === 0 ? (
             <p className="m-0 text-forest-muted">Brak oczekujących zdjęć.</p>
@@ -152,13 +160,7 @@ export function PhotoQueuePage() {
                   className="flex flex-wrap gap-4 rounded-lg border border-oat-line bg-oat p-4"
                 >
                   {row.photo_url ? (
-                    <img
-                      className="size-24 rounded-md object-cover"
-                      src={uploadImageUrl(row.photo_url)}
-                      alt={`Zdjęcie od ${row.team_name}`}
-                      width={96}
-                      height={96}
-                    />
+                    <SubmissionPhoto path={row.photo_url} teamName={row.team_name} />
                   ) : null}
                   <div className="flex min-w-48 flex-1 flex-col gap-2">
                     <p className="m-0 font-semibold">
@@ -168,10 +170,11 @@ export function PhotoQueuePage() {
                       {row.task_prompt}
                     </p>
                     <TextField
-                      label="Punkty (puste = task_base)"
+                      label="Punkty (puste = domyślna wartość gry)"
                       name={`points-${row.id}`}
                       type="number"
                       min={0}
+                      step={1}
                       value={pointsById[row.id] ?? ''}
                       onChange={(e) =>
                         setPointsById((prev) => ({
@@ -181,7 +184,7 @@ export function PhotoQueuePage() {
                       }
                     />
                     {rowErrors[row.id] ? (
-                      <p className="m-0 text-sm text-tomato" role="alert">
+                      <p className="m-0 text-sm text-forest" role="alert">
                         {rowErrors[row.id]}
                       </p>
                     ) : null}
@@ -190,7 +193,7 @@ export function PhotoQueuePage() {
                     <Button
                       type="button"
                       variant="primary"
-                      disabled={busyId === row.id}
+                      disabled={busyId !== null}
                       onClick={() => void handleAccept(row)}
                     >
                       Akceptuj
@@ -198,8 +201,8 @@ export function PhotoQueuePage() {
                     <Button
                       type="button"
                       variant="ghost"
-                      disabled={busyId === row.id}
-                      onClick={() => setRejectTarget(row)}
+                      disabled={busyId !== null}
+                      onClick={() => { setReviewNote(''); setRejectTarget(row); }}
                     >
                       Odrzuć
                     </Button>
@@ -226,12 +229,15 @@ export function PhotoQueuePage() {
         description="Drużyna zobaczy odrzucenie przy synchronizacji skrzynki."
         confirmLabel="Odrzuć"
         busy={busyId !== null}
+        error={rejectTarget ? rowErrors[rejectTarget.id] : null}
         onConfirm={() => {
           if (rejectTarget) {
             void handleReject(rejectTarget);
           }
         }}
-      />
+      >
+        <TextArea label="Powód odrzucenia (opcjonalnie)" name="review-note" value={reviewNote} maxLength={2000} onChange={(event) => setReviewNote(event.target.value)} />
+      </ConfirmDialog>
     </div>
   );
 }

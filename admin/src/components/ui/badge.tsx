@@ -10,7 +10,7 @@ const badgeVariants = cva(
         default: 'border-oat-line bg-oat-sunken text-forest',
         secondary: 'border-transparent bg-oat-sunken text-forest',
         outline: 'border-oat-line bg-transparent text-forest',
-        destructive: 'border-transparent bg-tomato text-on-tomato',
+        destructive: 'border-transparent bg-destructive text-on-tomato',
       },
     },
     defaultVariants: {

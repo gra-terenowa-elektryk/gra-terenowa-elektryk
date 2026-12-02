@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { createLobby, listGameLobbies } from '../api/lobbies';
 import { HttpError } from '../api/client';
 import type { LobbyListItem } from '../api/lobbies';
@@ -17,6 +17,7 @@ import { lobbyStatusLabel } from '@/lib/labels';
 
 export function GameLobbiesPage() {
   const { gameId } = useParams();
+  const navigate = useNavigate();
   const [lobbies, setLobbies] = useState<LobbyListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,8 +51,8 @@ export function GameLobbiesPage() {
     setCreating(true);
     setError(null);
     try {
-      await createLobby(gameId);
-      await load();
+      const created = await createLobby(gameId);
+      navigate(`/games/${gameId}/lobbies/${created.id}`);
     } catch (err) {
       setError(
         err instanceof HttpError ? err.message : 'Nie udało się utworzyć lobby.',

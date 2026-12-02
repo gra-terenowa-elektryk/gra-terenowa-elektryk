@@ -38,7 +38,7 @@ export function TextField({
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} className="m-0 text-sm text-tomato" role="alert">
+        <p id={errorId} className="m-0 border-l-2 border-tomato pl-2 text-sm text-forest" role="alert">
           {error}
         </p>
       ) : null}

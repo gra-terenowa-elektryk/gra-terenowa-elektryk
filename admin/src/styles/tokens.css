@@ -8,7 +8,7 @@
   --oat-line: rgba(29, 74, 53, 0.18);
 
   --on-oat: var(--color-forest);
-  --forest-muted: rgba(29, 74, 53, 0.72);
+  --forest-muted: rgba(29, 74, 53, 0.8);
   --on-tomato: #ffffff;
   --tomato-pressed: #c73622;
 
@@ -49,7 +49,7 @@
   --card-foreground: var(--color-forest);
   --popover: var(--oat-raised);
   --popover-foreground: var(--color-forest);
-  --primary: var(--color-tomato);
+  --primary: #bc341f;
   --primary-foreground: var(--on-tomato);
   --secondary: var(--color-oat);
   --secondary-foreground: var(--color-forest);
@@ -57,7 +57,7 @@
   --muted-foreground: var(--forest-muted);
   --accent: var(--oat-sunken);
   --accent-foreground: var(--color-forest);
-  --destructive: var(--color-tomato);
+  --destructive: #bc341f;
   --destructive-foreground: var(--on-tomato);
   --border: var(--oat-line);
   --input: var(--oat-line);

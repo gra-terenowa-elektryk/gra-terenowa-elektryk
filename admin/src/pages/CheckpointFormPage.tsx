@@ -36,6 +36,7 @@ import {
   CHECKPOINT_FIELDS,
 } from '@/lib/checkpointCopy';
 import { confirmByLabel, revealAsLabel } from '@/lib/labels';
+import { useUnsavedChanges } from '@/lib/useUnsavedChanges';
 
 /** Środek mapy dla nowego punktu (Płock). */
 const DEFAULT_LAT = 52.5464;
@@ -57,14 +58,22 @@ export function CheckpointFormPage() {
   const [letterMask, setLetterMask] = useState('');
   const [confirmBy, setConfirmBy] = useState<'gps' | 'name' | 'either'>('gps');
   const [revealAs, setRevealAs] = useState<'route' | 'name'>('route');
-  const [lat, setLat] = useState(DEFAULT_LAT);
-  const [lng, setLng] = useState(DEFAULT_LNG);
-  const [radiusM, setRadiusM] = useState(DEFAULT_RADIUS);
+  const [lat, setLat] = useState(String(DEFAULT_LAT));
+  const [lng, setLng] = useState(String(DEFAULT_LNG));
+  const [radiusM, setRadiusM] = useState(String(DEFAULT_RADIUS));
 
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const [archived, setArchived] = useState(false);
+  const [savedMessage, setSavedMessage] = useState('');
+  const [taskEditorOpen, setTaskEditorOpen] = useState(false);
+  const [baseline, setBaseline] = useState<string | null>(isNew ? JSON.stringify(['', '', '', '', '', 'gps', 'route', String(DEFAULT_LAT), String(DEFAULT_LNG), String(DEFAULT_RADIUS)]) : null);
+  const currentSnapshot = JSON.stringify([placeName, clueText, storyText, extraClueText, letterMask, confirmBy, revealAs, lat, lng, radiusM]);
+  const dirty = baseline !== null && baseline !== currentSnapshot;
+  useUnsavedChanges((dirty || taskEditorOpen) && !saving && !deleting);
 
   const load = useCallback(async () => {
     if (!gameId || isNew || !checkpointId) {
@@ -81,9 +90,10 @@ export function CheckpointFormPage() {
       setLetterMask(cp.letter_mask);
       setConfirmBy(cp.confirm_by);
       setRevealAs(cp.reveal_as);
-      setLat(cp.lat);
-      setLng(cp.lng);
-      setRadiusM(cp.radius_m);
+      setLat(String(cp.lat));
+      setLng(String(cp.lng));
+      setRadiusM(String(cp.radius_m));
+      setBaseline(JSON.stringify([cp.place_name, cp.clue_text, cp.story_text, cp.extra_clue_text, cp.letter_mask, cp.confirm_by, cp.reveal_as, String(cp.lat), String(cp.lng), String(cp.radius_m)]));
     } catch (err) {
       setLoadError(
         err instanceof HttpError ? err.message : 'Nie udało się wczytać punktu.',
@@ -98,12 +108,15 @@ export function CheckpointFormPage() {
   }, [load]);
 
   const previewMask = maskPreview(placeName, letterMask);
+  const mapLat = lat.trim() && Number.isFinite(Number(lat)) ? Math.max(-90, Math.min(90, Number(lat))) : DEFAULT_LAT;
+  const mapLng = lng.trim() && Number.isFinite(Number(lng)) ? Math.max(-180, Math.min(180, Number(lng))) : DEFAULT_LNG;
 
   async function handleSave(event: FormEvent) {
     event.preventDefault();
     if (!gameId) {
       return;
     }
+    if (saving || deleting || locked) return;
     setSaveError(null);
     setSaving(true);
 
@@ -115,9 +128,9 @@ export function CheckpointFormPage() {
       letter_mask: letterMask,
       confirm_by: confirmBy,
       reveal_as: revealAs,
-      lat,
-      lng,
-      radius_m: radiusM,
+      lat: Number(lat),
+      lng: Number(lng),
+      radius_m: Number(radiusM),
     };
 
     try {
@@ -128,10 +141,13 @@ export function CheckpointFormPage() {
         });
       } else if (checkpointId) {
         await updateCheckpoint(gameId, checkpointId, body);
-        await load();
+        setSavedMessage('Punkt został zapisany.');
+        setBaseline(currentSnapshot);
       }
     } catch (err) {
-      if (err instanceof HttpError && err.code === 'lobby_active') {
+      if (err instanceof HttpError && (err.code === 'lobby_active' || err.code === 'game_archived')) {
+        setLocked(true);
+        setArchived(err.code === 'game_archived');
         setSaveError(err.message);
       } else if (err instanceof HttpError && err.details?.length) {
         setSaveError(err.details.map((d) => d.message).join(' '));
@@ -158,6 +174,7 @@ export function CheckpointFormPage() {
       setSaveError(
         err instanceof HttpError ? err.message : 'Nie udało się usunąć punktu.',
       );
+      if (err instanceof HttpError && (err.code === 'lobby_active' || err.code === 'game_archived')) { setLocked(true); setArchived(err.code === 'game_archived'); }
     } finally {
       setDeleting(false);
       setDeleteOpen(false);
@@ -188,11 +205,14 @@ export function CheckpointFormPage() {
       <header className="flex flex-col gap-2">
         <h1>{isNew ? 'Nowy punkt' : 'Formularz punktu'}</h1>
       </header>
+      {savedMessage ? <p role="status" className="m-0">{savedMessage}</p> : null}
+      {dirty ? <p role="status" className="m-0 border-l-2 border-tomato pl-3">Masz niezapisane zmiany w punkcie.</p> : null}
+      {locked ? <Alert>{archived ? 'Treść tego punktu jest zachowana dla historii rozgrywki i nie może być zmieniona.' : 'Gra ma aktywne lobby — edycja punktu jest zablokowana.'} <Link to={`/games/${gameId}/editor`}>Wróć do kreatora, aby utworzyć kopię gry.</Link></Alert> : null}
 
       <form
-        className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
         onSubmit={handleSave}
       >
+        <fieldset disabled={saving || deleting || locked} className="m-0 grid min-w-0 gap-8 border-0 p-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader>
             <CardTitle>Treść punktu</CardTitle>
@@ -265,7 +285,7 @@ export function CheckpointFormPage() {
                     setConfirmBy(value as 'gps' | 'name' | 'either')
                   }
                 >
-                  <SelectTrigger id="confirm_by">
+                  <SelectTrigger id="confirm_by" aria-describedby="confirm_by-hint">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -290,7 +310,7 @@ export function CheckpointFormPage() {
                     setRevealAs(value as 'route' | 'name')
                   }
                 >
-                  <SelectTrigger id="reveal_as">
+                  <SelectTrigger id="reveal_as" aria-describedby="reveal_as-hint">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -309,10 +329,11 @@ export function CheckpointFormPage() {
                   type="number"
                   step="any"
                   className="font-mono"
-                  value={String(lat)}
-                  onChange={(e) =>
-                    setLat(Number.parseFloat(e.target.value) || 0)
-                  }
+                  min={-90}
+                  max={90}
+                  required
+                  value={lat}
+                  onChange={(e) => setLat(e.target.value)}
                 />
                 <TextField
                   label="Długość (lng)"
@@ -320,10 +341,11 @@ export function CheckpointFormPage() {
                   type="number"
                   step="any"
                   className="font-mono"
-                  value={String(lng)}
-                  onChange={(e) =>
-                    setLng(Number.parseFloat(e.target.value) || 0)
-                  }
+                  min={-180}
+                  max={180}
+                  required
+                  value={lng}
+                  onChange={(e) => setLng(e.target.value)}
                 />
                 <TextField
                   label="Promień (m)"
@@ -332,15 +354,10 @@ export function CheckpointFormPage() {
                   min={1}
                   max={5000}
                   className="font-mono"
-                  value={String(radiusM)}
-                  onChange={(e) =>
-                    setRadiusM(
-                      Math.min(
-                        5000,
-                        Math.max(1, Number.parseInt(e.target.value, 10) || 1),
-                      ),
-                    )
-                  }
+                  step={1}
+                  required
+                  value={radiusM}
+                  onChange={(e) => setRadiusM(e.target.value)}
                 />
               </div>
               <div className="flex flex-wrap gap-2">
@@ -367,20 +384,22 @@ export function CheckpointFormPage() {
           </CardHeader>
           <CardContent>
             <CheckpointMap
-              lat={lat}
-              lng={lng}
-              radiusM={radiusM}
+              lat={mapLat}
+              lng={mapLng}
+              radiusM={Math.max(1, Math.min(5000, Number(radiusM) || DEFAULT_RADIUS))}
               onPositionChange={(nextLat, nextLng) => {
-                setLat(nextLat);
-                setLng(nextLng);
+                if (locked || saving || deleting) return;
+                setLat(String(nextLat));
+                setLng(String(nextLng));
               }}
             />
           </CardContent>
         </Card>
+        </fieldset>
       </form>
 
       {!isNew && checkpointId ? (
-        <CheckpointTasksPanel checkpointId={checkpointId} />
+        <CheckpointTasksPanel key={checkpointId} checkpointId={checkpointId} onEditingChange={setTaskEditorOpen} />
       ) : (
         <p className="m-0 text-forest-muted">
           Zadania dodasz po pierwszym zapisaniu punktu.
@@ -394,6 +413,7 @@ export function CheckpointFormPage() {
         description="Zadania punktu znikną razem z nim."
         confirmLabel="Usuń punkt"
         busy={deleting}
+        error={saveError}
         onConfirm={() => void handleDelete()}
       />
     </div>

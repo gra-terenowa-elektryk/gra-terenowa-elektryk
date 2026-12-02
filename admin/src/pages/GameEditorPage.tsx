@@ -1,6 +1,6 @@
 ﻿import type { FormEvent } from 'react';
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   getGame,
   publishGame,
@@ -8,7 +8,8 @@ import {
   updateGameMetadata,
   updateGameScoring,
 } from '../api/games';
-import { HttpError } from '../api/client';
+import { apiRequest, HttpError } from '../api/client';
+import type { GameSchema } from '../api/model';
 import type { ApiErrorDetail, GameDetail, GameScoring } from '../api/types';
 import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -25,9 +26,11 @@ import {
 } from '@/components/ui/card';
 import { SCORING_FIELDS } from '@/lib/checkpointCopy';
 import { gameStatusLabel } from '@/lib/labels';
+import { useUnsavedChanges } from '@/lib/useUnsavedChanges';
 
 export function GameEditorPage() {
   const { gameId } = useParams();
+  const navigate = useNavigate();
   const [game, setGame] = useState<GameDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -38,6 +41,7 @@ export function GameEditorPage() {
   const [rulesText, setRulesText] = useState('');
   const [metaError, setMetaError] = useState<string | null>(null);
   const [metaSaving, setMetaSaving] = useState(false);
+  const [savedMessage, setSavedMessage] = useState('');
 
   const [scoring, setScoring] = useState<GameScoring | null>(null);
   const [scoringLocked, setScoringLocked] = useState(false);
@@ -48,6 +52,12 @@ export function GameEditorPage() {
   const [publishMessage, setPublishMessage] = useState<string | null>(null);
   const [publishDetails, setPublishDetails] = useState<ApiErrorDetail[]>([]);
   const [revertOpen, setRevertOpen] = useState(false);
+  const [duplicateBusy, setDuplicateBusy] = useState(false);
+  const [duplicateError, setDuplicateError] = useState<string | null>(null);
+  const [archived, setArchived] = useState(false);
+  const metadataDirty = Boolean(game && (title !== game.title || description !== game.description || welcomeText !== game.welcome_text || rulesText !== game.rules_text));
+  const scoringDirty = Boolean(game && scoring && SCORING_FIELDS.some(({ key }) => scoring[key] !== game.scoring[key]));
+  useUnsavedChanges(metadataDirty || scoringDirty);
 
   const load = useCallback(async () => {
     if (!gameId) {
@@ -84,14 +94,17 @@ export function GameEditorPage() {
     setMetaError(null);
     setMetaSaving(true);
     try {
-      await updateGameMetadata(gameId, {
+      const updated = await updateGameMetadata(gameId, {
         title: title.trim(),
         description,
         welcome_text: welcomeText,
         rules_text: rulesText,
       });
-      await load();
+      setGame(current => current ? { ...current, ...updated } : current);
+      setTitle(updated.title);
+      setSavedMessage('Zapisano opis i zasady gry.');
     } catch (err) {
+      if (err instanceof HttpError && err.code === 'game_archived') setArchived(true);
       setMetaError(
         err instanceof HttpError
           ? err.message
@@ -110,12 +123,14 @@ export function GameEditorPage() {
     setScoringError(null);
     setScoringSaving(true);
     try {
-      await updateGameScoring(gameId, { scoring });
-      await load();
+      const updated = await updateGameScoring(gameId, { scoring });
+      setGame(current => current ? { ...current, ...updated } : current);
+      setSavedMessage('Zapisano punktację.');
     } catch (err) {
-      if (err instanceof HttpError && err.code === 'scoring_locked') {
+      if (err instanceof HttpError && (err.code === 'scoring_locked' || err.code === 'game_archived')) {
         setScoringLocked(true);
       }
+      if (err instanceof HttpError && err.code === 'game_archived') setArchived(true);
       setScoringError(
         err instanceof HttpError
           ? err.message
@@ -131,6 +146,32 @@ export function GameEditorPage() {
     setScoring((prev) => (prev ? { ...prev, [key]: value } : prev));
   }
 
+  function discardChanges() {
+    if (!game || !window.confirm('Odrzucić niezapisane zmiany i przywrócić wersję zapisaną na serwerze?')) return;
+    setTitle(game.title);
+    setDescription(game.description);
+    setWelcomeText(game.welcome_text);
+    setRulesText(game.rules_text);
+    setScoring({ ...game.scoring });
+    setMetaError(null);
+    setScoringError(null);
+  }
+
+  async function handleDuplicate() {
+    if (!gameId || duplicateBusy || metadataDirty || scoringDirty) return;
+    setDuplicateBusy(true);
+    setDuplicateError(null);
+    try {
+      const response = await apiRequest(`/games/${gameId}/duplicate`, { method: 'POST' });
+      const copied = await response.json() as GameSchema;
+      navigate(`/games/${copied.id}/editor`);
+    } catch (err) {
+      setDuplicateError(err instanceof Error ? err.message : 'Nie udało się utworzyć kopii gry.');
+    } finally {
+      setDuplicateBusy(false);
+    }
+  }
+
   async function handlePublish() {
     if (!gameId) {
       return;
@@ -144,6 +185,7 @@ export function GameEditorPage() {
       setPublishMessage('Gra została opublikowana.');
     } catch (err) {
       if (err instanceof HttpError) {
+        if (err.code === 'game_archived') setArchived(true);
         setPublishMessage(err.message);
         if (err.details?.length) {
           setPublishDetails(err.details);
@@ -173,6 +215,7 @@ export function GameEditorPage() {
       setRevertOpen(false);
     } catch (err) {
       if (err instanceof HttpError) {
+        if (err.code === 'game_archived') setArchived(true);
         setPublishMessage(err.message);
       } else {
         setPublishMessage('Nie udało się cofnąć do szkicu.');
@@ -209,17 +252,31 @@ export function GameEditorPage() {
           <Badge>{gameStatusLabel(game.status)}</Badge>
         </div>
         <p className="m-0 text-forest-muted">
-          Metryka i punktacja zapisują się osobno, żeby błąd punktacji nie
-          odrzucał tytułu i zasad.
+          Dodaj opis, zasady i punkty trasy. Gdy wszystko będzie gotowe, opublikuj grę i otwórz lobby dla drużyn.
         </p>
       </header>
+      {savedMessage ? <p className="m-0" role="status">{savedMessage}</p> : null}
+      {archived ? <Alert>Ta gra ma historię rozgrywki. Jej treść i punktacja pozostają tylko do odczytu. Aby przygotować kolejne wydarzenie, utwórz kopię gry.</Alert> : null}
+      {metadataDirty || scoringDirty ? <div className="flex flex-wrap items-center gap-3 border-l-2 border-tomato pl-3"><p className="m-0" role="status">Masz niezapisane zmiany. Zapisz je lub odrzuć przed utworzeniem kopii i wyjściem z kreatora.</p><Button variant="ghost" onClick={discardChanges}>Odrzuć niezapisane zmiany</Button></div> : null}
+
+      <Card aria-labelledby="duplicate-heading">
+        <CardHeader>
+          <CardTitle id="duplicate-heading">Gra na kolejne wydarzenie</CardTitle>
+          <CardDescription>Po rozpoczęciu pierwszej trasy treść i punktacja pozostają zamrożone, aby zachować historię wyników. Utwórz kopię, aby przygotować kolejną edycję lub zmienić zakończoną grę. Kopia zawiera punkty i zadania, ale nie przenosi lobby, drużyn ani wyników.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {duplicateError ? <Alert variant="destructive">{duplicateError}</Alert> : null}
+          <div><Button type="button" variant="secondary" disabled={duplicateBusy || metadataDirty || scoringDirty || metaSaving || scoringSaving || publishBusy} onClick={() => void handleDuplicate()}>{duplicateBusy ? 'Tworzenie kopii…' : 'Utwórz kopię gry'}</Button></div>
+        </CardContent>
+      </Card>
 
       <Card aria-labelledby="metryka-heading">
         <CardHeader>
-          <CardTitle id="metryka-heading">Metryka</CardTitle>
+          <CardTitle id="metryka-heading">Opis i zasady</CardTitle>
         </CardHeader>
         <CardContent>
           <form className="flex max-w-2xl flex-col gap-6" onSubmit={saveMetadata}>
+            <fieldset disabled={archived || metaSaving || duplicateBusy} className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0">
             <TextField
               label="Tytuł"
               name="title"
@@ -252,9 +309,10 @@ export function GameEditorPage() {
             />
             <div>
               <Button type="submit" variant="secondary" disabled={metaSaving}>
-                {metaSaving ? 'Zapisywanie…' : 'Zapisz metrykę'}
+                {metaSaving ? 'Zapisywanie…' : 'Zapisz opis i zasady'}
               </Button>
             </div>
+            </fieldset>
           </form>
         </CardContent>
       </Card>
@@ -270,7 +328,7 @@ export function GameEditorPage() {
         <CardContent>
           {scoringLocked ? (
             <p className="m-0 text-forest-muted" role="status">
-              Pola punktacji są tylko do odczytu — aktywne lobby blokuje zmiany.
+              {archived ? 'Punktacja pozostaje zachowana dla historii wyników. Zmiany wprowadzisz w kopii gry.' : 'Pola punktacji są tylko do odczytu — aktywne lobby blokuje zmiany.'}
             </p>
           ) : null}
           <form className="flex max-w-lg flex-col gap-6" onSubmit={saveScoring}>
@@ -288,7 +346,7 @@ export function GameEditorPage() {
                     className="font-mono"
                     value={String(scoring[key])}
                     onChange={(e) => updateScoringField(key, e.target.value)}
-                    disabled={scoringLocked}
+                    disabled={scoringLocked || archived || duplicateBusy || scoringSaving}
                     error={index === 0 ? (scoringError ?? undefined) : undefined}
                   />
                 ))
@@ -297,7 +355,7 @@ export function GameEditorPage() {
               <Button
                 type="submit"
                 variant="secondary"
-                disabled={scoringSaving || scoringLocked || !scoring}
+                disabled={scoringSaving || scoringLocked || archived || duplicateBusy || !scoring}
               >
                 {scoringSaving ? 'Zapisywanie…' : 'Zapisz punktację'}
               </Button>
@@ -391,7 +449,7 @@ export function GameEditorPage() {
               <Button
                 type="button"
                 variant="primary"
-                disabled={publishBusy}
+                disabled={publishBusy || metadataDirty || scoringDirty || metaSaving || scoringSaving}
                 onClick={() => void handlePublish()}
               >
                 {publishBusy ? 'Publikowanie…' : 'Opublikuj grę'}
@@ -407,7 +465,7 @@ export function GameEditorPage() {
                 <Button
                   type="button"
                   variant="ghost"
-                  disabled={publishBusy}
+                  disabled={publishBusy || archived}
                   onClick={() => setRevertOpen(true)}
                 >
                   Cofnij do szkicu
@@ -425,6 +483,7 @@ export function GameEditorPage() {
         description="Lobby waiting lub active zablokuje tę akcję."
         confirmLabel="Cofnij do szkicu"
         busy={publishBusy}
+        error={publishMessage}
         onConfirm={() => void handleRevert()}
       />
     </div>

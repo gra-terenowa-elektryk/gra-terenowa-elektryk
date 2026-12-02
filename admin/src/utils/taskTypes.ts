@@ -26,16 +26,16 @@ export function defaultTaskConfig(type: TaskType): Record<string, unknown> {
     case 'single_choice':
       return {
         options: [
-          { id: 'a', label: 'Opcja A' },
-          { id: 'b', label: 'Opcja B' },
+          { id: 'a', label: '' },
+          { id: 'b', label: '' },
         ],
         correct_option_id: 'a',
       };
     case 'multi_choice':
       return {
         options: [
-          { id: 'a', label: 'Opcja A' },
-          { id: 'b', label: 'Opcja B' },
+          { id: 'a', label: '' },
+          { id: 'b', label: '' },
         ],
         correct_option_ids: ['a'],
         scoring: 'all_or_nothing',
@@ -43,8 +43,8 @@ export function defaultTaskConfig(type: TaskType): Record<string, unknown> {
     case 'matching':
       return {
         pairs: [
-          { id: 'p1', left: 'Lewo 1', right: 'Prawo 1' },
-          { id: 'p2', left: 'Lewo 2', right: 'Prawo 2' },
+          { id: 'p1', left: '', right: '' },
+          { id: 'p2', left: '', right: '' },
         ],
       };
     case 'photo_upload':

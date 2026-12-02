@@ -1,4 +1,5 @@
 .wrap {
+  isolation: isolate;
   width: 100%;
   min-height: 320px;
   border: 1px solid var(--oat-line);

@@ -29,6 +29,12 @@
     min-height: 100svh;
   }
 
+  p, h1, h2, h3, li, a { overflow-wrap: anywhere; }
+
+  input[type='checkbox'], input[type='radio'] { width: 24px; height: 24px; accent-color: var(--color-forest); }
+
+  label:has(input[type='checkbox']), label:has(input[type='radio']) { min-height: 48px; cursor: pointer; }
+
   h1,
   h2,
   h3 {
@@ -49,6 +55,14 @@
     outline: var(--focus-ring);
     outline-offset: var(--focus-offset);
   }
+}
+
+.skip-link { position: fixed; top: -100px; left: 16px; z-index: 10000; background: var(--oat-raised); padding: 16px; }
+.skip-link:focus { top: 8px; }
+
+@media (max-width: 599px) {
+  button, [role='button'] { white-space: normal; }
+  main { padding-bottom: max(var(--padding-page), env(safe-area-inset-bottom)); }
 }
 
 .visually-hidden {

@@ -16,14 +16,23 @@ export type SubmissionAdmin = SubmissionAdminSchema;
 export async function listPendingPhotoSubmissions(
   lobbyId: string,
 ): Promise<SubmissionAdmin[]> {
-  const res = unwrapOrval<SubmissionListResponse>(
-    await listLobbySubmissionsApiV1LobbiesLobbyIdSubmissionsGet(lobbyId, {
-      verification_status: 'pending',
-      kind: 'task',
-      per_page: 100,
-    }),
-  );
-  return res.data.filter(
+  const rows: SubmissionAdmin[] = [];
+  let page = 1;
+  let totalPages = 1;
+  do {
+    const res = unwrapOrval<SubmissionListResponse>(
+      await listLobbySubmissionsApiV1LobbiesLobbyIdSubmissionsGet(lobbyId, {
+        verification_status: 'pending',
+        kind: 'task',
+        per_page: 100,
+        page,
+      }),
+    );
+    rows.push(...res.data);
+    totalPages = res.meta.total_pages;
+    page += 1;
+  } while (page <= totalPages);
+  return rows.filter(
     (row) => row.task_type === 'photo_upload' && row.photo_url,
   );
 }
@@ -51,10 +60,4 @@ export async function rejectSubmission(
       body,
     ),
   );
-}
-
-export function uploadImageUrl(photoUrl: string): string {
-  const token = import.meta.env.VITE_ADMIN_TOKEN ?? 'dev';
-  const separator = photoUrl.includes('?') ? '&' : '?';
-  return `${photoUrl}${separator}admin_token=${encodeURIComponent(token)}`;
 }

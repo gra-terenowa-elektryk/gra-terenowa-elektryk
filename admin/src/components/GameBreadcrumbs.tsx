@@ -18,23 +18,23 @@ type Crumb = {
 export function GameBreadcrumbs() {
   const { gameId, lobbyId, checkpointId } = useParams();
   const location = useLocation();
-  const [title, setTitle] = useState<string | null>(null);
+  const [cached, setCached] = useState<{ gameId: string; title: string } | null>(null);
+  const title = cached && cached.gameId === gameId ? cached.title : null;
 
   useEffect(() => {
     if (!gameId) {
-      setTitle(null);
       return;
     }
     let cancelled = false;
     void getGame(gameId)
       .then((game) => {
         if (!cancelled) {
-          setTitle(game.title);
+          setCached({ gameId, title: game.title });
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setTitle(null);
+          setCached(null);
         }
       });
     return () => {
@@ -94,7 +94,7 @@ export function GameBreadcrumbs() {
                   <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
                 ) : (
                   <BreadcrumbLink asChild>
-                    <Link to={crumb.to}>{crumb.label}</Link>
+                    <Link to={crumb.to} className="inline-block max-w-[min(45vw,18rem)] truncate py-3" title={crumb.label}>{crumb.label}</Link>
                   </BreadcrumbLink>
                 )}
               </BreadcrumbItem>

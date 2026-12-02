@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Circle,
   MapContainer,
@@ -80,8 +80,10 @@ export function CheckpointMap({
   onPositionChange,
 }: CheckpointMapProps) {
   const center: LatLngExpression = [lat, lng];
+  const [tilesUnavailable, setTilesUnavailable] = useState(false);
 
   return (
+    <div className="flex min-w-0 flex-col gap-3"><p className="m-0 text-sm text-forest-muted">Kliknij mapę lub przeciągnij pinezkę. Położenie i promień możesz też wpisać w formularzu.</p>
     <div className={styles.wrap} aria-label="Mapa punktu na kafelkach OpenStreetMap">
       <MapContainer
         center={center}
@@ -92,6 +94,7 @@ export function CheckpointMap({
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          eventHandlers={{ tileerror: () => setTilesUnavailable(true) }}
         />
         <MapRecenter center={center} />
         <DraggablePin
@@ -101,6 +104,8 @@ export function CheckpointMap({
         />
         <Circle center={center} radius={radiusM} pathOptions={{ color: '#1d4a35' }} />
       </MapContainer>
+    </div>
+    {tilesUnavailable ? <p role="status" className="m-0 text-sm text-forest-muted">Kafelki mapy są niedostępne. Współrzędne i promień nadal możesz ustawić w polach formularza.</p> : null}
     </div>
   );
 }

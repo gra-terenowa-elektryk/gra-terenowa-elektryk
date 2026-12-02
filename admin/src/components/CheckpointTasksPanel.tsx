@@ -36,6 +36,7 @@ import {
 
 type CheckpointTasksPanelProps = {
   checkpointId: string;
+  onEditingChange?: (editing: boolean) => void;
 };
 
 function configSummary(task: CheckpointTask): string {
@@ -67,7 +68,7 @@ function configSummary(task: CheckpointTask): string {
 type OptionRow = { id: string; label: string };
 type PairRow = { id: string; left: string; right: string };
 
-export function CheckpointTasksPanel({ checkpointId }: CheckpointTasksPanelProps) {
+export function CheckpointTasksPanel({ checkpointId, onEditingChange }: CheckpointTasksPanelProps) {
   const [tasks, setTasks] = useState<CheckpointTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +89,9 @@ export function CheckpointTasksPanel({ checkpointId }: CheckpointTasksPanelProps
   const [gpsAuto, setGpsAuto] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [mutating, setMutating] = useState(false);
+  const [locked, setLocked] = useState(false);
+  useEffect(() => { onEditingChange?.(editingId !== null); }, [editingId, onEditingChange]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -110,9 +114,9 @@ export function CheckpointTasksPanel({ checkpointId }: CheckpointTasksPanelProps
     void load();
   }, [load]);
 
-  function resetEditor(type: TaskType = 'text_input') {
+  function resetEditor(type: TaskType = 'text_input', keepPrompt = false) {
     setTaskType(type);
-    setPrompt('');
+    if (!keepPrompt) setPrompt('');
     const cfg = defaultTaskConfig(type);
     if (type === 'text_input') {
       setAnswersText('');
@@ -138,11 +142,13 @@ export function CheckpointTasksPanel({ checkpointId }: CheckpointTasksPanelProps
   }
 
   function openNew() {
+    setError(null);
     setEditingId('new');
     resetEditor();
   }
 
   function openEdit(task: CheckpointTask) {
+    setError(null);
     setEditingId(task.id);
     setPrompt(task.prompt);
     const type = task.task_type as TaskType;
@@ -215,6 +221,12 @@ export function CheckpointTasksPanel({ checkpointId }: CheckpointTasksPanelProps
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (saving || mutating || locked) return;
+    if (!prompt.trim()) { setError('Wpisz treść zadania.'); return; }
+    if (taskType === 'text_input' && !answersText.trim()) { setError('Dodaj co najmniej jedną poprawną odpowiedź.'); return; }
+    if ((taskType === 'single_choice' || taskType === 'multi_choice') && options.some(option => !option.label.trim())) { setError('Uzupełnij treść wszystkich opcji odpowiedzi.'); return; }
+    if (taskType === 'multi_choice' && correctMulti.length === 0) { setError('Zaznacz co najmniej jedną poprawną odpowiedź.'); return; }
+    if (taskType === 'matching' && pairs.some(pair => !pair.left.trim() || !pair.right.trim())) { setError('Uzupełnij obie strony każdej pary.'); return; }
     setSaving(true);
     setError(null);
     const body = {
@@ -231,8 +243,9 @@ export function CheckpointTasksPanel({ checkpointId }: CheckpointTasksPanelProps
       setEditingId(null);
       await load();
     } catch (err) {
+      if (err instanceof HttpError && (err.code === 'lobby_active' || err.code === 'game_archived')) setLocked(true);
       setError(
-        err instanceof HttpError ? err.message : 'Nie udało się zapisać zadania.',
+        err instanceof HttpError ? [err.message, ...(err.details?.map(detail => detail.message) ?? [])].join(' ') : 'Nie udało się zapisać zadania.',
       );
     } finally {
       setSaving(false);
@@ -240,19 +253,23 @@ export function CheckpointTasksPanel({ checkpointId }: CheckpointTasksPanelProps
   }
 
   async function handleDelete(taskId: string) {
+    if (mutating || saving || locked) return;
+    setMutating(true);
     setError(null);
     try {
       await deleteCheckpointTask(checkpointId, taskId);
       setDeleteId(null);
       await load();
     } catch (err) {
+      if (err instanceof HttpError && (err.code === 'lobby_active' || err.code === 'game_archived')) setLocked(true);
       setError(
         err instanceof HttpError ? err.message : 'Nie udało się usunąć zadania.',
       );
-    }
+    } finally { setMutating(false); }
   }
 
   async function moveTask(index: number, direction: -1 | 1) {
+    if (mutating || saving || locked) return;
     const target = index + direction;
     if (target < 0 || target >= tasks.length) {
       return;
@@ -262,33 +279,33 @@ export function CheckpointTasksPanel({ checkpointId }: CheckpointTasksPanelProps
     const swap = next[target];
     next[target] = next[index];
     next[index] = swap;
+    setMutating(true);
     try {
       const reordered = await reorderCheckpointTasks(checkpointId, next);
       setTasks(reordered);
     } catch (err) {
+      if (err instanceof HttpError && (err.code === 'lobby_active' || err.code === 'game_archived')) setLocked(true);
       setError(
         err instanceof HttpError ? err.message : 'Nie udało się zmienić kolejności.',
       );
-    }
+    } finally { setMutating(false); }
   }
 
   function onTypeChange(type: TaskType) {
-    setTaskType(type);
-    resetEditor(type);
-    setPrompt(prompt);
+    resetEditor(type, true);
   }
 
   return (
     <Card aria-labelledby="tasks-heading">
       <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle id="tasks-heading">Zadania punktu</CardTitle>
-        <Button type="button" variant="secondary" onClick={openNew}>
+        <Button type="button" variant="secondary" disabled={saving || mutating || locked} onClick={openNew}>
           Dodaj zadanie
         </Button>
       </CardHeader>
       <CardContent>
         {error ? (
-          <p className="m-0 text-sm text-tomato" role="alert">
+          <p className="m-0 border-l-2 border-tomato pl-3 text-sm text-forest" role="alert">
             {error}
           </p>
         ) : null}
@@ -315,13 +332,13 @@ export function CheckpointTasksPanel({ checkpointId }: CheckpointTasksPanelProps
                 </p>
               </div>
               <div className="flex flex-wrap gap-1">
-                <Button type="button" variant="ghost" onClick={() => openEdit(task)}>
+                <Button type="button" variant="ghost" disabled={saving || mutating || locked} onClick={() => openEdit(task)}>
                   Edytuj
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
-                  disabled={index === 0}
+                  disabled={index === 0 || saving || mutating || locked}
                   onClick={() => void moveTask(index, -1)}
                   aria-label="Przesuń w górę"
                 >
@@ -330,7 +347,7 @@ export function CheckpointTasksPanel({ checkpointId }: CheckpointTasksPanelProps
                 <Button
                   type="button"
                   variant="ghost"
-                  disabled={index === tasks.length - 1}
+                  disabled={index === tasks.length - 1 || saving || mutating || locked}
                   onClick={() => void moveTask(index, 1)}
                   aria-label="Przesuń w dół"
                 >
@@ -340,6 +357,7 @@ export function CheckpointTasksPanel({ checkpointId }: CheckpointTasksPanelProps
                   type="button"
                   variant="ghost"
                   onClick={() => setDeleteId(task.id)}
+                  disabled={saving || mutating || locked}
                 >
                   Usuń
                 </Button>
@@ -350,6 +368,7 @@ export function CheckpointTasksPanel({ checkpointId }: CheckpointTasksPanelProps
 
         {editingId !== null ? (
           <form className="flex flex-col gap-6 border-t border-oat-line pt-6" onSubmit={handleSubmit}>
+            <fieldset disabled={saving || mutating || locked} className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0">
             <h3 className="m-0 text-base font-semibold">
               {editingId === 'new' ? 'Nowe zadanie' : 'Edycja zadania'}
             </h3>
@@ -372,7 +391,7 @@ export function CheckpointTasksPanel({ checkpointId }: CheckpointTasksPanelProps
               </Select>
             </div>
             <TextArea
-              label="Treść pytania (prompt)"
+              label="Treść pytania"
               name="prompt"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
@@ -410,19 +429,9 @@ export function CheckpointTasksPanel({ checkpointId }: CheckpointTasksPanelProps
 
             {(taskType === 'single_choice' || taskType === 'multi_choice') &&
               options.map((opt, i) => (
-                <div key={opt.id} className="grid gap-4 sm:grid-cols-2">
+                <div key={opt.id} className="flex flex-col gap-2 rounded-lg border border-oat-line p-4">
                   <TextField
-                    label={`Id opcji ${i + 1}`}
-                    name={`opt-id-${i}`}
-                    value={opt.id}
-                    onChange={(e) => {
-                      const next = [...options];
-                      next[i] = { ...next[i], id: e.target.value };
-                      setOptions(next);
-                    }}
-                  />
-                  <TextField
-                    label={`Etykieta ${i + 1}`}
+                    label={`Odpowiedź ${i + 1}`}
                     name={`opt-label-${i}`}
                     value={opt.label}
                     onChange={(e) => {
@@ -430,52 +439,25 @@ export function CheckpointTasksPanel({ checkpointId }: CheckpointTasksPanelProps
                       next[i] = { ...next[i], label: e.target.value };
                       setOptions(next);
                     }}
+                    required
                   />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="flex items-center gap-2 text-sm"><input type={taskType === 'single_choice' ? 'radio' : 'checkbox'} name={taskType === 'single_choice' ? 'correct-answer' : `correct-${opt.id}`} checked={taskType === 'single_choice' ? correctSingle === opt.id : correctMulti.includes(opt.id)} onChange={(event) => { if (taskType === 'single_choice') setCorrectSingle(opt.id); else setCorrectMulti(current => event.target.checked ? [...current, opt.id] : current.filter(id => id !== opt.id)); }} />Poprawna odpowiedź</label>
+                    <Button variant="ghost" disabled={options.length <= 2} aria-label={`Usuń odpowiedź ${i + 1}`} onClick={() => { const remaining = options.filter(option => option.id !== opt.id); setOptions(remaining); setCorrectMulti(current => current.filter(id => id !== opt.id)); if (correctSingle === opt.id) setCorrectSingle(remaining[0].id); }}>Usuń odpowiedź</Button>
+                  </div>
                 </div>
               ))}
 
-            {taskType === 'single_choice' ? (
-              <TextField
-                label="Poprawne id opcji"
-                name="correct_option_id"
-                value={correctSingle}
-                onChange={(e) => setCorrectSingle(e.target.value)}
-              />
-            ) : null}
-
-            {taskType === 'multi_choice' ? (
-              <TextField
-                label="Poprawne id (po przecinku)"
-                name="correct_option_ids"
-                value={correctMulti.join(', ')}
-                onChange={(e) =>
-                  setCorrectMulti(
-                    e.target.value
-                      .split(',')
-                      .map((s) => s.trim())
-                      .filter(Boolean),
-                  )
-                }
-              />
-            ) : null}
+            {taskType === 'single_choice' || taskType === 'multi_choice' ? <Button variant="secondary" disabled={options.length >= 12} onClick={() => { const id = Array.from({ length: 12 }, (_, index) => `option-${index + 1}`).find(id => !options.some(option => option.id === id)); if (id) setOptions(current => [...current, { id, label: '' }]); }}>Dodaj odpowiedź ({options.length}/12)</Button> : null}
 
             {taskType === 'matching'
               ? pairs.map((pair, i) => (
-                  <div key={pair.id} className="grid gap-4 sm:grid-cols-3">
+                  <div key={pair.id} className="grid gap-4 rounded-lg border border-oat-line p-4 sm:grid-cols-2">
                     <TextField
-                      label={`Para ${i + 1} id`}
-                      name={`pair-id-${i}`}
-                      value={pair.id}
-                      onChange={(e) => {
-                        const next = [...pairs];
-                        next[i] = { ...next[i], id: e.target.value };
-                        setPairs(next);
-                      }}
-                    />
-                    <TextField
-                      label="Lewo"
+                      label={`Para ${i + 1}: hasło`}
                       name={`pair-left-${i}`}
                       value={pair.left}
+                      required
                       onChange={(e) => {
                         const next = [...pairs];
                         next[i] = { ...next[i], left: e.target.value };
@@ -483,18 +465,21 @@ export function CheckpointTasksPanel({ checkpointId }: CheckpointTasksPanelProps
                       }}
                     />
                     <TextField
-                      label="Prawo"
+                      label={`Para ${i + 1}: dopasowanie`}
                       name={`pair-right-${i}`}
                       value={pair.right}
+                      required
                       onChange={(e) => {
                         const next = [...pairs];
                         next[i] = { ...next[i], right: e.target.value };
                         setPairs(next);
                       }}
                     />
+                    <Button variant="ghost" disabled={pairs.length <= 2} aria-label={`Usuń parę ${i + 1}`} onClick={() => setPairs(current => current.filter(value => value.id !== pair.id))}>Usuń parę</Button>
                   </div>
                 ))
               : null}
+            {taskType === 'matching' ? <Button variant="secondary" disabled={pairs.length >= 8} onClick={() => { const id = Array.from({ length: 8 }, (_, index) => `pair-${index + 1}`).find(id => !pairs.some(pair => pair.id === id)); if (id) setPairs(current => [...current, { id, left: '', right: '' }]); }}>Dodaj parę ({pairs.length}/8)</Button> : null}
 
             {taskType === 'photo_upload' ? (
               <>
@@ -546,6 +531,7 @@ export function CheckpointTasksPanel({ checkpointId }: CheckpointTasksPanelProps
                 Anuluj
               </Button>
             </div>
+            </fieldset>
           </form>
         ) : null}
       </CardContent>
@@ -559,6 +545,8 @@ export function CheckpointTasksPanel({ checkpointId }: CheckpointTasksPanelProps
         title="Usunąć to zadanie?"
         description="Opublikowana gra nie pozwoli usunąć ostatniego zadania."
         confirmLabel="Usuń"
+        busy={mutating}
+        error={error}
         onConfirm={() => {
           if (deleteId) {
             void handleDelete(deleteId);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import QRCode from 'react-qr-code';
 import {
@@ -11,7 +11,8 @@ import {
   startLobby,
 } from '../api/lobbies';
 import type { LobbyDetail, TeamAdmin } from '../api/lobbies';
-import { HttpError } from '../api/client';
+import { apiFetch, apiRequest, HttpError } from '../api/client';
+import type { LeaderboardEntry, LeaderboardResponse } from '../api/model';
 import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { connectAdminLobbySocket } from '../realtime/socket';
@@ -62,6 +63,10 @@ export function LobbyDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [pending, setPending] = useState<PendingAction | null>(null);
+  const [ranking, setRanking] = useState<LeaderboardEntry[]>([]);
+  const [finishOpen, setFinishOpen] = useState(false);
+  const [reportBusy, setReportBusy] = useState(false);
+  const [copyStatus, setCopyStatus] = useState('');
 
   const load = useCallback(async () => {
     if (!lobbyId) {
@@ -69,12 +74,14 @@ export function LobbyDetailPage() {
     }
     setError(null);
     try {
-      const [detail, teamRows] = await Promise.all([
+      const [detail, teamRows, leaderboard] = await Promise.all([
         getLobby(lobbyId),
         listLobbyTeams(lobbyId),
+        apiFetch<LeaderboardResponse>(`/lobbies/${lobbyId}/leaderboard`),
       ]);
       setLobby(detail);
       setTeams(teamRows);
+      setRanking(leaderboard.data);
     } catch (err) {
       setError(
         err instanceof HttpError ? err.message : 'Nie udało się wczytać lobby.',
@@ -88,7 +95,7 @@ export function LobbyDetailPage() {
     void load();
     const timer = window.setInterval(() => {
       void load();
-    }, 60000);
+    }, 15000);
     return () => window.clearInterval(timer);
   }, [load]);
 
@@ -110,24 +117,25 @@ export function LobbyDetailPage() {
       if (refreshEvents.has(envelope.event)) {
         void load();
       }
-    });
+    }, () => void load());
   }, [lobbyId, load]);
 
-  const rankedTeams = useMemo(() => {
-    return [...teams]
-      .filter((team) => team.status === 'active')
-      .sort((a, b) => {
-        if (b.score !== a.score) {
-          return b.score - a.score;
-        }
-        if (b.current_index !== a.current_index) {
-          return b.current_index - a.current_index;
-        }
-        return (
-          new Date(a.joined_at).getTime() - new Date(b.joined_at).getTime()
-        );
-      });
-  }, [teams]);
+  async function downloadReport() {
+    setReportBusy(true);
+    setError(null);
+    try {
+      const response = await apiRequest(`/lobbies/${lobbyId}/report.csv`);
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `raport-erasmus-${lobbyId}.csv`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Nie udało się pobrać raportu.'); }
+    finally { setReportBusy(false); }
+  }
 
   async function runAction(action: () => Promise<void>) {
     setActionBusy(true);
@@ -136,6 +144,7 @@ export function LobbyDetailPage() {
       await action();
       await load();
       setPending(null);
+      setFinishOpen(false);
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Operacja nie powiodła się.');
     } finally {
@@ -171,6 +180,7 @@ export function LobbyDetailPage() {
     <div className="flex flex-col gap-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1>Lobby</h1>
+        <Button variant="secondary" disabled={reportBusy} onClick={() => void downloadReport()}>{reportBusy ? 'Pobieranie…' : 'Pobierz raport CSV'}</Button>
         <Button asChild variant="secondary">
           <Link to={`/games/${gameId}/lobbies/${lobbyId}/queue`}>
             Kolejka zdjęć
@@ -195,27 +205,30 @@ export function LobbyDetailPage() {
               size={160}
               fgColor="#1d4a35"
               bgColor="#eee5d4"
+              aria-label={`Kod QR dołączenia do lobby ${lobby.join_code}`}
             />
             <p className="m-0 font-mono text-[length:var(--text-hero)] tracking-[0.2em] text-forest">
               {lobby.join_code}
             </p>
+            <Button variant="secondary" onClick={() => { if (!navigator.clipboard) { setCopyStatus('Kopiowanie wymaga HTTPS. Przepisz kod widoczny powyżej.'); return; } void navigator.clipboard.writeText(lobby.join_code).then(() => setCopyStatus('Kod skopiowany.')).catch(() => setCopyStatus('Nie udało się skopiować. Przepisz kod widoczny powyżej.')); }}>Kopiuj kod</Button>
+            {copyStatus ? <p role="status" className="m-0 text-sm">{copyStatus}</p> : null}
           </div>
         </CardContent>
       </Card>
 
-      {showRanking && rankedTeams.length > 0 ? (
+      {showRanking && ranking.length > 0 ? (
         <Card aria-labelledby="ranking-heading">
           <CardHeader>
             <CardTitle id="ranking-heading">Ranking</CardTitle>
             <CardDescription>
-              Wynik z serwera; odświeża się przy zdarzeniach i co minutę.
+              Oficjalna kolejność z serwera: wynik, ukończone punkty, czas dołączenia. Odświeżanie na żywo i co 15 sekund.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <ol className="m-0 flex list-none flex-col gap-2 p-0">
-              {rankedTeams.map((team, index) => (
+              {ranking.map((team, index) => (
                 <li
-                  key={team.id}
+                  key={team.team_id}
                   className="flex flex-wrap items-center gap-3 rounded-lg border border-oat-line bg-oat px-4 py-3"
                 >
                   <span className="font-mono tabular-nums">{index + 1}.</span>
@@ -224,7 +237,7 @@ export function LobbyDetailPage() {
                     {team.score} pkt
                   </span>
                   <span className="text-sm text-forest-muted">
-                    krok {team.current_index} · {playStatusLabel(team.play_status)}
+                    ukończone punkty: {team.closed_steps}
                   </span>
                 </li>
               ))}
@@ -236,6 +249,7 @@ export function LobbyDetailPage() {
       <Card aria-labelledby="teams-heading">
         <CardHeader>
           <CardTitle id="teams-heading">Drużyny</CardTitle>
+          <CardDescription>Na telefonie przesuń tabelę w bok, aby zobaczyć akcje drużyny. Wyniki obejmują dane przesłane na serwer.</CardDescription>
         </CardHeader>
         <CardContent>
           {teams.length === 0 ? (
@@ -262,7 +276,7 @@ export function LobbyDetailPage() {
                         <span className="flex flex-wrap gap-1">
                           <Badge>{originLabel(team.origin)}</Badge>
                           <span className="font-mono text-sm tabular-nums text-forest-muted">
-                            {team.points_to_visit} pkt
+                            {team.points_to_visit} miejsc
                           </span>
                         </span>
                       </div>
@@ -321,6 +335,7 @@ export function LobbyDetailPage() {
       <Card>
         <CardContent>
           <div className="flex flex-col gap-3">
+            {lobby.status === 'waiting' && !canStart ? <p className="m-0 text-forest-muted">Udostępnij kod drużynom. Grę uruchomisz, gdy dołączy co najmniej jedna drużyna.</p> : null}
             {canStart ? (
               <Button
                 type="button"
@@ -341,11 +356,7 @@ export function LobbyDetailPage() {
                   type="button"
                   variant="primary"
                   disabled={actionBusy}
-                  onClick={() =>
-                    void runAction(async () => {
-                      await finishLobby(lobbyId);
-                    })
-                  }
+                  onClick={() => setFinishOpen(true)}
                 >
                   Zakończ lobby
                 </Button>
@@ -369,6 +380,7 @@ export function LobbyDetailPage() {
         description={pendingDescription(pending)}
         confirmLabel={pendingConfirm(pending)}
         busy={actionBusy}
+        error={error}
         onConfirm={() => {
           if (!pending) {
             return;
@@ -385,6 +397,7 @@ export function LobbyDetailPage() {
           });
         }}
       />
+      <ConfirmDialog open={finishOpen} onOpenChange={setFinishOpen} title="Zakończyć lobby?" description="Nowe drużyny nie będą mogły dołączyć ani rozpocząć trasy. Drużyny grające offline nadal będą mogły przesłać swoje wyniki." confirmLabel="Zakończ lobby" busy={actionBusy} error={error} onConfirm={() => void runAction(async () => { await finishLobby(lobbyId); })} />
     </div>
   );
 }

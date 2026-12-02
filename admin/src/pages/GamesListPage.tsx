@@ -1,5 +1,5 @@
 import type { FormEvent } from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { createGame, listGames } from '../api/games';
 import { HttpError } from '../api/client';
@@ -41,8 +41,13 @@ export function GamesListPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const statusParam = searchParams.get('status') as GameStatus | null;
+  const statusRaw = searchParams.get('status');
+  const statusParam = statusRaw === 'draft' || statusRaw === 'published' ? statusRaw : null;
   const qParam = searchParams.get('q') ?? '';
+  const pageParam = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1);
+  const [totalPages, setTotalPages] = useState(0);
+  const [total, setTotal] = useState(0);
+  const requestId = useRef(0);
 
   const [games, setGames] = useState<GameListItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -59,15 +64,21 @@ export function GamesListPage() {
   );
 
   const loadGames = useCallback(async () => {
+    const id = ++requestId.current;
     setLoading(true);
     setListError(null);
     try {
       const result = await listGames({
         status: statusParam ?? undefined,
         q: qParam || undefined,
+        page: pageParam,
       });
+      if (id !== requestId.current) return;
       setGames(result.data);
+      setTotal(result.meta.total);
+      setTotalPages(result.meta.total_pages);
     } catch (err) {
+      if (id !== requestId.current) return;
       const message =
         err instanceof HttpError
           ? err.message
@@ -75,13 +86,25 @@ export function GamesListPage() {
       setListError(message);
       setGames([]);
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
-  }, [qParam, statusParam]);
+  }, [qParam, statusParam, pageParam]);
 
   useEffect(() => {
     void loadGames();
+    return () => { requestId.current += 1; };
   }, [loadGames]);
+
+  useEffect(() => {
+    setFilterQ(qParam);
+    setFilterStatus(statusParam ?? 'all');
+  }, [qParam, statusParam]);
+
+  function changePage(page: number) {
+    const next = new URLSearchParams(searchParams);
+    next.set('page', String(page));
+    setSearchParams(next);
+  }
 
   function applyFilters(event: FormEvent) {
     event.preventDefault();
@@ -132,9 +155,17 @@ export function GamesListPage() {
       <header className="flex flex-col gap-2">
         <h1>Lista gier</h1>
         <p className="m-0 text-forest-muted">
-          Filtruj według statusu i tytułu. Pusty wynik zostaje na tej stronie.
+          Przygotuj trasę w Płocku, zaproś drużyny i poprowadź wspólną przygodę.
         </p>
       </header>
+
+      <ol className="m-0 grid list-none gap-4 p-0 sm:grid-cols-3" aria-label="Jak przygotować wydarzenie">
+        <li className="border-l-2 border-forest pl-4"><strong>1. Przygotuj grę</strong><p className="m-0 text-sm text-forest-muted">Dodaj miejsca, wskazówki i zadania.</p></li>
+        <li className="border-l-2 border-oat-line pl-4"><strong>2. Zaproś drużyny</strong><p className="m-0 text-sm text-forest-muted">Opublikuj grę i udostępnij kod lobby.</p></li>
+        <li className="border-l-2 border-oat-line pl-4"><strong>3. Prowadź wydarzenie</strong><p className="m-0 text-sm text-forest-muted">Uruchom grę, oceniaj zdjęcia i pobierz raport.</p></li>
+      </ol>
+
+      <div className="grid items-start gap-6 lg:grid-cols-2">
 
       <Card aria-labelledby="filter-heading">
         <CardHeader>
@@ -214,9 +245,11 @@ export function GamesListPage() {
         </CardContent>
       </Card>
 
+      </div>
+
       <Card aria-labelledby="games-heading">
         <CardHeader>
-          <CardTitle id="games-heading">Gry</CardTitle>
+          <CardTitle id="games-heading">Gry {!loading && !listError ? `(${total})` : ''}</CardTitle>
         </CardHeader>
         <CardContent>
           {listError ? <Alert variant="destructive">{listError}</Alert> : null}
@@ -262,6 +295,12 @@ export function GamesListPage() {
               ))}
             </ul>
           )}
+          {totalPages > 1 || pageParam > 1 ? <nav className="mt-6 flex flex-wrap items-center gap-3" aria-label="Strony listy gier">
+            <Button variant="secondary" disabled={loading || pageParam <= 1} onClick={() => changePage(pageParam - 1)}>Poprzednia</Button>
+            <span role="status">Strona {pageParam} z {totalPages}</span>
+            <Button variant="secondary" disabled={loading || pageParam >= totalPages} onClick={() => changePage(pageParam + 1)}>Następna</Button>
+          </nav> : null}
+          {listError ? <Button variant="secondary" onClick={() => void loadGames()}>Spróbuj ponownie</Button> : null}
         </CardContent>
       </Card>
     </div>

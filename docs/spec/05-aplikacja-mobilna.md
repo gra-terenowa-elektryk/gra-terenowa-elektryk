@@ -87,7 +87,7 @@ Po lokalnym odkryciu, po `order`:
 
 Zgodna odpowiedź zamyka zadanie i dodaje `task_base` do wyniku lokalnego. Zła zostaje przy tym zadaniu i nie idzie do skrzynki jako zaliczenie. Zdjęcie zapisane w pliku zamyka zadanie lokalnie jako „wysłane do oceny”, punkty zadania dochodzą dopiero gdy serwer zwróci `accepted` albo `auto_accepted`.
 
-Gdy `clues_used` lokalnie wynosi 3 i zostało zadanie, jest „Pomiń zadania”. Jedno kliknięcie zamyka resztę zadań punktu kosztem `task_skip_cost` i otwiera notatkę. Zaliczone wcześniej zadania punktu zostają przy swoich punktach.
+Po potwierdzeniu odkrycia, gdy zostało zadanie, jest „Pomiń zadania” — zarówno dla mieszkańca, jak i gościa, bez wymogu zakupu podpowiedzi. Potwierdzenie z widoczną karą zamyka resztę zadań punktu kosztem `task_skip_cost` i otwiera notatkę. Zaliczone wcześniej zadania punktu zostają przy swoich punktach. Dzięki temu drużyna nie utknie na zadaniu niemożliwym do wykonania na danym urządzeniu.
 
 ### Notatka i następny krok
 

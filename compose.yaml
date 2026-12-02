@@ -1,0 +1,40 @@
+services:
+  api:
+    build: ./api
+    environment:
+      APP_ENV: production
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?Ustaw ADMIN_TOKEN (min. 32 znaki) w .env}
+      CORS_ORIGINS: https://${ADMIN_DOMAIN:?Ustaw ADMIN_DOMAIN},https://${PLAYER_DOMAIN:?Ustaw PLAYER_DOMAIN}
+    volumes:
+      - game_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+  web:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.web
+      args:
+        PLAYER_API_URL: https://${PLAYER_DOMAIN}/api/v1
+    environment:
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN}
+      PLAYER_DOMAIN: ${PLAYER_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  game_data:
+  caddy_data:
+  caddy_config:

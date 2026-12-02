@@ -183,7 +183,7 @@ Osobne od potwierdzenia dojścia (`discover`). Zaliczenie przy `auto_complete_on
 
 Alfabet kodu: `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (bez 0, O, 1, I). Przy kolizji serwer losuje ponownie.
 
-Start lobby nie kopiuje punktów na lobby. Trasa drużyny trzyma identyfikatory checkpointów. Edycja treści przy lobby `active` jest zablokowana, więc identyfikatory zostają ważne do końca sesji.
+Start lobby nie kopiuje punktów na lobby. Trasa drużyny trzyma identyfikatory checkpointów. Edycja treści jest zablokowana przy lobby `active`, a po zapisaniu jakiejkolwiek trasy lub kroku pozostaje zablokowana na stałe — także po ukończeniu i wykluczeniu drużyn. Chroni to synchronizację offline i historię do sprawozdania. Edytowalna kopia gry otrzymuje nowe identyfikatory i nie zawiera dawnych lobby, drużyn ani zgłoszeń.
 
 ## Team
 
@@ -288,7 +288,7 @@ Zadanie rozwiązane (`auto_accepted` albo `accepted`): `+ task_base` (domyślnie
 
 Zdjęcie `pending` ma `points_awarded = 0` do recenzji. Accept przyznaje `task_base`, chyba że admin poda inne `points_awarded >= 0`. Reject zostawia 0 i pozwala wysłać nowe `client_submission_id`.
 
-Pominięcie punktu (`skip-tasks`): jeden raz, tylko gdy `clues_used == 3` i zostało choć jedno nierozwiązane zadanie. `points_awarded = − task_skip_cost`. Zadania już zaliczone zostają przy swoich punktach. Niezaliczone nie dostają `task_base`. `tasks_skipped` i `story_unlocked` ustawione na true. Drugi skip tego punktu: `409 tasks_already_skipped`.
+Pominięcie zadań punktu (`skip-tasks`): jeden raz po potwierdzeniu odkrycia, dla mieszkańca i gościa, gdy zostało choć jedno nierozwiązane zadanie. Nie wymaga zakupu podpowiedzi. `points_awarded = − task_skip_cost`. Zadania już zaliczone zostają przy swoich punktach. Niezaliczone nie dostają `task_base`. `tasks_skipped` i `story_unlocked` ustawione na true. Drugi skip tego punktu: `409 tasks_already_skipped`. Przed wykonaniem UI wymaga potwierdzenia i pokazuje karę.
 
 `Team.score` = suma `discovery_points` kroków potwierdzonych + suma `points_awarded` zgłoszeń `task` w statusach `accepted` i `auto_accepted` + (`− task_skip_cost` za każdy krok z `tasks_skipped`). Kary podpowiedzi nie wchodzą drugi raz, bo siedzą już w `discovery_points`.
 
@@ -305,7 +305,7 @@ Gość, który doszedł i rozwiązał jedno zadanie: `5 + 5 = 10`.
 
 - Publikacja: każdy punkt ma kompletny `task_config` swojego typu i co najmniej jedno zadanie.
 - Cofnięcie do `draft`: brak lobby `waiting` i `active`.
-- Edycja, usuwanie i zmiana kolejności punktów oraz zadań: `409 lobby_active`, gdy którekolwiek lobby tej gry jest `active`.
+- Edycja treści, punktacji i kolejności oraz cofnięcie publikacji po jakiejkolwiek zapisanej trasie/kroku: `409 game_archived`, niezależnie od statusu drużyny i lobby. Przed losowaniem tras aktywne lobby nadal blokuje edycję przez `409 lobby_active`. Rozpoczętej drużyny nie usuwa się fizycznie (`409 team_route_started`); moderacja odbywa się przez kick/block.
 - Usunięcie gry: `409 game_has_lobbies`, gdy istnieje jakiekolwiek lobby.
 - Start lobby: gra `published`, status `waiting`, co najmniej jedna drużyna `status: active`.
 - Start drużyny: lobby `active`, `play_status: ready`, `points_to_visit` w zakresie.

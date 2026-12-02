@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/.venv
+**/.env
+**/.env.local
+**/dist
+**/.expo
+**/uploads
+**/test-results
+**/playwright-report
+**/*.sqlite3*

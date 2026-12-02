@@ -49,13 +49,14 @@ Nie są nowymi kolorami marki. Pochodne **oat** zostają tłami. Pochodne **fore
 | `oat-sunken` | oat, −4% luminancji względem `#eee5d4` | tło | Pola formularzy, studzienka listy. |
 | `oat-line` | forest przy `opacity: 0.18` | tło (kreska) | Obramowania, podziałki. Nadal powierzchnia, nie atrament. |
 | `on-oat` | `#1d4a35` (alias `color-forest`) | tekst | Cały tekst i ikony na oat. |
-| `forest-muted` | forest przy `opacity: 0.72` na oat | tekst | Etykiety, `play_status`, „brak sieci”. |
+| `forest-muted` | forest przy `opacity: 0.8` na oat | tekst | Etykiety, `play_status`, „brak sieci”; także na oat-sunken kontrast co najmniej 4,5:1. |
 | `on-tomato` | `#ffffff` | tekst na akcencie | Tylko etykieta na wypełnieniu tomato. |
 | `tomato-pressed` | `#c73622` | akcent | Hover i active tomato. |
+| `tomato-action` | `#bc341f` | akcent | Wypełnienie przycisku z białą etykietą; ciemniejszy wariant dla kontrastu. |
 
 Nie ma tokenu tła `color-forest` na ekranach. `on-forest` (oat na zieleni) nie wchodzi do UI.
 
-Tomato na oat **nie** jest kolorem akapitu. Mały tekst tomato na oat nie spełnia WCAG AA. Tomato: wypełnienie CTA, ikona, linia, tło chipa kary — obok etykieta forest (`on-oat`).
+Tomato na oat **nie** jest kolorem akapitu. Mały tekst tomato na oat nie spełnia WCAG AA. Oryginalne `#f2462e` pozostaje akcentem ikon, linii i chipów z tekstem forest. Przyciski z białą etykietą używają `tomato-action` (`#bc341f`) zamiast jaśniejszego koloru marki, by zapewnić czytelny kontrast tekstu.
 
 ## Spacing
 

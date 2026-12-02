@@ -1,0 +1,22 @@
+﻿[
+    {
+        "device":  "emulator-5554",
+        "lobby_id":  "c2a84efb-1e7f-4f56-8e9c-a7648b33e33e",
+        "team_id":  "da06752b-f9c9-46b3-b6ff-2aafd3e90478",
+        "tasks":  25,
+        "gps_points":  5,
+        "score":  150,
+        "offline_restart":  false,
+        "status":  "passed"
+    },
+    {
+        "device":  "emulator-5556",
+        "lobby_id":  "d78f4de8-7813-4c7e-b991-b62ebb453bf7",
+        "team_id":  "5451161b-a3ed-4ff9-bd84-62c4690e5418",
+        "tasks":  25,
+        "gps_points":  5,
+        "score":  150,
+        "offline_restart":  true,
+        "status":  "passed"
+    }
+]

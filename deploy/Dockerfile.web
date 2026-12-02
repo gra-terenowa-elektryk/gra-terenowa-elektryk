@@ -1,0 +1,20 @@
+FROM node:22-bookworm-slim AS admin
+WORKDIR /build/admin
+COPY admin/package*.json ./
+RUN npm ci
+COPY admin/ ./
+RUN npm run build
+
+FROM node:22-bookworm-slim AS mobile
+WORKDIR /build/mobile
+COPY mobile/package*.json ./
+RUN npm ci
+COPY mobile/ ./
+ARG PLAYER_API_URL
+ENV EXPO_PUBLIC_API_URL=$PLAYER_API_URL
+RUN npm run build:web
+
+FROM caddy:2.11.9-alpine
+COPY --from=admin /build/admin/dist /srv/admin
+COPY --from=mobile /build/mobile/dist /srv/player
+COPY deploy/Caddyfile /etc/caddy/Caddyfile

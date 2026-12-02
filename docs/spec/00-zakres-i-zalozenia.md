@@ -2,7 +2,7 @@
 
 Kontrakt gry terenowej: drużyny chodzą po punktach, odkrywają miejsca ze wskazówek i rozwiązują zadania. Treść punktów (nazwy, zagadki, notatki) wpisuje autor w panelu. Specyfikacja nie zawiera listy miejsc ani gotowych pytań.
 
-Ta seria dokumentów opisuje kontrakt. Katalogi `api/`, `admin/` i `mobile/` powstają według tego opisu w kolejnej fazie.
+Ta seria dokumentów opisuje kontrakt działających części `api/`, `admin/` i `mobile/`. Zmiany wdrożone podczas audytu opisano w [raporcie](../audyt/README.md).
 
 ## Dokumenty
 
@@ -26,7 +26,7 @@ docs/spec/    ta specyfikacja
 
 - FastAPI serwuje REST, pliki zdjęć, WebSocket i schemat `/openapi.json`.
 - Modele danych to modele Tortoise ORM.
-- Schemat bazy zakłada Tortoise przez `generate_schemas`.
+- Schemat bazy jest aktualizowany migracjami Tortoise w `api/src/app/migrations/`, uruchamianymi przy starcie API. `generate_schemas` nie jest mechanizmem produkcyjnym.
 - Migracji nie prowadzi Aerich ani Alembic.
 
 ### Panel admina
@@ -40,7 +40,7 @@ docs/spec/    ta specyfikacja
 ### Aplikacja kliencka
 
 - React Native i Expo.
-- Cel: iOS i Android.
+- Cel: iOS, Android i przeglądarka (eksport Expo web).
 - Jedno urządzenie to jedna drużyna.
 - Po zapisaniu paczki trasy rozgrywka działa bez sieci.
 - Oficjalne zakończenie wymaga udanego pushu.
@@ -106,7 +106,7 @@ Kody HTTP:
 - `active` — admin wystartował. Drużyny czytają powitanie i mogą wylosować trasę.
 - `finished` — admin zamknął lobby. Nowe dołączenia i nowe starty drużyn stoją. Push trasy zrobionej offline nadal wchodzi, dopóki drużyna nie jest `kicked` ani `blocked`.
 
-Start lobby: gra `published`, lobby `waiting`, co najmniej jedna drużyna `active`. Start nie losuje tras. Losowanie jest przy „Rozpocznij grę” i bierze listę punktów gry z tej chwili. Dalsza edycja punktów przy lobby `active` zwraca `409 lobby_active`.
+Start lobby: gra `published`, lobby `waiting`, co najmniej jedna drużyna `active`. Start nie losuje tras. Losowanie jest przy „Rozpocznij grę” i bierze listę punktów gry z tej chwili. Edycja przy lobby `active` jest zablokowana. Po zapisaniu dowolnej trasy treść i punktacja pozostają zamrożone także po zakończeniu lub wykluczeniu drużyn (`409 game_archived`). Nowe wydarzenie z inną treścią przygotowuje się przez utworzenie kopii gry.
 
 ### Drużyna
 

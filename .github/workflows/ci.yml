@@ -45,14 +45,43 @@ jobs:
           npm ci
           npm run codegen
           git diff --exit-code src/api/model src/api/generated
+          npm run lint
           npm run build
-          npx playwright install chromium
+          npx playwright install --with-deps chromium
           npm run e2e
 
-      - name: Mobile — instalacja, codegen, typecheck
+      - name: Kontrast podstawowych kolorów obu interfejsów
+        run: node --test scripts/test-contrast.mjs
+
+      - name: Mobile — instalacja, codegen, lint, regresje i eksport web
         working-directory: mobile
         run: |
           npm ci
           npm run codegen
           git diff --exit-code src/api/model src/api/generated
+          npm run lint
+          npm test
           npx tsc --noEmit
+          npx expo install --check
+          npm run build:web
+          npx playwright install --with-deps chromium
+          npm run e2e
+
+      - name: Sprawdź konfigurację wdrożenia
+        run: docker compose config --quiet
+        env:
+          ADMIN_TOKEN: testowy-sekret-konfiguracji-minimum-32-znaki
+          ADMIN_DOMAIN: panel.example.org
+          PLAYER_DOMAIN: gra.example.org
+
+      - name: Zachowaj diagnostykę E2E po błędzie
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostyka-e2e
+          path: |
+            admin/test-results/
+            admin/playwright-report/
+            mobile/test-results/
+            mobile/playwright-report/
+          if-no-files-found: ignore

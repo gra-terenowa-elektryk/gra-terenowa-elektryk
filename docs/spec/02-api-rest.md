@@ -411,9 +411,9 @@ Ocena tekstu, wyboru, łączenia i GPS: `auto_accepted` albo `rejected`. Zdjęci
 
 Body: `client_submission_id`, `captured_at`.
 
-`200` gdy `clues_used == 3`, jest choć jedno niezamknięte zadanie, `tasks_skipped` było false. Ustawia `tasks_skipped`, `story_unlocked`, `points_awarded: -task_skip_cost`, zwraca `score`.
+`200` po `discovery_confirmed`, gdy jest choć jedno niezamknięte zadanie i `tasks_skipped` było false. Dostępne obu `origin`, bez wymogu trzech podpowiedzi. Ustawia `tasks_skipped`, `story_unlocked`, `points_awarded: -task_skip_cost`, zwraca `score`.
 
-`409 skip_not_available` — za mało podpowiedzi albo wszystko już rozwiązane. `409 tasks_already_skipped`. Gość: `403 origin_has_no_clues` (nie ma jak uzbierać trzech podpowiedzi).
+`409 skip_not_available` — wszystko już rozwiązane. `409 discovery_required` — niepotwierdzone miejsce. `409 tasks_already_skipped` — pominięto wcześniej. Powtórzenie tego samego `client_submission_id` zwraca pierwotny wynik, bez ponownej kary.
 
 ### Historia i zakończenie
 

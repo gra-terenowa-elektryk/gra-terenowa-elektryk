@@ -1,0 +1,53 @@
+{
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request>uri query {
+					replace access_token REDACTED
+					replace admin_token REDACTED
+				}
+				uri query {
+					replace access_token REDACTED
+					replace admin_token REDACTED
+				}
+				request>headers>Authorization delete
+				request>headers>Cookie delete
+			}
+		}
+	}
+}
+
+(api) {
+	request_body {
+		max_size 9MB
+	}
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+		Permissions-Policy "geolocation=(self), camera=(self), microphone=()"
+	}
+	@backend path /api/* /health /openapi.json
+	handle @backend {
+		reverse_proxy api:8000
+	}
+}
+
+{$ADMIN_DOMAIN} {
+	import api
+	handle {
+		root * /srv/admin
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+{$PLAYER_DOMAIN} {
+	import api
+	handle {
+		root * /srv/player
+		try_files {path} /index.html
+		file_server
+	}
+}

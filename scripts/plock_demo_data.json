@@ -1,0 +1,286 @@
+{
+  "points": [
+    {
+      "place_name": "Stary Rynek",
+      "lat": 52.5448092,
+      "lng": 19.685286,
+      "radius_m": 120,
+      "clue_text": "Otwarty plac w sercu płockiego Starego Miasta.",
+      "source_url": "https://nowy.plock.eu/stary-rynek/",
+      "tasks": [
+        {
+          "prompt": "W którym roku targowisko przeniesiono ze Starego Rynku na Nowy Rynek?",
+          "task_type": "text_input",
+          "task_config": {"accepted_answers": ["1877"]}
+        },
+        {
+          "prompt": "Co stanęło pośrodku rynku po przebudowie w 1998 roku?",
+          "task_type": "single_choice",
+          "task_config": {
+            "options": [
+              {"id": "a", "label": "Podświetlana fontanna nazwana Afrodytą"},
+              {"id": "b", "label": "Kolumna Zygmunta"},
+              {"id": "c", "label": "Nowy ratusz"}
+            ],
+            "correct_option_id": "a"
+          }
+        },
+        {
+          "prompt": "Z którego roku pochodzi zachowany na rynku zegar słoneczny?",
+          "task_type": "text_input",
+          "task_config": {"accepted_answers": ["1793"]}
+        },
+        {
+          "prompt": "Kto zaprojektował środkową część dzisiejszego ratusza?",
+          "task_type": "single_choice",
+          "task_config": {
+            "options": [
+              {"id": "a", "label": "Jakub Kubicki"},
+              {"id": "b", "label": "Stefan Szyller"},
+              {"id": "c", "label": "Dominik Merlini"}
+            ],
+            "correct_option_id": "a"
+          }
+        },
+        {
+          "prompt": "Wybierz wszystkie trzy fakty zgodne z opisem miasta.",
+          "task_type": "multi_choice",
+          "task_config": {
+            "options": [
+              {"id": "a", "label": "Dzisiejszy ratusz powstał w latach 1824–1825"},
+              {"id": "b", "label": "Targowisko przeniesiono w 1877 roku na Nowy Rynek"},
+              {"id": "c", "label": "Dom Darmstadt był dawnym Hotelem Berlińskim"},
+              {"id": "d", "label": "Zegar słoneczny dodano podczas przebudowy w 1998 roku"}
+            ],
+            "correct_option_ids": ["a", "b", "c"]
+          }
+        }
+      ]
+    },
+    {
+      "place_name": "Bazylika Katedralna Wniebowzięcia NMP",
+      "lat": 52.5409594,
+      "lng": 19.6895957,
+      "radius_m": 120,
+      "clue_text": "Rozpoznajcie najstarszą katedrę miasta z publicznej drogi.",
+      "source_url": "https://nowy.plock.eu/bazylika-katedralna/",
+      "tasks": [
+        {
+          "prompt": "W którym roku konsekrowano monumentalną katedrę wzniesioną przez biskupa Aleksandra z Malonne?",
+          "task_type": "text_input",
+          "task_config": {"accepted_answers": ["1144"]}
+        },
+        {
+          "prompt": "Ile płycin ma brązowy zespół drzwi opisany na stronie miasta?",
+          "task_type": "single_choice",
+          "task_config": {
+            "options": [
+              {"id": "a", "label": "18"},
+              {"id": "b", "label": "26"},
+              {"id": "c", "label": "34"}
+            ],
+            "correct_option_id": "b"
+          }
+        },
+        {
+          "prompt": "W którym roku zawieszono w katedrze wierną kopię drzwi z brązu?",
+          "task_type": "text_input",
+          "task_config": {"accepted_answers": ["1981"]}
+        },
+        {
+          "prompt": "Kto kierował renowacją katedry w latach 1901–1903?",
+          "task_type": "single_choice",
+          "task_config": {
+            "options": [
+              {"id": "a", "label": "Stefan Szyller"},
+              {"id": "b", "label": "Jakub Kubicki"},
+              {"id": "c", "label": "Jan Baptysta zwany Wenecjaninem"}
+            ],
+            "correct_option_id": "a"
+          }
+        },
+        {
+          "prompt": "Wybierz oba wydarzenia opisane przez miasto.",
+          "task_type": "multi_choice",
+          "task_config": {
+            "options": [
+              {"id": "a", "label": "Biskupstwo płockie utworzono w 1075 roku"},
+              {"id": "b", "label": "Katedrę konsekrowano w 1144 roku"},
+              {"id": "c", "label": "Katedrę ukończono w 1825 roku"}
+            ],
+            "correct_option_ids": ["a", "b"]
+          }
+        }
+      ]
+    },
+    {
+      "place_name": "Muzeum Mazowieckie",
+      "lat": 52.5433817,
+      "lng": 19.6902707,
+      "radius_m": 120,
+      "clue_text": "Znajdźcie muzeum przy ul. Tumskiej i rozwiążcie pytania o jego zbiory.",
+      "source_url": "https://nowy.plock.eu/muzeum-mazowieckie/",
+      "tasks": [
+        {
+          "prompt": "W którym roku powstało Muzeum Mazowieckie z inicjatywy społecznej?",
+          "task_type": "text_input",
+          "task_config": {"accepted_answers": ["1821"]}
+        },
+        {
+          "prompt": "W ilu odrębnych budynkach muzeum prezentuje swoje zbiory?",
+          "task_type": "single_choice",
+          "task_config": {
+            "options": [
+              {"id": "a", "label": "Dwóch"},
+              {"id": "b", "label": "Czterech"},
+              {"id": "c", "label": "Sześciu"}
+            ],
+            "correct_option_id": "b"
+          }
+        },
+        {
+          "prompt": "W którym budynku prezentowane są zbiory etnograficzne?",
+          "task_type": "single_choice",
+          "task_config": {
+            "options": [
+              {"id": "a", "label": "W Spichlerzu"},
+              {"id": "b", "label": "W ratuszu"},
+              {"id": "c", "label": "W Domu Darmstadt"}
+            ],
+            "correct_option_id": "a"
+          }
+        },
+        {
+          "prompt": "Jaką powierzchnię ma makieta Płocka z około 1800 roku?",
+          "task_type": "text_input",
+          "task_config": {"accepted_answers": ["40", "40 m2", "40 m²", "40 metrów kwadratowych"]}
+        },
+        {
+          "prompt": "Kto namalował muzealną „Martwą naturę” wymienioną w opisie kolekcji art déco?",
+          "task_type": "single_choice",
+          "task_config": {
+            "options": [
+              {"id": "a", "label": "Tamara Łempicka"},
+              {"id": "b", "label": "Olga Boznańska"},
+              {"id": "c", "label": "Zofia Stryjeńska"}
+            ],
+            "correct_option_id": "a"
+          }
+        }
+      ]
+    },
+    {
+      "place_name": "Ogród Zoologiczny w Płocku",
+      "lat": 52.5368549,
+      "lng": 19.7007807,
+      "radius_m": 100,
+      "clue_text": "Punkt przy publicznym wejściu do ZOO przy ul. Norbertańskiej 2.",
+      "source_url": "https://nowy.plock.eu/ogrod-zoologiczny/",
+      "tasks": [
+        {
+          "prompt": "W którym roku otwarto płockie ZOO?",
+          "task_type": "text_input",
+          "task_config": {"accepted_answers": ["1951"]}
+        },
+        {
+          "prompt": "Jak nazywa się ekspozycja akwarystyczna otwarta w grudniu 2016 roku?",
+          "task_type": "single_choice",
+          "task_config": {
+            "options": [
+              {"id": "a", "label": "Wody Świata"},
+              {"id": "b", "label": "Rzeki Mazowsza"},
+              {"id": "c", "label": "Oceanarium Północy"}
+            ],
+            "correct_option_id": "a"
+          }
+        },
+        {
+          "prompt": "Ile zbiorników tworzy ekspozycję „Wody Świata” według opisu miasta?",
+          "task_type": "text_input",
+          "task_config": {"accepted_answers": ["23"]}
+        },
+        {
+          "prompt": "Jaką pojemność ma największy zbiornik tej ekspozycji?",
+          "task_type": "single_choice",
+          "task_config": {
+            "options": [
+              {"id": "a", "label": "4 tysiące litrów"},
+              {"id": "b", "label": "40 tysięcy litrów"},
+              {"id": "c", "label": "400 tysięcy litrów"}
+            ],
+            "correct_option_id": "b"
+          }
+        },
+        {
+          "prompt": "W jakim filmie Marta zagrała krokodyla w 1970 roku?",
+          "task_type": "text_input",
+          "task_config": {"accepted_answers": ["Hydrozagadka"]}
+        }
+      ]
+    },
+    {
+      "place_name": "Plaża Sobótka",
+      "lat": 52.5463658,
+      "lng": 19.6728303,
+      "radius_m": 120,
+      "clue_text": "Znajdźcie miejską plażę i Zalew Sobótka przy Wiśle.",
+      "source_url": "https://nowy.plock.eu/sobotka/",
+      "tasks": [
+        {
+          "prompt": "Starorzeczem której rzeki jest Zalew Sobótka?",
+          "task_type": "text_input",
+          "task_config": {"accepted_answers": ["Wisły", "Wisła"]}
+        },
+        {
+          "prompt": "Które udogodnienia wymienia opis miejskiej plaży? Zaznacz wszystkie poprawne.",
+          "task_type": "multi_choice",
+          "task_config": {
+            "options": [
+              {"id": "a", "label": "Boisko do siatkówki plażowej"},
+              {"id": "b", "label": "Zjeżdżalnia dla dzieci"},
+              {"id": "c", "label": "Wypożyczalnia kajaków i rowerów wodnych"},
+              {"id": "d", "label": "Wyciąg narciarski"}
+            ],
+            "correct_option_ids": ["a", "b", "c"]
+          }
+        },
+        {
+          "prompt": "Jakie zawody odbywają się co roku na zalewie?",
+          "task_type": "single_choice",
+          "task_config": {
+            "options": [
+              {"id": "a", "label": "Zawody w sprincie wioślarskim"},
+              {"id": "b", "label": "Zawody w skokach narciarskich"},
+              {"id": "c", "label": "Regaty żeglarskie dookoła Płocka"}
+            ],
+            "correct_option_id": "a"
+          }
+        },
+        {
+          "prompt": "Który wrześniowy bieg miasto wskazuje jako największą imprezę biegową tego rodzaju?",
+          "task_type": "single_choice",
+          "task_config": {
+            "options": [
+              {"id": "a", "label": "Półmaraton Dwóch Mostów"},
+              {"id": "b", "label": "Bieg Sylwestrowy"},
+              {"id": "c", "label": "Bieg Tumskiego Wzgórza"}
+            ],
+            "correct_option_id": "a"
+          }
+        },
+        {
+          "prompt": "Według miejskiej legendy o Sobótce, co utworzyło zalew?",
+          "task_type": "single_choice",
+          "task_config": {
+            "options": [
+              {"id": "a", "label": "Łzy Sobótki"},
+              {"id": "b", "label": "Woda z dawnej fosy"},
+              {"id": "c", "label": "Deszcz podczas przebudowy rynku"}
+            ],
+            "correct_option_id": "a"
+          }
+        }
+      ]
+    }
+  ]
+}

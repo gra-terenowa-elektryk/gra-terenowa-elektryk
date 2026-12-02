@@ -4,6 +4,8 @@ mobile/.expo/
 dist/
 .env
 .env.local
+.env.*
+!.env.example
 *.pyc
 __pycache__/
 .venv/
@@ -11,6 +13,15 @@ api/.venv/
 api/db.sqlite3
 api/db.sqlite3-*
 api/uploads/
+api/src/uploads/
+playwright-report/
+test-results/
+*.sqlite3
+*.sqlite3-*
+.uv-cache/
+.cache/
+.pytest_cache/
+coverage/
 venv/
 *.db
 .DS_Store

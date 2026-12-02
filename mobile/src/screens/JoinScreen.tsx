@@ -20,6 +20,9 @@ import { clearTeamLocalData, saveAccessToken } from '../storage/auth';
 import { colors, fonts, space, typography } from '../theme/tokens';
 import { isJoinCode, parseJoinCode } from '../utils/parseJoinCode';
 import { QrScanScreen } from './QrScanScreen';
+import { createLogger } from '../logging/logger';
+
+const log = createLogger('app');
 
 type JoinScreenProps = {
   onJoined: (token: string) => void;
@@ -56,9 +59,11 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
         origin,
       });
       await saveAccessToken(res.data.access_token);
+      log.info('join_ok', { joinCode: parsedCode, origin });
       onJoined(res.data.access_token);
     } catch (err) {
       if (err instanceof ApiError) {
+        log.warn('join_failed', { code: err.code, status: err.status });
         const code = err.code;
         if (
           code === 'lobby_not_found' ||
@@ -75,6 +80,7 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
           setFormError(err.message);
         }
       } else {
+        log.error('join_error', { message: String(err) });
         setFormError('Nie udało się dołączyć. Sprawdź sieć.');
       }
     } finally {

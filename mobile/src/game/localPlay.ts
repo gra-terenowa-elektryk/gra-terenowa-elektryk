@@ -1,5 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createLogger } from '../logging/logger';
 import type { GamePack, StepLocalState } from './types';
+
+const log = createLogger('game');
 
 const LOCAL_SCORE_KEY = 'local_score';
 const STEP_STATE_KEY = 'step_local_state';
@@ -15,6 +18,7 @@ export async function loadLocalScore(): Promise<number | null> {
 
 export async function saveLocalScore(score: number): Promise<void> {
   await AsyncStorage.setItem(LOCAL_SCORE_KEY, String(score));
+  log.debug('local_score_saved', { score });
 }
 
 export async function initLocalScoreFromPack(pack: GamePack): Promise<number> {
@@ -41,6 +45,7 @@ export async function saveStepLocalState(
   state: Record<string, StepLocalState>,
 ): Promise<void> {
   await AsyncStorage.setItem(STEP_STATE_KEY, JSON.stringify(state));
+  log.debug('step_local_state_saved', { checkpointCount: Object.keys(state).length });
 }
 
 export function mergeStepLocal(

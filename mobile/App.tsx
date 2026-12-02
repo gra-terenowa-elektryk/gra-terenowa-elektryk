@@ -22,6 +22,9 @@ import {
 } from './src/storage/auth';
 import { colors } from './src/theme/tokens';
 import { withTimeout } from './src/utils/withTimeout';
+import { createLogger } from './src/logging/logger';
+
+const log = createLogger('app');
 
 type AppPhase = 'boot' | 'join' | 'lobby' | 'play' | 'excluded';
 
@@ -43,12 +46,14 @@ export default function App() {
   }, [fontsReady]);
 
   const abandonSession = useCallback(async () => {
+    log.info('abandon_session');
     await clearTeamLocalData();
     setToken(null);
     setPhase('join');
   }, []);
 
   const handleExcluded = useCallback((reason: ExclusionReason) => {
+    log.info('excluded', { reason });
     void clearTeamLocalData();
     setToken(null);
     setExclusionReason(reason);
@@ -58,6 +63,7 @@ export default function App() {
   const enterPlay = useCallback(
     async (accessToken: string) => {
       const cached = await loadGamePack();
+      log.info('enter_play_start', { hasCachedPack: Boolean(parseGamePack(cached)) });
       if (!parseGamePack(cached)) {
         try {
           const fresh = await fetchGamePack(accessToken);
@@ -70,6 +76,9 @@ export default function App() {
             handleExcluded('kick');
             return;
           }
+          log.warn('enter_play_pack_fetch_failed', {
+            message: err instanceof ApiError ? err.message : String(err),
+          });
           setToken(accessToken);
           setPhase('lobby');
           return;
@@ -77,11 +86,13 @@ export default function App() {
       }
       setToken(accessToken);
       setPhase('play');
+      log.info('enter_play', { phase: 'play' });
     },
     [handleExcluded],
   );
 
   const boot = useCallback(async () => {
+    log.info('boot_start');
     try {
       const stored = await withTimeout(
         loadAccessToken(),
@@ -89,6 +100,7 @@ export default function App() {
         'Timeout SecureStore.',
       );
       if (!stored) {
+        log.info('boot_phase', { phase: 'join', reason: 'no_token' });
         setPhase('join');
         return;
       }
@@ -101,10 +113,14 @@ export default function App() {
           err instanceof ApiError &&
           (err.status === 401 || err.status === 403)
         ) {
+          log.info('boot_phase', { phase: 'join', reason: 'session_unauthorized' });
           await clearTeamLocalData();
           setPhase('join');
           return;
         }
+        log.warn('boot_session_failed', {
+          message: err instanceof ApiError ? err.message : String(err),
+        });
       }
 
       setToken(stored);
@@ -114,6 +130,11 @@ export default function App() {
         session !== null && session.team.play_status === 'playing';
 
       if (pack && (playing || session === null)) {
+        log.info('boot_phase', {
+          phase: 'play',
+          playing,
+          hasSession: session !== null,
+        });
         setPhase('play');
         return;
       }
@@ -126,8 +147,15 @@ export default function App() {
       if (session !== null && !playing && pack) {
         await clearGamePack();
       }
+      log.info('boot_phase', {
+        phase: 'lobby',
+        playStatus: session?.team.play_status,
+      });
       setPhase('lobby');
-    } catch {
+    } catch (err) {
+      log.error('boot_failed', {
+        message: err instanceof Error ? err.message : String(err),
+      });
       await clearTeamLocalData();
       setToken(null);
       setPhase('join');
@@ -158,6 +186,7 @@ export default function App() {
       {uiReady && phase === 'join' ? (
         <JoinScreen
           onJoined={(accessToken) => {
+            log.info('phase_change', { phase: 'lobby', from: 'join' });
             setToken(accessToken);
             setPhase('lobby');
           }}

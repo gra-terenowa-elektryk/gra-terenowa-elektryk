@@ -48,6 +48,10 @@ import type { StickyCta } from './play/playTypes';
 import { ScoreBar } from './play/ScoreBar';
 import { StoryView } from './play/StoryView';
 import { TaskView } from './play/TaskView';
+import { createLogger } from '../logging/logger';
+
+const log = createLogger('game');
+const logNet = createLogger('net');
 
 type PlayScreenProps = {
   token: string;
@@ -89,6 +93,7 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
   }, [token]);
 
   const reload = useCallback(async () => {
+    log.debug('play_reload_start');
     let raw = await loadGamePack();
     let parsed = parseGamePack(raw);
     if (!parsed) {
@@ -105,6 +110,7 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
       }
     }
     if (!parsed) {
+      log.warn('play_reload_no_pack');
       setPack(null);
       setLocalSteps({});
       return;
@@ -131,6 +137,11 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
     setLocalScore(mergedScore);
     setPendingOutbox(hasPendingOutbox(outbox));
     void loadLeaderboard();
+    log.debug('play_reload_done', {
+      stepCount: parsed.data.steps.length,
+      score: mergedScore,
+      pendingOutbox: hasPendingOutbox(outbox),
+    });
   }, [loadLeaderboard, onExcluded, token]);
 
   useEffect(() => {
@@ -139,7 +150,15 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
 
   useEffect(() => {
     const unsubscribe = NetInfo.addEventListener((state) => {
-      setIsOnline(Boolean(state.isConnected && state.isInternetReachable !== false));
+      const online = Boolean(
+        state.isConnected && state.isInternetReachable !== false,
+      );
+      logNet.info('connectivity_change', {
+        isConnected: state.isConnected,
+        isInternetReachable: state.isInternetReachable,
+        online,
+      });
+      setIsOnline(online);
     });
     return () => unsubscribe();
   }, []);
@@ -258,6 +277,7 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
   }, [token, onExcluded, handleSubmissionReviewed, loadLeaderboard]);
 
   async function syncBox() {
+    log.info('sync_start');
     setBusy(true);
     setMessage(null);
     try {
@@ -276,12 +296,18 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
       if (result.errors.length) {
         setMessage(result.errors.join(' '));
       }
+      log.info('sync_done', {
+        refreshedPack: result.refreshedPack,
+        errorCount: result.errors.length,
+      });
     } catch (err) {
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
         onExcluded('kick');
         return;
       }
-      setMessage(err instanceof ApiError ? err.message : 'Synchronizacja nie powiodła się.');
+      const msg = err instanceof ApiError ? err.message : 'Synchronizacja nie powiodła się.';
+      log.error('sync_failed', { message: msg });
+      setMessage(msg);
     } finally {
       setBusy(false);
     }
@@ -291,6 +317,7 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
     setBusy(true);
     setMessage(null);
     try {
+      log.info('action_discover', { checkpointId: step.checkpoint_id });
       const coords = await deviceCoords();
       if (step.confirm_by !== 'name' && coords === null) {
         setMessage(
@@ -311,6 +338,7 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
         step.radius_m,
       );
       if (!ok) {
+        log.info('action_discover_failed', { checkpointId: step.checkpoint_id });
         setMessage('To jeszcze nie to miejsce — spróbuj ponownie.');
         return;
       }
@@ -331,6 +359,10 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
         placeName: placeName.trim() || undefined,
       });
       setPendingOutbox(true);
+      log.info('action_discover_queued', {
+        checkpointId: step.checkpoint_id,
+        clientSubmissionId: clientId,
+      });
       void syncBox();
     } finally {
       setBusy(false);
@@ -344,6 +376,7 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
     }
     setBusy(true);
     const clientId = Crypto.randomUUID();
+    log.info('action_clue', { checkpointId: step.checkpoint_id, clueIndex: index });
     const costKey = `clue_${index}_cost`;
     const cost = index < 3 ? Number(scoring[costKey] ?? 0) : 0;
     const nextScore = localScore - cost;
@@ -386,6 +419,11 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
   ) {
     setBusy(true);
     setMessage(null);
+    log.info('action_photo_task', {
+      checkpointId: step.checkpoint_id,
+      taskId: task.id,
+      fromGallery,
+    });
     const allowGallery = Boolean(task.task_config.allow_gallery);
     if (fromGallery && !allowGallery) {
       setMessage('Galeria jest wyłączona dla tego zadania.');
@@ -456,6 +494,11 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
   async function handleTask(step: GamePackStep, task: GamePackStep['tasks'][0]) {
     setBusy(true);
     setMessage(null);
+    log.info('action_task', {
+      checkpointId: step.checkpoint_id,
+      taskId: task.id,
+      taskType: task.task_type,
+    });
     if (task.task_type === 'photo_upload') {
       setMessage('Użyj przycisku aparatu dla tego zadania.');
       setBusy(false);
@@ -502,6 +545,10 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
       step.radius_m,
     );
     if (!ok) {
+      log.info('action_task_failed', {
+        checkpointId: step.checkpoint_id,
+        taskId: task.id,
+      });
       setMessage('Niepoprawna odpowiedź — spróbuj jeszcze raz.');
       setBusy(false);
       return;
@@ -569,6 +616,7 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
   async function handleSkipTasks(step: GamePackStep) {
     setBusy(true);
     const clientId = Crypto.randomUUID();
+    log.info('action_skip_tasks', { checkpointId: step.checkpoint_id });
     const skipCost = Number(scoring.task_skip_cost ?? 0);
     const nextScore = localScore - skipCost;
     setLocalScore(nextScore);
@@ -594,9 +642,11 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
   async function handleFinish() {
     setBusy(true);
     setMessage(null);
+    log.info('action_finish_start');
     try {
       await syncBox();
       const res = await postFinish(token);
+      log.info('action_finish_ok', { score: res.data.score, place: res.data.place });
       setFinishResult({
         score: res.data.score,
         place: res.data.place,

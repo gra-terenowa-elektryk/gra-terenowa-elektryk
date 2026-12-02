@@ -1,3 +1,7 @@
+import { createLogger } from '../logging/logger';
+
+const log = createLogger('api');
+
 export const API_PREFIX =
   process.env.EXPO_PUBLIC_API_URL ?? 'http://127.0.0.1:8000/api/v1';
 
@@ -34,6 +38,11 @@ export async function apiFetch<T>(
     headers.set('Content-Type', 'application/json');
   }
 
+  const method = init?.method ?? 'GET';
+  const hasToken = Boolean(init?.token);
+  const started = Date.now();
+  log.debug('request_start', { method, path, hasToken });
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   let response: Response;
@@ -49,6 +58,7 @@ export async function apiFetch<T>(
       err instanceof Error &&
       (err.name === 'AbortError' || err.message.includes('aborted'));
     if (aborted) {
+      log.warn('request_timeout', { method, path, durationMs: Date.now() - started });
       throw new ApiError(0, {
         error: {
           code: 'timeout',
@@ -56,9 +66,23 @@ export async function apiFetch<T>(
         },
       });
     }
+    const errName = err instanceof Error ? err.name : 'unknown';
+    const errMsg = err instanceof Error ? err.message : String(err);
+    log.error('request_network_error', {
+      method,
+      path,
+      durationMs: Date.now() - started,
+      errorName: errName,
+      errorMessage: errMsg,
+    });
     throw err;
   } finally {
     clearTimeout(timeout);
+  }
+
+  const durationMs = Date.now() - started;
+  if (response.ok) {
+    log.debug('request_ok', { method, path, status: response.status, durationMs });
   }
 
   if (!response.ok) {
@@ -73,10 +97,18 @@ export async function apiFetch<T>(
         },
       };
     }
+    log.warn('request_error', {
+      method,
+      path,
+      status: response.status,
+      durationMs,
+      code: body.error.code,
+    });
     throw new ApiError(response.status, body);
   }
 
   if (response.status === 204) {
+    log.debug('request_no_content', { method, path, durationMs });
     return undefined as T;
   }
 

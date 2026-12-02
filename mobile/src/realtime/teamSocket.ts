@@ -1,5 +1,9 @@
 import { API_PREFIX } from '../api/client';
+import { createLogger } from '../logging/logger';
+import { redactWsUrl } from '../logging/sanitize';
 import type { ExclusionReason } from '../screens/ExcludedScreen';
+
+const log = createLogger('ws');
 
 export type RealtimeEnvelope = {
   event: string;
@@ -25,42 +29,86 @@ function exclusionFromEvent(event: string): ExclusionReason {
   return 'kick';
 }
 
+function envelopeLogData(data: Record<string, unknown>): Record<string, unknown> {
+  const pick: Record<string, unknown> = {};
+  const keys = [
+    'score',
+    'submission_id',
+    'verification_status',
+    'leaderboard',
+  ] as const;
+  for (const key of keys) {
+    if (key in data) {
+      pick[key] =
+        key === 'leaderboard' && Array.isArray(data.leaderboard)
+          ? { length: data.leaderboard.length }
+          : data[key];
+    }
+  }
+  return pick;
+}
+
 export function connectTeamSocket(
   accessToken: string,
   onEvent: (envelope: RealtimeEnvelope) => void,
   onExcluded: (reason: ExclusionReason) => void,
 ): () => void {
-  const ws = new WebSocket(teamSocketUrl(accessToken));
+  const url = teamSocketUrl(accessToken);
+  log.info('connect', { url: redactWsUrl(url) });
+  const ws = new WebSocket(url);
 
   ws.addEventListener('open', () => {
+    log.debug('open');
     ws.send('ping');
   });
 
+  ws.addEventListener('error', () => {
+    log.warn('socket_error');
+  });
+
   ws.addEventListener('message', (ev) => {
-    if (typeof ev.data !== 'string' || ev.data === 'pong') {
+    if (typeof ev.data !== 'string') {
+      return;
+    }
+    if (ev.data === 'pong') {
+      log.debug('pong');
       return;
     }
     try {
       const envelope = JSON.parse(ev.data) as RealtimeEnvelope;
+      log.info('message', {
+        event: envelope.event,
+        lobby_id: envelope.lobby_id,
+        sent_at: envelope.sent_at,
+        data: envelopeLogData(envelope.data),
+      });
       onEvent(envelope);
       if (
         envelope.event === 'lobby.team_kicked' ||
         envelope.event === 'lobby.team_blocked' ||
         envelope.event === 'lobby.team_removed'
       ) {
-        onExcluded(exclusionFromEvent(envelope.event));
+        const reason = exclusionFromEvent(envelope.event);
+        log.info('excluded', { reason, event: envelope.event });
+        onExcluded(reason);
         ws.close();
       }
-    } catch {
-      /* ignore */
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      log.warn('message_parse_failed', { errorMessage: errMsg });
     }
   });
 
   ws.addEventListener('close', (ev) => {
+    log.info('close', { code: ev.code, reason: ev.reason || undefined });
     if (ev.code === 4403) {
+      log.info('excluded', { reason: 'kick', code: ev.code });
       onExcluded('kick');
     }
   });
 
-  return () => ws.close();
+  return () => {
+    log.debug('disconnect_called');
+    ws.close();
+  };
 }

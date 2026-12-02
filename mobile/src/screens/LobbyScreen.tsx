@@ -30,6 +30,9 @@ import {
   playStatusLabel,
 } from '../theme/labels';
 import { colors, fonts, space, tabularNums, typography } from '../theme/tokens';
+import { createLogger } from '../logging/logger';
+
+const log = createLogger('app');
 
 type LobbyScreenProps = {
   token: string;
@@ -57,10 +60,15 @@ export function LobbyScreen({
   const load = useCallback(async () => {
     try {
       const data = await getSession(token);
+      log.debug('lobby_session_loaded', {
+        playStatus: data.team.play_status,
+        lobbyStatus: data.lobby.status,
+      });
       setSession(data);
       setOrigin(data.team.origin);
       setError(null);
       if (data.team.play_status === 'playing') {
+        log.info('lobby_play_ready');
         onPlayReady();
       }
     } catch (err) {
@@ -101,6 +109,7 @@ export function LobbyScreen({
           envelope.event === 'lobby.started' ||
           envelope.event === 'lobby.finished'
         ) {
+          log.info('lobby_ws_event', { event: envelope.event });
           void load();
         }
       },
@@ -127,6 +136,7 @@ export function LobbyScreen({
       await patchRegistration(token, {
         origin,
       });
+      log.info('lobby_registration_saved', { origin });
       await load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Zapis nie powiódł się.');
@@ -138,20 +148,26 @@ export function LobbyScreen({
   async function handleStart() {
     setStarting(true);
     setError(null);
+    log.info('lobby_start_game');
     try {
       let pack;
       try {
         pack = await startGame(token);
       } catch (err) {
         if (err instanceof ApiError && err.code === 'route_already_started') {
+          log.info('lobby_start_route_already_started');
           pack = await fetchGamePack(token);
         } else {
           throw err;
         }
       }
       await saveGamePack(pack);
+      log.info('lobby_start_ok');
       onPlayReady();
     } catch (err) {
+      log.warn('lobby_start_failed', {
+        message: err instanceof ApiError ? err.message : String(err),
+      });
       setError(err instanceof ApiError ? err.message : 'Start nie powiódł się.');
     } finally {
       setStarting(false);

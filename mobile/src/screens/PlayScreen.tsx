@@ -1,19 +1,8 @@
 import * as Crypto from 'expo-crypto';
 import * as ImagePicker from 'expo-image-picker';
-import * as Location from 'expo-location';
 import NetInfo from '@react-native-community/netinfo';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '../api/client';
 import {
   fetchGamePack,
@@ -22,12 +11,8 @@ import {
   postFinish,
   type LeaderboardEntry,
 } from '../api/teams';
-import { navigationTarget } from '../game/navigationTarget';
-import { openMapsNavigation } from '../utils/openMaps';
-import type { ExclusionReason } from './ExcludedScreen';
-import { connectTeamSocket } from '../realtime/teamSocket';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { TextField } from '../components/TextField';
+import { deviceCoords } from '../game/deviceCoords';
 import { evaluateDiscoveryLocal } from '../game/geo';
 import { gradeTaskLocal } from '../game/gradeTask';
 import {
@@ -39,6 +24,7 @@ import {
   saveLocalScore,
   saveStepLocalState,
 } from '../game/localPlay';
+import { navigationTarget } from '../game/navigationTarget';
 import {
   findCurrentStep,
   parseGamePack,
@@ -48,39 +34,31 @@ import {
 } from '../game/types';
 import { flushOutbox } from '../outbox/flush';
 import { appendOutbox, hasPendingOutbox, loadOutbox } from '../outbox/store';
+import { connectTeamSocket } from '../realtime/teamSocket';
 import { loadGamePack, saveGamePack } from '../storage/auth';
 import { persistPhoto } from '../storage/photos';
-import { colors, fonts, space, tabularNums, typography } from '../theme/tokens';
+import { colors, fonts, space, typography } from '../theme/tokens';
+import { openMapsNavigation } from '../utils/openMaps';
+import type { ExclusionReason } from './ExcludedScreen';
+import { DiscoveryView } from './play/DiscoveryView';
+import { FinishLocalView } from './play/FinishLocalView';
+import { FinishOfficialView } from './play/FinishOfficialView';
+import { PlayShell } from './play/PlayShell';
+import type { StickyCta } from './play/playTypes';
+import { ScoreBar } from './play/ScoreBar';
+import { StoryView } from './play/StoryView';
+import { TaskView } from './play/TaskView';
 
 type PlayScreenProps = {
   token: string;
   onExcluded: (reason: ExclusionReason) => void;
 };
 
-async function deviceCoords(): Promise<{ lat: number; lng: number }> {
-  const { status } = await Location.requestForegroundPermissionsAsync();
-  if (status !== 'granted') {
-    return { lat: 0, lng: 0 };
-  }
-  const pos = await Location.getCurrentPositionAsync({
-    accuracy: Location.Accuracy.Balanced,
-  });
-  return { lat: pos.coords.latitude, lng: pos.coords.longitude };
-}
-
 function nowIso(): string {
   return new Date().toISOString();
 }
 
-type StickyCta = {
-  label: string;
-  variant?: 'primary' | 'secondary';
-  disabled?: boolean;
-  onPress: () => void;
-};
-
 export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
-  const insets = useSafeAreaInsets();
   const [pack, setPack] = useState<GamePack | null>(null);
   const [localSteps, setLocalSteps] = useState<Record<string, StepLocalState>>(
     {},
@@ -205,7 +183,7 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
         );
         if (base) {
           const stepState = mergeStepLocal(base, steps[checkpointId]);
-          let pending = stepState.pendingPhotoTaskIds.filter(
+          const pending = stepState.pendingPhotoTaskIds.filter(
             (id) => id !== taskId,
           );
           const completed = [...stepState.completedTaskIds];
@@ -300,7 +278,15 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
     setBusy(true);
     setMessage(null);
     try {
-      const { lat, lng } = await deviceCoords();
+      const coords = await deviceCoords();
+      if (step.confirm_by !== 'name' && coords === null) {
+        setMessage(
+          'Brak dostępu do lokalizacji. Włącz GPS albo wpisz nazwę, jeśli wolno.',
+        );
+        return;
+      }
+      const lat = coords?.lat ?? 0;
+      const lng = coords?.lng ?? 0;
       const ok = evaluateDiscoveryLocal(
         step.confirm_by,
         placeName,
@@ -420,7 +406,9 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
 
     const asset = result.assets[0];
     const clientId = Crypto.randomUUID();
-    const { lat, lng } = await deviceCoords();
+    const coords = await deviceCoords();
+    const lat = coords?.lat ?? 0;
+    const lng = coords?.lng ?? 0;
     try {
       const savedUri = await persistPhoto(clientId, asset.uri);
       const local = stepLocal!;
@@ -481,7 +469,14 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
         : selectedOption
           ? [selectedOption]
           : undefined;
-    const { lat, lng } = await deviceCoords();
+    const coords = await deviceCoords();
+    if (task.task_type === 'gps_only' && coords === null) {
+      setMessage('Brak dostępu do lokalizacji. Włącz GPS i spróbuj ponownie.');
+      setBusy(false);
+      return;
+    }
+    const lat = coords?.lat ?? 0;
+    const lng = coords?.lng ?? 0;
     const ok = gradeTaskLocal(
       task,
       taskAnswer,
@@ -614,18 +609,7 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
 
   if (finishResult) {
     return (
-      <SafeAreaView style={styles.safe}>
-        <View style={styles.finishHero}>
-          <Text style={styles.finishTitle}>Koniec gry</Text>
-          <Text style={styles.finishLabel}>Oficjalny wynik</Text>
-          <Text style={[styles.finishScoreOfficial, tabularNums]}>
-            {finishResult.score} pkt
-          </Text>
-          <Text style={[styles.finishPlace, tabularNums]}>
-            Miejsce {finishResult.place}
-          </Text>
-        </View>
-      </SafeAreaView>
+      <FinishOfficialView score={finishResult.score} place={finishResult.place} />
     );
   }
 
@@ -639,50 +623,15 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
 
   if (!currentStep) {
     return (
-      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-        <View style={styles.endScroll}>
-          <Text style={styles.finishTitle}>Wszystkie punkty zamknięte</Text>
-          <Text style={styles.finishLabel}>Wynik lokalny</Text>
-          <Text style={[styles.finishScoreLocal, tabularNums]}>
-            {localScore} pkt
-          </Text>
-          <Text style={styles.muted}>
-            Finish nie zwrócił jeszcze 200 — wyślij grę, gdy skrzynka jest pusta.
-          </Text>
-          {pendingOutbox ? (
-            <Text style={styles.localHint}>Skrzynka ma niewysłane wpisy.</Text>
-          ) : null}
-          <PrimaryButton
-            label="Synchronizuj"
-            variant="secondary"
-            loading={busy}
-            onPress={() => void syncBox()}
-          />
-        </View>
-        <View
-          style={[
-            styles.ctaBar,
-            { paddingBottom: Math.max(insets.bottom, space[200]) },
-          ]}
-        >
-          {!isOnline ? (
-            <Text style={styles.muted}>
-              Do zakończenia gry potrzebny jest internet.
-            </Text>
-          ) : null}
-          {message ? (
-            <Text style={styles.error} accessibilityLiveRegion="polite">
-              {message}
-            </Text>
-          ) : null}
-          <PrimaryButton
-            label="Zakończ i wyślij"
-            loading={busy}
-            disabled={!isOnline}
-            onPress={() => void handleFinish()}
-          />
-        </View>
-      </SafeAreaView>
+      <FinishLocalView
+        localScore={localScore}
+        pendingOutbox={pendingOutbox}
+        isOnline={isOnline}
+        busy={busy}
+        message={message}
+        onSync={() => void syncBox()}
+        onFinish={() => void handleFinish()}
+      />
     );
   }
 
@@ -723,8 +672,7 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
     };
   } else if (!discovered) {
     stickyCta = {
-      label:
-        currentStep.confirm_by === 'gps' ? 'Lokalizuj' : 'Potwierdź',
+      label: currentStep.confirm_by === 'gps' ? 'Lokalizuj' : 'Potwierdź',
       onPress: () => {
         void handleDiscover(currentStep);
       },
@@ -755,431 +703,89 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <ScrollView
-        style={styles.scrollFlex}
-        contentContainerStyle={styles.scroll}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.scoreBar}>
-          <Text style={styles.scoreLabel}>Wynik lokalny</Text>
-          <Text style={[styles.scoreValue, tabularNums]}>{localScore}</Text>
-          {officialRow ? (
-            <Text style={[styles.muted, tabularNums]}>
-              Oficjalnie: {officialRow.score} pkt
-              {officialPlace ? ` · miejsce ${officialPlace}` : ''}
-            </Text>
-          ) : null}
-          <Text style={styles.localNote}>
-            Wynik na telefonie jest lokalny do „Zakończ i wyślij”.
-          </Text>
-          {!isOnline ? (
-            <Text style={styles.muted}>Brak sieci</Text>
-          ) : null}
-          {pendingOutbox ? (
-            <Text style={styles.localHint}>Oczekują wpisy w skrzynce</Text>
-          ) : null}
-        </View>
-
-        <Text style={styles.stepMeta}>Krok {currentStep.position + 1}</Text>
-
-        {isResident ? (
-          <Text style={styles.clue}>{currentStep.clue_text}</Text>
-        ) : (
-          <Text style={styles.body}>Cel: {visitorReveal}</Text>
-        )}
-
-        {local.revealLetterMask ? (
-          <Text style={styles.reveal}>Maska: {local.revealLetterMask}</Text>
-        ) : null}
-        {local.revealPlaceName ? (
-          <Text style={styles.reveal}>Nazwa: {local.revealPlaceName}</Text>
-        ) : null}
-        {local.revealLat != null ? (
-          <Text style={styles.reveal}>
-            GPS: {local.revealLat.toFixed(5)}, {local.revealLng?.toFixed(5)}
-          </Text>
-        ) : null}
-        {local.revealExtraClue ? (
-          <Text style={styles.reveal}>{local.revealExtraClue}</Text>
-        ) : null}
-
-        {nav && !discovered ? (
-          <PrimaryButton
-            label="Nawiguj"
-            variant="secondary"
-            disabled={!isOnline || busy}
-            onPress={() =>
-              void openMapsNavigation(nav.lat, nav.lng, nav.label)
+    <PlayShell stickyCta={stickyCta} message={message} busy={busy}>
+      <ScoreBar
+        localScore={localScore}
+        officialScore={officialRow?.score}
+        officialPlace={officialPlace}
+        isOnline={isOnline}
+        pendingOutbox={pendingOutbox}
+      />
+      {!discovered ? (
+        <DiscoveryView
+          step={currentStep}
+          local={local}
+          isResident={Boolean(isResident)}
+          visitorReveal={visitorReveal}
+          placeName={placeName}
+          onPlaceNameChange={setPlaceName}
+          canNavigate={Boolean(nav && !discovered)}
+          navigateDisabled={!isOnline || busy}
+          onNavigate={() => {
+            if (nav) {
+              void openMapsNavigation(nav.lat, nav.lng, nav.label);
             }
-          />
-        ) : null}
-
-        {isResident && !discovered && local.cluesUsed < 3 ? (
-          <View style={styles.row}>
-            <PrimaryButton
-              label={`Podpowiedź ${local.cluesUsed + 1}`}
-              variant="secondary"
-              disabled={busy}
-              onPress={() =>
-                void handleClue(
-                  currentStep,
-                  (local.cluesUsed + 1) as 1 | 2 | 3,
-                )
-              }
-            />
-          </View>
-        ) : null}
-
-        {!discovered ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Potwierdź miejsce</Text>
-            {currentStep.confirm_by !== 'gps' ? (
-              <TextField
-                label="Nazwa miejsca"
-                value={placeName}
-                onChangeText={setPlaceName}
-              />
-            ) : null}
-          </View>
-        ) : null}
-
-        {discovered && activeTask && !storyVisible ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{activeTask.prompt}</Text>
-            {activeTask.task_type === 'text_input' ? (
-              <TextField
-                label="Odpowiedź"
-                value={taskAnswer}
-                onChangeText={setTaskAnswer}
-              />
-            ) : null}
-            {activeTask.task_type === 'single_choice' ? (
-              <View style={styles.options}>
-                {(
-                  (activeTask.task_config.options as { id: string; label: string }[]) ??
-                  []
-                ).map((opt) => (
-                  <PrimaryButton
-                    key={opt.id}
-                    label={opt.label}
-                    variant={
-                      selectedOption === opt.id ? 'primary' : 'secondary'
-                    }
-                    onPress={() => setSelectedOption(opt.id)}
-                  />
-                ))}
-              </View>
-            ) : null}
-            {activeTask.task_type === 'multi_choice' ? (
-              <View style={styles.options}>
-                {(
-                  (activeTask.task_config.options as { id: string; label: string }[]) ??
-                  []
-                ).map((opt) => (
-                  <PrimaryButton
-                    key={opt.id}
-                    label={opt.label}
-                    variant={
-                      selectedMulti.includes(opt.id) ? 'primary' : 'secondary'
-                    }
-                    onPress={() =>
-                      setSelectedMulti((current) =>
-                        current.includes(opt.id)
-                          ? current.filter((id) => id !== opt.id)
-                          : [...current, opt.id],
-                      )
-                    }
-                  />
-                ))}
-              </View>
-            ) : null}
-            {activeTask.task_type === 'matching' ? (
-              <View style={styles.options}>
-                {(
-                  (activeTask.task_config.pairs as {
-                    id: string;
-                    left: string;
-                    right: string;
-                  }[]) ?? []
-                ).map((pair) => {
-                  const rights = [
-                    ...new Set(
-                      (
-                        (activeTask.task_config.pairs as { right: string }[]) ??
-                        []
-                      ).map((p) => p.right),
-                    ),
-                  ];
-                  return (
-                    <View key={pair.id} style={styles.matchRow}>
-                      <Text style={styles.matchLeft}>{pair.left}</Text>
-                      <View style={styles.matchOptions}>
-                        {rights.map((right) => (
-                          <PrimaryButton
-                            key={`${pair.id}-${right}`}
-                            label={right}
-                            variant={
-                              matchRights[pair.id] === right
-                                ? 'primary'
-                                : 'secondary'
-                            }
-                            onPress={() =>
-                              setMatchRights((prev) => ({
-                                ...prev,
-                                [pair.id]: right,
-                              }))
-                            }
-                          />
-                        ))}
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            ) : null}
-            {activeTask.task_type === 'gps_only' ? (
-              <Text style={styles.muted}>
-                Zadanie GPS — wyślij po dotarciu w promień punktu.
-              </Text>
-            ) : null}
-            {activeTask.task_type === 'photo_upload' ? (
-              <>
-                {typeof activeTask.task_config.hint === 'string' &&
-                String(activeTask.task_config.hint).trim() ? (
-                  <Text style={styles.muted}>
-                    {String(activeTask.task_config.hint)}
-                  </Text>
-                ) : null}
-                {activeTask.task_config.allow_gallery !== false ? (
-                  <PrimaryButton
-                    label="Wybierz z galerii"
-                    variant="secondary"
-                    loading={busy}
-                    onPress={() =>
-                      void handlePhotoTask(currentStep, activeTask, true)
-                    }
-                  />
-                ) : null}
-              </>
-            ) : null}
-          </View>
-        ) : null}
-
-        {isResident &&
-        discovered &&
-        local.cluesUsed >= 3 &&
-        openTasks.length > 0 &&
-        !local.tasksSkipped ? (
-          <PrimaryButton
-            label="Pomiń zadania"
-            variant="ghost"
-            onPress={() => confirmSkipTasks(currentStep)}
-          />
-        ) : null}
-
-        {storyVisible ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Notatka</Text>
-            <Text style={styles.body}>{currentStep.story_text}</Text>
-          </View>
-        ) : null}
-
-        <PrimaryButton
-          label="Synchronizuj skrzynkę"
-          variant="secondary"
-          loading={busy}
-          onPress={() => void syncBox()}
+          }}
+          onClue={(index) => void handleClue(currentStep, index)}
+          busy={busy}
         />
-        {message && !stickyCta ? (
-          <Text style={styles.error} accessibilityLiveRegion="polite">
-            {message}
-          </Text>
-        ) : null}
-      </ScrollView>
-      {stickyCta ? (
-        <View
-          style={[
-            styles.ctaBar,
-            { paddingBottom: Math.max(insets.bottom, space[200]) },
-          ]}
-        >
-          {message ? (
-            <Text style={styles.error} accessibilityLiveRegion="polite">
-              {message}
-            </Text>
-          ) : null}
-          <PrimaryButton
-            label={stickyCta.label}
-            variant={stickyCta.variant ?? 'primary'}
-            loading={busy}
-            disabled={stickyCta.disabled}
-            onPress={stickyCta.onPress}
-          />
-        </View>
       ) : null}
-    </SafeAreaView>
+      {discovered && activeTask && !storyVisible ? (
+        <TaskView
+          task={activeTask}
+          taskAnswer={taskAnswer}
+          onTaskAnswer={setTaskAnswer}
+          selectedOption={selectedOption}
+          selectedMulti={selectedMulti}
+          onToggleOption={(id, multiple) => {
+            if (multiple) {
+              setSelectedMulti((current) =>
+                current.includes(id)
+                  ? current.filter((item) => item !== id)
+                  : [...current, id],
+              );
+            } else {
+              setSelectedOption(id);
+            }
+          }}
+          matchRights={matchRights}
+          onMatch={(id, right) =>
+            setMatchRights((prev) => ({ ...prev, [id]: right }))
+          }
+          busy={busy}
+          onGallery={() => void handlePhotoTask(currentStep, activeTask, true)}
+          canSkip={Boolean(
+            isResident &&
+              discovered &&
+              local.cluesUsed >= 3 &&
+              openTasks.length > 0 &&
+              !local.tasksSkipped,
+          )}
+          onSkip={() => confirmSkipTasks(currentStep)}
+        />
+      ) : null}
+      {storyVisible ? <StoryView storyText={currentStep.story_text} /> : null}
+      <PrimaryButton
+        label="Synchronizuj skrzynkę"
+        variant="secondary"
+        loading={busy}
+        onPress={() => void syncBox()}
+      />
+    </PlayShell>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.oat },
-  scrollFlex: { flex: 1 },
-  scroll: {
-    padding: space[300],
-    gap: space[200],
-    paddingBottom: space[400],
-  },
-  endScroll: {
-    flex: 1,
-    paddingHorizontal: space[300],
-    paddingVertical: space[800],
-    gap: space[200],
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  ctaBar: {
-    backgroundColor: colors.oatRaised,
-    borderTopWidth: 1,
-    borderTopColor: colors.oatLine,
-    paddingHorizontal: space[300],
-    paddingTop: space[200],
-    gap: space[150],
-  },
   centered: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: colors.oat,
   },
-  centerBlock: {
-    flex: 1,
-    padding: space[300],
-    gap: space[200],
-    justifyContent: 'center',
-  },
-  finishHero: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: space[300],
-    paddingVertical: space[800],
-    gap: space[200],
-  },
-  finishTitle: {
-    fontSize: typography.hero,
-    fontFamily: fonts.sansBold,
-    color: colors.forest,
-    textAlign: 'center',
-  },
-  finishLabel: {
-    fontSize: typography.label,
-    fontFamily: fonts.sans,
-    color: colors.forestMuted,
-    textAlign: 'center',
-  },
-  finishScoreOfficial: {
-    fontSize: typography.hero,
-    fontFamily: fonts.monoSemi,
-    color: colors.forest,
-    textAlign: 'center',
-  },
-  finishScoreLocal: {
-    fontSize: typography.hero,
-    fontFamily: fonts.monoSemi,
-    color: colors.tomato,
-    textAlign: 'center',
-  },
-  finishPlace: {
-    fontSize: typography.title,
-    fontFamily: fonts.monoSemi,
-    color: colors.forest,
-    textAlign: 'center',
-  },
-  scoreBar: {
-    backgroundColor: colors.oatRaised,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.oatLine,
-    padding: space[200],
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: space[100],
-  },
-  scoreLabel: {
-    color: colors.forestMuted,
-    fontSize: typography.label,
-    fontFamily: fonts.sans,
-  },
-  scoreValue: {
-    color: colors.forest,
-    fontSize: typography.title,
-    fontFamily: fonts.monoSemi,
-  },
-  localHint: {
-    color: colors.tomato,
-    fontSize: typography.label,
-    fontFamily: fonts.sans,
-    width: '100%',
-  },
-  localNote: {
-    color: colors.forestMuted,
-    fontSize: typography.label,
-    fontFamily: fonts.sans,
-    width: '100%',
-  },
-  stepMeta: {
-    color: colors.forestMuted,
-    fontSize: typography.label,
-    fontFamily: fonts.sans,
-  },
-  clue: {
-    color: colors.forest,
-    fontSize: typography.body,
-    fontFamily: fonts.sans,
-    lineHeight: 22,
-  },
-  body: {
-    color: colors.forest,
-    fontSize: typography.body,
-    fontFamily: fonts.sans,
-    lineHeight: 22,
-  },
-  reveal: {
-    color: colors.forest,
-    fontSize: typography.label,
-    fontFamily: fonts.mono,
-  },
-  section: { gap: space[200] },
-  sectionTitle: {
-    fontSize: typography.body,
-    fontFamily: fonts.sansSemi,
-    color: colors.forest,
-  },
-  row: { flexDirection: 'row', gap: space[200] },
-  options: { gap: space[100] },
-  matchRow: { gap: space[100] },
-  matchLeft: {
-    fontSize: typography.label,
-    fontFamily: fonts.sansSemi,
-    color: colors.forest,
-  },
-  matchOptions: { gap: space[50] },
-  title: {
-    fontSize: typography.title,
-    fontFamily: fonts.sansBold,
-    color: colors.forest,
-  },
   muted: {
     color: colors.forestMuted,
     fontSize: typography.label,
     fontFamily: fonts.sans,
-  },
-  error: {
-    color: colors.tomato,
-    fontSize: typography.label,
-    fontFamily: fonts.sans,
+    padding: space[300],
   },
 });

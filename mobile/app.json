@@ -23,6 +23,13 @@
           "cameraPermission": "Aplikacja robi zdjęcia do zadań na trasie."
         }
       ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Aplikacja skanuje kod QR, żeby dołączyć do lobby.",
+          "barcodeScannerEnabled": true
+        }
+      ],
       "expo-font"
     ],
     "android": {

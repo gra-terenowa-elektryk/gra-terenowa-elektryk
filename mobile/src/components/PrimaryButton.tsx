@@ -7,7 +7,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { colors, fonts, radius, space, typography } from '../theme/tokens';
+import { colors, fonts, radius, size, space, typography } from '../theme/tokens';
 import { useReducedMotion } from '../theme/useReducedMotion';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost';
@@ -115,6 +115,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   primary: {
+    minHeight: size.cta,
     backgroundColor: colors.tomato,
   },
   primaryPressed: {

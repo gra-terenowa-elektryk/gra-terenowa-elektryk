@@ -13,10 +13,13 @@ import {
 } from 'react-native-safe-area-context';
 import { ApiError } from '../api/client';
 import { joinTeam, type JoinBody } from '../api/teams';
+import { Card } from '../components/Card';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { TextField } from '../components/TextField';
 import { saveAccessToken } from '../storage/auth';
 import { colors, fonts, space, typography } from '../theme/tokens';
+import { isJoinCode, parseJoinCode } from '../utils/parseJoinCode';
+import { QrScanScreen } from './QrScanScreen';
 
 type JoinScreenProps = {
   onJoined: (token: string) => void;
@@ -29,15 +32,17 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
   const [origin, setOrigin] = useState<JoinBody['origin']>('resident');
   const [points, setPoints] = useState('5');
   const [loading, setLoading] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   async function handleSubmit() {
     setFormError(null);
     setFieldErrors({});
+    const parsedCode = parseJoinCode(joinCode) ?? joinCode.trim().toUpperCase();
     const pointsNum = Number.parseInt(points, 10);
-    if (!joinCode.trim() || joinCode.trim().length < 6) {
-      setFieldErrors((e) => ({ ...e, join_code: 'Podaj 6-znakowy kod.' }));
+    if (!isJoinCode(parsedCode)) {
+      setFieldErrors((e) => ({ ...e, join_code: 'Podaj 6-znakowy kod lobby.' }));
       return;
     }
     if (teamName.trim().length < 2) {
@@ -55,7 +60,7 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
     setLoading(true);
     try {
       const res = await joinTeam({
-        join_code: joinCode.trim().toUpperCase(),
+        join_code: parsedCode,
         team_name: teamName.trim(),
         origin,
         points_to_visit: pointsNum,
@@ -90,6 +95,23 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
     }
   }
 
+  if (scanning) {
+    return (
+      <QrScanScreen
+        onCancel={() => setScanning(false)}
+        onCode={(code) => {
+          setJoinCode(code);
+          setFieldErrors((e) => {
+            const next = { ...e };
+            delete next.join_code;
+            return next;
+          });
+          setScanning(false);
+        }}
+      />
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView
@@ -103,41 +125,57 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
           keyboardShouldPersistTaps="handled"
         >
           <Text style={styles.title}>Dołącz do gry</Text>
-          <TextField
-            label="Kod lobby"
-            autoCapitalize="characters"
-            autoCorrect={false}
-            value={joinCode}
-            onChangeText={setJoinCode}
-            error={fieldErrors.join_code}
-          />
-          <TextField
-            label="Nazwa drużyny"
-            value={teamName}
-            onChangeText={setTeamName}
-            error={fieldErrors.team_name}
-          />
-          <View style={styles.originRow}>
-            <PrimaryButton
-              label="Mieszkaniec"
-              variant={origin === 'resident' ? 'primary' : 'secondary'}
-              onPress={() => setOrigin('resident')}
-              style={styles.originBtn}
+          <Text style={styles.lead}>
+            Wpisz kod z panelu organizatora albo zeskanuj QR.
+          </Text>
+          <Card>
+            <TextField
+              label="Kod lobby"
+              autoCapitalize="characters"
+              autoCorrect={false}
+              maxLength={6}
+              value={joinCode}
+              onChangeText={(text) => setJoinCode(text.toUpperCase())}
+              error={fieldErrors.join_code}
+              style={styles.monoInput}
             />
             <PrimaryButton
-              label="Gość"
-              variant={origin === 'visitor' ? 'primary' : 'secondary'}
-              onPress={() => setOrigin('visitor')}
-              style={styles.originBtn}
+              label="Skanuj kod QR"
+              variant="secondary"
+              onPress={() => setScanning(true)}
             />
-          </View>
-          <TextField
-            label="Liczba punktów do odwiedzenia"
-            keyboardType="number-pad"
-            value={points}
-            onChangeText={setPoints}
-            error={fieldErrors.points_to_visit}
-          />
+            <TextField
+              label="Nazwa drużyny"
+              value={teamName}
+              onChangeText={setTeamName}
+              error={fieldErrors.team_name}
+            />
+            <Text style={styles.originLabel}>Skąd jesteście</Text>
+            <View style={styles.originRow}>
+              <PrimaryButton
+                label="Mieszkaniec"
+                variant={origin === 'resident' ? 'secondary' : 'ghost'}
+                onPress={() => setOrigin('resident')}
+                style={styles.originBtn}
+                accessibilityState={{ selected: origin === 'resident' }}
+              />
+              <PrimaryButton
+                label="Gość"
+                variant={origin === 'visitor' ? 'secondary' : 'ghost'}
+                onPress={() => setOrigin('visitor')}
+                style={styles.originBtn}
+                accessibilityState={{ selected: origin === 'visitor' }}
+              />
+            </View>
+            <TextField
+              label="Liczba punktów do odwiedzenia"
+              keyboardType="number-pad"
+              value={points}
+              onChangeText={setPoints}
+              error={fieldErrors.points_to_visit}
+              style={styles.monoInput}
+            />
+          </Card>
         </ScrollView>
         <View
           style={[
@@ -187,14 +225,27 @@ const styles = StyleSheet.create({
     fontSize: typography.title,
     fontFamily: fonts.sansBold,
     color: colors.forest,
-    marginBottom: space[100],
+  },
+  lead: {
+    fontSize: typography.body,
+    fontFamily: fonts.sans,
+    color: colors.forestMuted,
+  },
+  originLabel: {
+    fontSize: typography.label,
+    fontFamily: fonts.sansSemi,
+    color: colors.forest,
   },
   originRow: {
     flexDirection: 'row',
-    gap: space[200],
+    gap: space[100],
   },
   originBtn: {
     flex: 1,
+  },
+  monoInput: {
+    fontFamily: fonts.mono,
+    letterSpacing: 2,
   },
   formError: {
     color: colors.tomato,

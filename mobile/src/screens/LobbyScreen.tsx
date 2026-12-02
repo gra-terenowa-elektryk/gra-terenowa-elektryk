@@ -18,11 +18,18 @@ import {
   startGame,
   type TeamSession,
 } from '../api/teams';
+import { Card } from '../components/Card';
+import { Chip } from '../components/Chip';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { TextField } from '../components/TextField';
 import { saveGamePack } from '../storage/auth';
 import { connectTeamSocket } from '../realtime/teamSocket';
 import type { ExclusionReason } from './ExcludedScreen';
+import {
+  lobbyStatusLabel,
+  originLabel,
+  playStatusLabel,
+} from '../theme/labels';
 import { colors, fonts, space, typography } from '../theme/tokens';
 
 type LobbyScreenProps = {
@@ -39,6 +46,7 @@ export function LobbyScreen({ token, onPlayReady, onExcluded }: LobbyScreenProps
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [points, setPoints] = useState('');
+  const [origin, setOrigin] = useState<'resident' | 'visitor'>('resident');
   const [saving, setSaving] = useState(false);
   const [starting, setStarting] = useState(false);
 
@@ -47,6 +55,7 @@ export function LobbyScreen({ token, onPlayReady, onExcluded }: LobbyScreenProps
       const data = await getSession(token);
       setSession(data);
       setPoints(String(data.team.points_to_visit));
+      setOrigin(data.team.origin);
       setError(null);
       if (data.team.play_status === 'playing') {
         onPlayReady();
@@ -107,7 +116,7 @@ export function LobbyScreen({ token, onPlayReady, onExcluded }: LobbyScreenProps
     setSaving(true);
     try {
       await patchRegistration(token, {
-        origin: session.team.origin,
+        origin,
         points_to_visit: pointsNum,
       });
       await load();
@@ -165,42 +174,69 @@ export function LobbyScreen({ token, onPlayReady, onExcluded }: LobbyScreenProps
         keyboardShouldPersistTaps="handled"
       >
         <Text style={styles.title}>{session.lobby.game_title}</Text>
-        <Text style={styles.meta}>
-          Status lobby: {session.lobby.status} · Drużyna: {session.team.play_status}
-        </Text>
+        <View style={styles.chipRow}>
+          <Chip label={lobbyStatusLabel(session.lobby.status)} />
+          <Chip label={playStatusLabel(session.team.play_status)} />
+          <Chip label={originLabel(origin)} />
+        </View>
+
         {session.lobby.welcome_text ? (
-          <View style={styles.card}>
+          <Card>
             <Text style={styles.cardTitle}>Powitanie</Text>
             <Text style={styles.body}>{session.lobby.welcome_text}</Text>
-          </View>
+          </Card>
         ) : null}
         {session.lobby.rules_text ? (
-          <View style={styles.card}>
+          <Card>
             <Text style={styles.cardTitle}>Zasady</Text>
             <Text style={styles.body}>{session.lobby.rules_text}</Text>
-          </View>
+          </Card>
         ) : null}
 
         {session.team.play_status === 'lobby' ? (
-          <Text style={styles.hint}>Oczekiwanie na start lobby przez organizatora.</Text>
+          <Card>
+            <Text style={styles.cardTitle}>Czekamy na organizatora</Text>
+            <Text style={styles.body}>
+              Lobby jeszcze nie wystartowało. Możesz zmienić pochodzenie i liczbę
+              punktów, dopóki gra nie ruszy.
+            </Text>
+          </Card>
         ) : null}
 
         {canEdit ? (
-          <TextField
-            label={`Punkty do odwiedzenia (max ${session.checkpoint_count})`}
-            keyboardType="number-pad"
-            value={points}
-            onChangeText={setPoints}
-          />
-        ) : null}
-
-        {canEdit ? (
-          <PrimaryButton
-            label="Zapisz ustawienia"
-            variant="secondary"
-            loading={saving}
-            onPress={() => void saveRegistration()}
-          />
+          <Card>
+            <Text style={styles.cardTitle}>Ustawienia drużyny</Text>
+            <Text style={styles.originLabel}>Skąd jesteście</Text>
+            <View style={styles.originRow}>
+              <PrimaryButton
+                label="Mieszkaniec"
+                variant={origin === 'resident' ? 'secondary' : 'ghost'}
+                onPress={() => setOrigin('resident')}
+                style={styles.originBtn}
+                accessibilityState={{ selected: origin === 'resident' }}
+              />
+              <PrimaryButton
+                label="Gość"
+                variant={origin === 'visitor' ? 'secondary' : 'ghost'}
+                onPress={() => setOrigin('visitor')}
+                style={styles.originBtn}
+                accessibilityState={{ selected: origin === 'visitor' }}
+              />
+            </View>
+            <TextField
+              label={`Punkty do odwiedzenia (max ${session.checkpoint_count})`}
+              keyboardType="number-pad"
+              value={points}
+              onChangeText={setPoints}
+              style={styles.mono}
+            />
+            <PrimaryButton
+              label="Zapisz ustawienia"
+              variant="secondary"
+              loading={saving}
+              onPress={() => void saveRegistration()}
+            />
+          </Card>
         ) : null}
 
         {canStart ? (
@@ -267,17 +303,9 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansBold,
     color: colors.forest,
   },
-  meta: {
-    fontSize: typography.label,
-    fontFamily: fonts.sans,
-    color: colors.forestMuted,
-  },
-  card: {
-    backgroundColor: colors.oatRaised,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.oatLine,
-    padding: space[200],
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: space[100],
   },
   cardTitle: {
@@ -290,6 +318,21 @@ const styles = StyleSheet.create({
     fontSize: typography.body,
     fontFamily: fonts.sans,
     lineHeight: 22,
+  },
+  originLabel: {
+    fontSize: typography.label,
+    fontFamily: fonts.sansSemi,
+    color: colors.forest,
+  },
+  originRow: {
+    flexDirection: 'row',
+    gap: space[100],
+  },
+  originBtn: {
+    flex: 1,
+  },
+  mono: {
+    fontFamily: fonts.mono,
   },
   hint: {
     color: colors.forestMuted,

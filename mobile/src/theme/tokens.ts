@@ -23,14 +23,20 @@ export const space = {
 } as const;
 
 export const radius = {
-  control: 12,
+  control: 8,
+  card: 16,
 } as const;
 
 export const typography = {
   hero: 32,
-  title: 22,
+  title: 24,
+  subtitle: 20,
   body: 16,
   label: 14,
+} as const;
+
+export const size = {
+  cta: 56,
 } as const;
 
 export const tabularNums = { fontVariant: ['tabular-nums'] as const };

@@ -26,6 +26,8 @@ Kafelki mapy są podkładem, gdy są w cache. Lista kroku, tekst i współrzędn
 
 Pola: kod lobby, nazwa drużyny, przełącznik mieszkaniec (`resident`) albo spoza miasta (`visitor`), liczba punktów (`points_to_visit`).
 
+Kod lobby wpisuje się ręcznie albo skanuje z kodu QR. Treść QR to ten sam `join_code` co w panelu (6 znaków alfabetu z modelu). Skaner wypełnia pole kodu; dołączenie nadal zbiera nazwę, origin i liczbę punktów, potem `POST /teams/join`.
+
 `POST /teams/join`. Token ląduje w magazynie urządzenia. Błędy z API (`lobby_not_found`, `lobby_not_joinable`, `team_name_taken`, `team_name_not_allowed`, `points_to_visit_out_of_range`) zostają przy formularzu.
 
 ## Poczekalnia i zasady

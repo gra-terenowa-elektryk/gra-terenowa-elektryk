@@ -1,4 +1,5 @@
-import { API_PREFIX, ApiError, type ApiErrorBody } from './client';
+import { Platform } from 'react-native';
+import { apiFetch } from './client';
 import type {
   ClueRequest,
   ClueResultResponse,
@@ -6,7 +7,6 @@ import type {
   DiscoverResultResponse,
   FinishResultResponse,
   JoinBody,
-  LeaderboardEntry,
   LeaderboardResponse,
   SkipTasksRequest,
   SkipTasksResultResponse,
@@ -16,7 +16,6 @@ import type {
   TeamSession,
   TeamSessionCreatedResponse,
   TeamSubmissionListResponse,
-  TeamSubmissionRow,
 } from './contracts';
 import {
   discoverCheckpointApiV1TeamsCheckpointsCheckpointIdDiscoverPost,
@@ -36,6 +35,7 @@ import type { SubmitTaskApiV1TeamsCheckpointsCheckpointIdTasksTaskIdSubmissionsP
 import type { GamePack } from '../game/types';
 import { teamFetch } from './teamFetch';
 import { unwrapOrval } from './unwrapOrval';
+import { loadPhotoBlob } from '../storage/photos';
 
 export type {
   JoinBody,
@@ -151,39 +151,26 @@ export async function postTaskPhotoSubmission(
   form.append('captured_at', body.captured_at);
   form.append('client_lat', String(body.client_lat));
   form.append('client_lng', String(body.client_lng));
-  form.append('photo', {
-    uri: photoUri,
-    name: 'photo.jpg',
-    type: mimeType || 'image/jpeg',
-  } as unknown as Blob);
-
-  const response = await fetch(
-    `${API_PREFIX}/teams/checkpoints/${checkpointId}/tasks/${taskId}/submissions`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      body: form,
-    },
-  );
-
-  if (!response.ok) {
-    let errBody: ApiErrorBody;
-    try {
-      errBody = (await response.json()) as ApiErrorBody;
-    } catch {
-      errBody = {
-        error: {
-          code: 'unknown',
-          message: response.statusText || 'Upload nie powiódł się',
-        },
-      };
-    }
-    throw new ApiError(response.status, errBody);
+  const extension =
+    mimeType === 'image/png'
+      ? 'png'
+      : mimeType === 'image/webp'
+        ? 'webp'
+        : 'jpg';
+  if (Platform.OS === 'web') {
+    const blob = await loadPhotoBlob(photoUri);
+    form.append('photo', blob, `photo.${extension}`);
+  } else {
+    form.append('photo', {
+      uri: photoUri,
+      name: `photo.${extension}`,
+      type: mimeType || 'image/jpeg',
+    } as unknown as Blob);
   }
-
-  return response.json() as Promise<TaskResult>;
+  return apiFetch<TaskResult>(
+    `/teams/checkpoints/${checkpointId}/tasks/${taskId}/submissions`,
+    { method: 'POST', token, body: form },
+  );
 }
 
 export async function postSkipTasks(

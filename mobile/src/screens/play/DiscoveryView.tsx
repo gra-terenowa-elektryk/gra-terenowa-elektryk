@@ -17,6 +17,7 @@ type DiscoveryViewProps = {
   onNavigate: () => void;
   onClue: (index: 1 | 2 | 3) => void;
   busy: boolean;
+  nextClueCost: number;
 };
 
 export function DiscoveryView({
@@ -31,10 +32,10 @@ export function DiscoveryView({
   onNavigate,
   onClue,
   busy,
+  nextClueCost,
 }: DiscoveryViewProps) {
   return (
     <View style={styles.stack}>
-      <Text style={styles.stepMeta}>Krok {step.position + 1}</Text>
       <Card>
         {isResident ? (
           <Text style={styles.clue}>{step.clue_text}</Text>
@@ -68,7 +69,7 @@ export function DiscoveryView({
 
       {isResident && local.cluesUsed < 3 ? (
         <PrimaryButton
-          label={`Podpowiedź ${local.cluesUsed + 1}`}
+          label={`Podpowiedź ${local.cluesUsed + 1}${nextClueCost ? ` (−${nextClueCost} pkt)` : ' (bez opłaty)'}`}
           variant="secondary"
           disabled={busy}
           onPress={() => onClue((local.cluesUsed + 1) as 1 | 2 | 3)}
@@ -88,6 +89,12 @@ export function DiscoveryView({
             Użyj „Lokalizuj”, gdy jesteś przy punkcie.
           </Text>
         )}
+        {step.confirm_by === 'either' ? (
+          <Text style={styles.muted}>
+            Wpisz nazwę miejsca albo zostaw pole puste, aby potwierdzić pozycję
+            GPS.
+          </Text>
+        ) : null}
       </Card>
     </View>
   );

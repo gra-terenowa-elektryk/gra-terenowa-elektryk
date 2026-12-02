@@ -30,7 +30,10 @@ export function gradeTaskLocal(
     case 'single_choice': {
       const correct = String(config.correct_option_id ?? '').trim();
       const chosen = selectedOptionIds?.[0];
-      return Boolean(chosen && String(chosen).trim() === correct);
+      return (
+        selectedOptionIds?.length === 1 &&
+        Boolean(chosen && String(chosen).trim() === correct)
+      );
     }
     case 'multi_choice': {
       const correct = new Set(
@@ -41,7 +44,12 @@ export function gradeTaskLocal(
       const chosen = new Set(
         (selectedOptionIds ?? []).map((id) => String(id).trim()),
       );
-      return chosen.size === correct.size && [...correct].every((id) => chosen.has(id));
+      return (
+        correct.size > 0 &&
+        chosen.size === (selectedOptionIds?.length ?? 0) &&
+        chosen.size === correct.size &&
+        [...correct].every((id) => chosen.has(id))
+      );
     }
     case 'matching': {
       const pairs = (config.pairs as { id: string; right: string }[]) ?? [];
@@ -51,7 +59,12 @@ export function gradeTaskLocal(
       const provided = Object.fromEntries(
         (matches ?? []).map((m) => [String(m.id), String(m.right)]),
       );
-      return JSON.stringify(expected) === JSON.stringify(provided);
+      return (
+        pairs.length > 0 &&
+        matches?.length === pairs.length &&
+        Object.keys(provided).length === pairs.length &&
+        Object.keys(expected).every((id) => provided[id] === expected[id])
+      );
     }
     case 'gps_only':
       return distanceM(clientLat, clientLng, cpLat, cpLng) <= cpRadiusM;

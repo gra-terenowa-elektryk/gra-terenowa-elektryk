@@ -12,16 +12,16 @@ type ExcludedScreenProps = {
 
 const MESSAGES: Record<ExclusionReason, { title: string; body: string }> = {
   kick: {
-    title: 'Drużyna wykickowana',
-    body: 'Organizator usunął drużynę z lobby. Lokalna skrzynka zostaje na urządzeniu, ale nie wejdzie już do oficjalnego wyniku.',
+    title: 'Drużyna wykluczona z gry',
+    body: 'Organizator wykluczył drużynę z tej rozgrywki. Sesja i lokalne dane gry zostały usunięte. W razie pytań skontaktuj się z organizatorem.',
   },
   block: {
     title: 'Drużyna zablokowana',
-    body: 'Ta nazwa została zablokowana w tym lobby. Możesz dołączyć ponownie inną nazwą dopiero po zakończeniu sesji przez organizatora.',
+    body: 'Organizator zablokował drużynę w tej rozgrywce. Skontaktuj się z nim, zanim ponownie dołączysz do gry.',
   },
   removed: {
     title: 'Drużyna usunięta',
-    body: 'Rejestracja została skasowana na serwerze. Niewysłane wpisy skrzynki nadal są na telefonie.',
+    body: 'Ta sesja nie jest już dostępna. Możesz wrócić do formularza i dołączyć kodem od organizatora.',
   },
 };
 

@@ -1,6 +1,12 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { Card } from '../../components/Card';
-import { colors, fonts, space, tabularNums, typography } from '../../theme/tokens';
+import {
+  colors,
+  fonts,
+  space,
+  tabularNums,
+  typography,
+} from '../../theme/tokens';
 
 type ScoreBarProps = {
   localScore: number;
@@ -70,7 +76,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sans,
   },
   hint: {
-    color: colors.tomato,
+    color: colors.forest,
     fontSize: typography.label,
     fontFamily: fonts.sans,
   },

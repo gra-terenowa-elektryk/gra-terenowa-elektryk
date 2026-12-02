@@ -65,11 +65,17 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.oat },
   scrollFlex: { flex: 1 },
   scroll: {
+    width: '100%',
+    maxWidth: 840,
+    alignSelf: 'center',
     padding: space[300],
     gap: space[200],
     paddingBottom: space[400],
   },
   ctaBar: {
+    width: '100%',
+    maxWidth: 840,
+    alignSelf: 'center',
     backgroundColor: colors.oatRaised,
     borderTopWidth: 1,
     borderTopColor: colors.oatLine,
@@ -78,7 +84,7 @@ const styles = StyleSheet.create({
     gap: space[150],
   },
   error: {
-    color: colors.tomato,
+    color: colors.forest,
     fontSize: typography.label,
     fontFamily: fonts.sans,
   },

@@ -4,8 +4,9 @@ export const colors = {
   oatSunken: '#e8dfd0',
   oatLine: 'rgba(29, 74, 53, 0.18)',
   forest: '#1d4a35',
-  forestMuted: 'rgba(29, 74, 53, 0.72)',
+  forestMuted: 'rgba(29, 74, 53, 0.8)',
   tomato: '#f2462e',
+  tomatoAction: '#bc341f',
   tomatoPressed: '#c73622',
   onTomato: '#ffffff',
 } as const;

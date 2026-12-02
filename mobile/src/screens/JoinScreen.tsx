@@ -43,11 +43,17 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
     setFieldErrors({});
     const parsedCode = parseJoinCode(joinCode) ?? joinCode.trim().toUpperCase();
     if (!isJoinCode(parsedCode)) {
-      setFieldErrors((e) => ({ ...e, join_code: 'Podaj 6-znakowy kod lobby.' }));
+      setFieldErrors((e) => ({
+        ...e,
+        join_code: 'Podaj 6-znakowy kod lobby.',
+      }));
       return;
     }
-    if (teamName.trim().length < 2) {
-      setFieldErrors((e) => ({ ...e, team_name: 'Nazwa: min. 2 znaki.' }));
+    if (teamName.trim().length < 2 || teamName.trim().length > 24) {
+      setFieldErrors((e) => ({
+        ...e,
+        team_name: 'Nazwa drużyny musi mieć od 2 do 24 znaków.',
+      }));
       return;
     }
     setLoading(true);
@@ -117,9 +123,11 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
         >
-          <Text style={styles.title}>Dołącz do gry</Text>
+          <Text style={styles.eyebrow}>GRA TERENOWA · PŁOCK</Text>
+          <Text style={styles.title}>Odkrywaj miasto ze swoją drużyną</Text>
           <Text style={styles.lead}>
-            Wpisz kod z panelu organizatora albo zeskanuj QR.
+            Wpisz kod od organizatora albo zeskanuj QR. Po pobraniu trasy możesz
+            grać także bez internetu.
           </Text>
           <Card>
             <TextField
@@ -139,6 +147,7 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
             />
             <TextField
               label="Nazwa drużyny"
+              maxLength={24}
               value={teamName}
               onChangeText={setTeamName}
               error={fieldErrors.team_name}
@@ -194,11 +203,17 @@ const styles = StyleSheet.create({
   },
   scrollFlex: { flex: 1 },
   scroll: {
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
     padding: space[300],
     gap: space[200],
     paddingBottom: space[300],
   },
   ctaBar: {
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
     backgroundColor: colors.oatRaised,
     borderTopWidth: 1,
     borderTopColor: colors.oatLine,
@@ -210,6 +225,11 @@ const styles = StyleSheet.create({
     fontSize: typography.title,
     fontFamily: fonts.sansBold,
     color: colors.forest,
+  },
+  eyebrow: {
+    color: colors.forestMuted,
+    fontSize: typography.label,
+    fontFamily: fonts.mono,
   },
   lead: {
     fontSize: typography.body,
@@ -233,7 +253,7 @@ const styles = StyleSheet.create({
     letterSpacing: 2,
   },
   formError: {
-    color: colors.tomato,
+    color: colors.forest,
     fontSize: typography.label,
     fontFamily: fonts.sans,
   },

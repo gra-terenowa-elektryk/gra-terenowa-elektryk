@@ -18,4 +18,6 @@ export type OutboxEntry = {
   photoUri?: string;
   photoMimeType?: string;
   matches?: { id: string; right: string }[];
+  verificationStatus?: string;
+  rejectionReason?: string;
 };

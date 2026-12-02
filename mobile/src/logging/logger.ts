@@ -36,7 +36,7 @@ function emit(
   }
   const prefix = `[gra-mobile][${namespace}]`;
   const payload = data ? sanitize(data) : undefined;
-  const line = payload ? `${prefix} ${message}` : `${prefix} ${message}`;
+  const line = `${prefix} ${message}`;
   switch (level) {
     case 'debug':
       console.debug(line, payload ?? '');

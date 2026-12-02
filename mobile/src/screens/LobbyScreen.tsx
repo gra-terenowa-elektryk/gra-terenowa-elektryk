@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -21,6 +21,7 @@ import {
 import { Card } from '../components/Card';
 import { Chip } from '../components/Chip';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { TextField } from '../components/TextField';
 import { saveGamePack } from '../storage/auth';
 import { connectTeamSocket } from '../realtime/teamSocket';
 import type { ExclusionReason } from './ExcludedScreen';
@@ -54,10 +55,15 @@ export function LobbyScreen({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [origin, setOrigin] = useState<'resident' | 'visitor'>('resident');
+  const [pointCount, setPointCount] = useState('1');
+  const edited = useRef(false);
+  const loadingRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const [starting, setStarting] = useState(false);
 
   const load = useCallback(async () => {
+    if (loadingRef.current) return;
+    loadingRef.current = true;
     try {
       const data = await getSession(token);
       log.debug('lobby_session_loaded', {
@@ -65,14 +71,23 @@ export function LobbyScreen({
         lobbyStatus: data.lobby.status,
       });
       setSession(data);
-      setOrigin(data.team.origin);
+      if (!edited.current) {
+        setOrigin(data.team.origin);
+        setPointCount(String(data.team.points_to_visit));
+      }
       setError(null);
-      if (data.team.play_status === 'playing') {
+      if (
+        data.team.play_status === 'playing' ||
+        data.team.play_status === 'finished'
+      ) {
         log.info('lobby_play_ready');
         onPlayReady();
       }
     } catch (err) {
-      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+      if (
+        err instanceof ApiError &&
+        (err.status === 401 || err.status === 403)
+      ) {
         onExcluded('kick');
         return;
       }
@@ -82,21 +97,17 @@ export function LobbyScreen({
       }
       setError(err instanceof ApiError ? err.message : 'Błąd sesji.');
     } finally {
+      loadingRef.current = false;
       setLoading(false);
     }
   }, [token, onPlayReady, onExcluded]);
 
   useEffect(() => {
-    void load();
-    const stale = setTimeout(() => {
-      setLoading(false);
-      setError((prev) => prev ?? 'Nie udało się wczytać sesji — sprawdź sieć.');
-    }, 15_000);
+    void Promise.resolve().then(load);
     const id = setInterval(() => {
       void load();
     }, POLL_MS);
     return () => {
-      clearTimeout(stale);
       clearInterval(id);
     };
   }, [load]);
@@ -120,7 +131,8 @@ export function LobbyScreen({
 
   const canEdit =
     session &&
-    (session.team.play_status === 'lobby' || session.team.play_status === 'ready');
+    (session.team.play_status === 'lobby' ||
+      session.team.play_status === 'ready');
 
   const canStart =
     session &&
@@ -131,15 +143,28 @@ export function LobbyScreen({
     if (!session) {
       return;
     }
+    const count = Number(pointCount);
+    if (
+      !Number.isInteger(count) ||
+      count < 1 ||
+      count > session.checkpoint_count
+    ) {
+      setError(`Wybierz od 1 do ${session.checkpoint_count} punktów.`);
+      return;
+    }
     setSaving(true);
     try {
       await patchRegistration(token, {
         origin,
+        points_to_visit: count,
       });
       log.info('lobby_registration_saved', { origin });
+      edited.current = false;
       await load();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Zapis nie powiódł się.');
+      setError(
+        err instanceof ApiError ? err.message : 'Zapis nie powiódł się.',
+      );
     } finally {
       setSaving(false);
     }
@@ -168,7 +193,9 @@ export function LobbyScreen({
       log.warn('lobby_start_failed', {
         message: err instanceof ApiError ? err.message : String(err),
       });
-      setError(err instanceof ApiError ? err.message : 'Start nie powiódł się.');
+      setError(
+        err instanceof ApiError ? err.message : 'Start nie powiódł się.',
+      );
     } finally {
       setStarting(false);
     }
@@ -226,8 +253,8 @@ export function LobbyScreen({
           <Card>
             <Text style={styles.cardTitle}>Czekamy na organizatora</Text>
             <Text style={styles.body}>
-              Lobby jeszcze nie wystartowało. Możesz zmienić pochodzenie, dopóki
-              gra nie ruszy. Liczbę punktów ustala organizator (serwer).
+              Organizator da sygnał do startu. W tym czasie wybierz pochodzenie
+              drużyny i długość trasy. Zmiany zapisz przyciskiem poniżej.
             </Text>
           </Card>
         ) : null}
@@ -240,14 +267,20 @@ export function LobbyScreen({
               <PrimaryButton
                 label="Mieszkaniec"
                 variant={origin === 'resident' ? 'secondary' : 'ghost'}
-                onPress={() => setOrigin('resident')}
+                onPress={() => {
+                  edited.current = true;
+                  setOrigin('resident');
+                }}
                 style={styles.originBtn}
                 accessibilityState={{ selected: origin === 'resident' }}
               />
               <PrimaryButton
                 label="Gość"
                 variant={origin === 'visitor' ? 'secondary' : 'ghost'}
-                onPress={() => setOrigin('visitor')}
+                onPress={() => {
+                  edited.current = true;
+                  setOrigin('visitor');
+                }}
                 style={styles.originBtn}
                 accessibilityState={{ selected: origin === 'visitor' }}
               />
@@ -258,8 +291,17 @@ export function LobbyScreen({
                 {session.team.points_to_visit}
               </Text>
             </Text>
+            <TextField
+              label={`Długość trasy (1–${session.checkpoint_count} punktów)`}
+              keyboardType="number-pad"
+              value={pointCount}
+              onChangeText={(value) => {
+                edited.current = true;
+                setPointCount(value);
+              }}
+            />
             <PrimaryButton
-              label="Zapisz pochodzenie"
+              label="Zapisz ustawienia"
               variant="secondary"
               loading={saving}
               onPress={() => void saveRegistration()}
@@ -268,7 +310,9 @@ export function LobbyScreen({
         ) : null}
 
         {canStart ? (
-          <Text style={styles.hint}>Lobby jest aktywne — możesz rozpocząć grę.</Text>
+          <Text style={styles.hint}>
+            Lobby jest aktywne — możesz rozpocząć grę.
+          </Text>
         ) : null}
 
         {error && !canStart ? (
@@ -307,11 +351,17 @@ const styles = StyleSheet.create({
   },
   scrollFlex: { flex: 1 },
   scroll: {
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
     padding: space[300],
     gap: space[300],
     paddingBottom: space[400],
   },
   ctaBar: {
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
     backgroundColor: colors.oatRaised,
     borderTopWidth: 1,
     borderTopColor: colors.oatLine,
@@ -376,7 +426,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sans,
   },
   error: {
-    color: colors.tomato,
+    color: colors.forest,
     fontSize: typography.label,
     fontFamily: fonts.sans,
   },

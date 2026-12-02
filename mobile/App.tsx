@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApiError } from './src/api/client';
@@ -23,25 +23,25 @@ import {
 import { colors } from './src/theme/tokens';
 import { withTimeout } from './src/utils/withTimeout';
 import { createLogger } from './src/logging/logger';
+import { PrimaryButton } from './src/components/PrimaryButton';
+import { recoverInterruptedUploads } from './src/outbox/store';
 
 const log = createLogger('app');
 
-type AppPhase = 'boot' | 'join' | 'lobby' | 'play' | 'excluded';
+type AppPhase = 'boot' | 'join' | 'lobby' | 'play' | 'excluded' | 'error';
 
 export default function App() {
   const { ready: fontsReady } = useAppFonts();
-  const [uiReady, setUiReady] = useState(false);
+  const [fontTimeout, setFontTimeout] = useState(false);
+  const uiReady = fontsReady || fontTimeout;
   const [phase, setPhase] = useState<AppPhase>('boot');
   const [token, setToken] = useState<string | null>(null);
+  const [bootError, setBootError] = useState('');
   const [exclusionReason, setExclusionReason] =
     useState<ExclusionReason>('kick');
 
   useEffect(() => {
-    if (fontsReady) {
-      setUiReady(true);
-      return;
-    }
-    const fallback = setTimeout(() => setUiReady(true), 2500);
+    const fallback = setTimeout(() => setFontTimeout(true), 2500);
     return () => clearTimeout(fallback);
   }, [fontsReady]);
 
@@ -63,7 +63,9 @@ export default function App() {
   const enterPlay = useCallback(
     async (accessToken: string) => {
       const cached = await loadGamePack();
-      log.info('enter_play_start', { hasCachedPack: Boolean(parseGamePack(cached)) });
+      log.info('enter_play_start', {
+        hasCachedPack: Boolean(parseGamePack(cached)),
+      });
       if (!parseGamePack(cached)) {
         try {
           const fresh = await fetchGamePack(accessToken);
@@ -93,7 +95,9 @@ export default function App() {
 
   const boot = useCallback(async () => {
     log.info('boot_start');
+    setPhase('boot');
     try {
+      await recoverInterruptedUploads();
       const stored = await withTimeout(
         loadAccessToken(),
         5000,
@@ -113,7 +117,10 @@ export default function App() {
           err instanceof ApiError &&
           (err.status === 401 || err.status === 403)
         ) {
-          log.info('boot_phase', { phase: 'join', reason: 'session_unauthorized' });
+          log.info('boot_phase', {
+            phase: 'join',
+            reason: 'session_unauthorized',
+          });
           await clearTeamLocalData();
           setPhase('join');
           return;
@@ -127,7 +134,9 @@ export default function App() {
       const rawPack = await loadGamePack();
       const pack = parseGamePack(rawPack);
       const playing =
-        session !== null && session.team.play_status === 'playing';
+        session !== null &&
+        (session.team.play_status === 'playing' ||
+          session.team.play_status === 'finished');
 
       if (pack && (playing || session === null)) {
         log.info('boot_phase', {
@@ -156,9 +165,11 @@ export default function App() {
       log.error('boot_failed', {
         message: err instanceof Error ? err.message : String(err),
       });
-      await clearTeamLocalData();
-      setToken(null);
-      setPhase('join');
+      // Nie kasuj tokenu i niewysłanych zadań przy chwilowym błędzie magazynu.
+      setBootError(
+        'Nie udało się odczytać zapisanej gry. Dane pozostają na urządzeniu. Spróbuj ponownie.',
+      );
+      setPhase('error');
     }
   }, [enterPlay]);
 
@@ -166,7 +177,7 @@ export default function App() {
     if (!uiReady) {
       return;
     }
-    void boot();
+    void Promise.resolve().then(boot);
   }, [boot, uiReady]);
 
   return (
@@ -201,7 +212,27 @@ export default function App() {
         />
       ) : null}
       {uiReady && phase === 'play' && token ? (
-        <PlayScreen token={token} onExcluded={handleExcluded} />
+        <PlayScreen
+          token={token}
+          onExcluded={handleExcluded}
+          onLeave={() => void abandonSession()}
+        />
+      ) : null}
+      {uiReady && phase === 'error' ? (
+        <View
+          style={{
+            flex: 1,
+            justifyContent: 'center',
+            padding: 24,
+            gap: 24,
+            backgroundColor: colors.oat,
+          }}
+        >
+          <Text style={{ color: colors.forest, fontSize: 16 }}>
+            {bootError}
+          </Text>
+          <PrimaryButton label="Spróbuj ponownie" onPress={() => void boot()} />
+        </View>
       ) : null}
       {uiReady && phase === 'excluded' ? (
         <ExcludedScreen

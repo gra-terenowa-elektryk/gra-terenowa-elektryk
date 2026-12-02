@@ -29,7 +29,9 @@ function exclusionFromEvent(event: string): ExclusionReason {
   return 'kick';
 }
 
-function envelopeLogData(data: Record<string, unknown>): Record<string, unknown> {
+function envelopeLogData(
+  data: Record<string, unknown>,
+): Record<string, unknown> {
   const pick: Record<string, unknown> = {};
   const keys = [
     'score',
@@ -54,61 +56,74 @@ export function connectTeamSocket(
   onExcluded: (reason: ExclusionReason) => void,
 ): () => void {
   const url = teamSocketUrl(accessToken);
-  log.info('connect', { url: redactWsUrl(url) });
-  const ws = new WebSocket(url);
+  let socket: WebSocket | null = null;
+  let stopped = false;
+  let attempt = 0;
+  let reconnect: ReturnType<typeof setTimeout> | undefined;
+  let heartbeat: ReturnType<typeof setInterval> | undefined;
 
-  ws.addEventListener('open', () => {
-    log.debug('open');
-    ws.send('ping');
-  });
-
-  ws.addEventListener('error', () => {
-    log.warn('socket_error');
-  });
-
-  ws.addEventListener('message', (ev) => {
-    if (typeof ev.data !== 'string') {
-      return;
-    }
-    if (ev.data === 'pong') {
-      log.debug('pong');
-      return;
-    }
-    try {
-      const envelope = JSON.parse(ev.data) as RealtimeEnvelope;
-      log.info('message', {
-        event: envelope.event,
-        lobby_id: envelope.lobby_id,
-        sent_at: envelope.sent_at,
-        data: envelopeLogData(envelope.data),
-      });
-      onEvent(envelope);
-      if (
-        envelope.event === 'lobby.team_kicked' ||
-        envelope.event === 'lobby.team_blocked' ||
-        envelope.event === 'lobby.team_removed'
-      ) {
-        const reason = exclusionFromEvent(envelope.event);
-        log.info('excluded', { reason, event: envelope.event });
-        onExcluded(reason);
-        ws.close();
+  function connect() {
+    if (stopped) return;
+    log.info('connect', { url: redactWsUrl(url) });
+    const ws = new WebSocket(url);
+    socket = ws;
+    ws.addEventListener('open', () => {
+      attempt = 0;
+      ws.send('ping');
+      heartbeat = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) ws.send('ping');
+      }, 25_000);
+    });
+    ws.addEventListener('error', () => log.warn('socket_error'));
+    ws.addEventListener('message', (event) => {
+      if (stopped || typeof event.data !== 'string' || event.data === 'pong')
+        return;
+      try {
+        const envelope = JSON.parse(event.data) as RealtimeEnvelope;
+        if (
+          typeof envelope.event !== 'string' ||
+          !envelope.data ||
+          typeof envelope.data !== 'object'
+        )
+          return;
+        log.info('message', {
+          event: envelope.event,
+          data: envelopeLogData(envelope.data),
+        });
+        if (
+          [
+            'lobby.team_kicked',
+            'lobby.team_blocked',
+            'lobby.team_removed',
+          ].includes(envelope.event)
+        ) {
+          stopped = true;
+          onExcluded(exclusionFromEvent(envelope.event));
+          ws.close();
+          return;
+        }
+        onEvent(envelope);
+      } catch (error) {
+        log.warn('message_parse_failed', { message: String(error) });
       }
-    } catch (err) {
-      const errMsg = err instanceof Error ? err.message : String(err);
-      log.warn('message_parse_failed', { errorMessage: errMsg });
-    }
-  });
-
-  ws.addEventListener('close', (ev) => {
-    log.info('close', { code: ev.code, reason: ev.reason || undefined });
-    if (ev.code === 4403) {
-      log.info('excluded', { reason: 'kick', code: ev.code });
-      onExcluded('kick');
-    }
-  });
-
+    });
+    ws.addEventListener('close', (event) => {
+      clearInterval(heartbeat);
+      if (stopped) return;
+      if (event.code === 4403 || event.code === 4401) {
+        stopped = true;
+        onExcluded(event.code === 4403 ? 'kick' : 'removed');
+        return;
+      }
+      const delay = Math.min(30_000, 1000 * 2 ** attempt++);
+      reconnect = setTimeout(connect, delay);
+    });
+  }
+  connect();
   return () => {
-    log.debug('disconnect_called');
-    ws.close();
+    stopped = true;
+    clearTimeout(reconnect);
+    clearInterval(heartbeat);
+    socket?.close();
   };
 }

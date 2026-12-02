@@ -1,16 +1,18 @@
 export const JOIN_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 const JOIN_CODE_RE = new RegExp(`^[${JOIN_CODE_ALPHABET}]{6}$`);
-const JOIN_CODE_IN_TEXT_RE = new RegExp(`[${JOIN_CODE_ALPHABET}]{6}`);
+const JOIN_CODE_IN_TEXT_RE = new RegExp(
+  `(?:^|[^A-Z0-9])([${JOIN_CODE_ALPHABET}]{6})(?=$|[^A-Z0-9])`,
+);
 
 export function isJoinCode(value: string): boolean {
   return JOIN_CODE_RE.test(value);
 }
 
 export function parseJoinCode(raw: string): string | null {
-  const trimmed = raw.trim().toUpperCase();
-  if (isJoinCode(trimmed)) {
-    return trimmed;
+  const trimmed = raw.trim();
+  if (isJoinCode(trimmed.toUpperCase())) {
+    return trimmed.toUpperCase();
   }
 
   try {
@@ -35,6 +37,6 @@ export function parseJoinCode(raw: string): string | null {
     /* nie URL */
   }
 
-  const match = trimmed.match(JOIN_CODE_IN_TEXT_RE);
-  return match ? match[0] : null;
+  const match = trimmed.toUpperCase().match(JOIN_CODE_IN_TEXT_RE);
+  return match ? match[1] : null;
 }

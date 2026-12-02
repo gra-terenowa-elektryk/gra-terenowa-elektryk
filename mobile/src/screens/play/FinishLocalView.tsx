@@ -1,10 +1,16 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { PrimaryButton } from '../../components/PrimaryButton';
-import { colors, fonts, space, tabularNums, typography } from '../../theme/tokens';
+import {
+  colors,
+  fonts,
+  space,
+  tabularNums,
+  typography,
+} from '../../theme/tokens';
 
 type FinishLocalViewProps = {
   localScore: number;
@@ -28,7 +34,7 @@ export function FinishLocalView({
   const insets = useSafeAreaInsets();
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <View style={styles.hero}>
+      <ScrollView contentContainerStyle={styles.hero}>
         <Text style={styles.title}>Wszystkie punkty zamknięte</Text>
         <Text style={styles.label}>Wynik lokalny</Text>
         <Text style={[styles.score, tabularNums]}>{localScore} pkt</Text>
@@ -44,7 +50,7 @@ export function FinishLocalView({
           loading={busy}
           onPress={onSync}
         />
-      </View>
+      </ScrollView>
       <View
         style={[
           styles.ctaBar,
@@ -75,7 +81,7 @@ export function FinishLocalView({
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.oat },
   hero: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: space[300],
     paddingVertical: space[800],
     gap: space[200],
@@ -105,7 +111,7 @@ const styles = StyleSheet.create({
   score: {
     fontSize: typography.hero,
     fontFamily: fonts.monoSemi,
-    color: colors.tomato,
+    color: colors.forest,
     textAlign: 'center',
   },
   muted: {
@@ -115,12 +121,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   hint: {
-    color: colors.tomato,
+    color: colors.forest,
     fontSize: typography.label,
     fontFamily: fonts.sans,
   },
   error: {
-    color: colors.tomato,
+    color: colors.forest,
     fontSize: typography.label,
     fontFamily: fonts.sans,
   },

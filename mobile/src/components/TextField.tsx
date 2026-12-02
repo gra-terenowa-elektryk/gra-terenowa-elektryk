@@ -1,4 +1,10 @@
-import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import {
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type TextInputProps,
+} from 'react-native';
 import { colors, fonts, radius, space, typography } from '../theme/tokens';
 
 type TextFieldProps = TextInputProps & {
@@ -51,6 +57,6 @@ const styles = StyleSheet.create({
   error: {
     fontSize: typography.label,
     fontFamily: fonts.sans,
-    color: colors.tomato,
+    color: colors.forest,
   },
 });

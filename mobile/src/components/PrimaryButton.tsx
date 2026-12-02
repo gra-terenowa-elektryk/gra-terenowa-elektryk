@@ -7,7 +7,14 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { colors, fonts, radius, size, space, typography } from '../theme/tokens';
+import {
+  colors,
+  fonts,
+  radius,
+  size,
+  space,
+  typography,
+} from '../theme/tokens';
 import { useReducedMotion } from '../theme/useReducedMotion';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost';
@@ -84,6 +91,8 @@ export function PrimaryButton({
   variant = 'primary',
   loading = false,
   disabled,
+  style,
+  accessibilityState,
   ...rest
 }: PrimaryButtonProps) {
   const reduceMotion = useReducedMotion();
@@ -91,10 +100,18 @@ export function PrimaryButton({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{
+        ...accessibilityState,
+        disabled: isDisabled,
+        busy: loading,
+      }}
       disabled={isDisabled}
-      style={({ pressed }) =>
-        containerStyle(variant, pressed, isDisabled, reduceMotion)
-      }
+      style={(state) => [
+        containerStyle(variant, state.pressed, isDisabled, reduceMotion),
+        accessibilityState?.selected ? styles.selected : null,
+        typeof style === 'function' ? style(state) : style,
+      ]}
       {...rest}
     >
       {loading ? (
@@ -116,7 +133,7 @@ const styles = StyleSheet.create({
   },
   primary: {
     minHeight: size.cta,
-    backgroundColor: colors.tomato,
+    backgroundColor: colors.tomatoAction,
   },
   primaryPressed: {
     backgroundColor: colors.tomatoPressed,
@@ -135,7 +152,14 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.55,
   },
+  selected: {
+    borderWidth: 2,
+    borderColor: colors.forest,
+    backgroundColor: colors.oatSunken,
+  },
   label: {
+    textAlign: 'center',
+    paddingVertical: space[100],
     fontSize: typography.body,
     fontFamily: fonts.sansSemi,
   },

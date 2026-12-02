@@ -1,8 +1,9 @@
 import * as Crypto from 'expo-crypto';
 import * as ImagePicker from 'expo-image-picker';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '../api/client';
 import {
   fetchGamePack,
@@ -10,21 +11,15 @@ import {
   listTeamSubmissions,
   postFinish,
   type LeaderboardEntry,
+  type TeamSubmissionRow,
 } from '../api/teams';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { deviceCoords } from '../game/deviceCoords';
 import { evaluateDiscoveryLocal } from '../game/geo';
 import { gradeTaskLocal } from '../game/gradeTask';
-import {
-  allTasksDone,
-  initLocalScoreFromPack,
-  loadLocalScore,
-  loadStepLocalState,
-  mergeStepLocal,
-  saveLocalScore,
-  saveStepLocalState,
-} from '../game/localPlay';
+import { loadStepLocalState, saveStepLocalState } from '../game/localPlay';
 import { navigationTarget } from '../game/navigationTarget';
+import { projectProgress } from '../game/progress';
 import {
   findCurrentStep,
   parseGamePack,
@@ -34,9 +29,11 @@ import {
 } from '../game/types';
 import { flushOutbox } from '../outbox/flush';
 import { appendOutbox, hasPendingOutbox, loadOutbox } from '../outbox/store';
+import type { OutboxEntry } from '../outbox/types';
 import { connectTeamSocket } from '../realtime/teamSocket';
 import { loadGamePack, saveGamePack } from '../storage/auth';
 import { persistPhoto } from '../storage/photos';
+import { currentSessionEpoch } from '../storage/sessionEpoch';
 import { colors, fonts, space, typography } from '../theme/tokens';
 import { openMapsNavigation } from '../utils/openMaps';
 import type { ExclusionReason } from './ExcludedScreen';
@@ -48,21 +45,16 @@ import type { StickyCta } from './play/playTypes';
 import { ScoreBar } from './play/ScoreBar';
 import { StoryView } from './play/StoryView';
 import { TaskView } from './play/TaskView';
-import { createLogger } from '../logging/logger';
 
-const log = createLogger('game');
-const logNet = createLogger('net');
-
-type PlayScreenProps = {
+type Props = {
   token: string;
   onExcluded: (reason: ExclusionReason) => void;
+  onLeave: () => void;
 };
+const SUBMISSIONS_KEY = 'server_submissions_json';
+const FINISH_KEY = 'official_finish_json';
 
-function nowIso(): string {
-  return new Date().toISOString();
-}
-
-export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
+export function PlayScreen({ token, onExcluded, onLeave }: Props) {
   const [pack, setPack] = useState<GamePack | null>(null);
   const [localSteps, setLocalSteps] = useState<Record<string, StepLocalState>>(
     {},
@@ -75,725 +67,553 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
   const [selectedMulti, setSelectedMulti] = useState<string[]>([]);
   const [matchRights, setMatchRights] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [finishResult, setFinishResult] = useState<{
     score: number;
     place: number;
   } | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
-  const [isOnline, setIsOnline] = useState(true);
-
-  const loadLeaderboard = useCallback(async () => {
-    try {
-      const res = await fetchLeaderboard(token);
-      setLeaderboard(res.data);
-    } catch {
-      /* ranking tylko przy sieci */
-    }
-  }, [token]);
-
-  const reload = useCallback(async () => {
-    log.debug('play_reload_start');
-    let raw = await loadGamePack();
-    let parsed = parseGamePack(raw);
-    if (!parsed) {
-      try {
-        const fresh = await fetchGamePack(token);
-        await saveGamePack(fresh);
-        raw = fresh;
-        parsed = parseGamePack(fresh);
-      } catch (err) {
-        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-          onExcluded('kick');
-          return;
-        }
-      }
-    }
-    if (!parsed) {
-      log.warn('play_reload_no_pack');
-      setPack(null);
-      setLocalSteps({});
-      return;
-    }
-    const stored = await loadStepLocalState();
-    const merged: Record<string, StepLocalState> = { ...stored };
-    for (const step of parsed.data.steps) {
-      merged[step.checkpoint_id] = mergeStepLocal(
-        step,
-        stored[step.checkpoint_id],
-      );
-    }
-    const score = await initLocalScoreFromPack(parsed);
-    const scoreStored = await loadLocalScore();
-    const mergedScore = Math.max(
-      score,
-      scoreStored ?? 0,
-      parsed.data.team.score,
-    );
-    await saveLocalScore(mergedScore);
-    const outbox = await loadOutbox();
-    setPack(parsed);
-    setLocalSteps(merged);
-    setLocalScore(mergedScore);
-    setPendingOutbox(hasPendingOutbox(outbox));
-    void loadLeaderboard();
-    log.debug('play_reload_done', {
-      stepCount: parsed.data.steps.length,
-      score: mergedScore,
-      pendingOutbox: hasPendingOutbox(outbox),
-    });
-  }, [loadLeaderboard, onExcluded, token]);
-
-  useEffect(() => {
-    void reload();
-  }, [reload]);
-
-  useEffect(() => {
-    const unsubscribe = NetInfo.addEventListener((state) => {
-      const online = Boolean(
-        state.isConnected && state.isInternetReachable !== false,
-      );
-      logNet.info('connectivity_change', {
-        isConnected: state.isConnected,
-        isInternetReachable: state.isInternetReachable,
-        online,
-      });
-      setIsOnline(online);
-    });
-    return () => unsubscribe();
+  const [isOnline, setIsOnline] = useState(false);
+  const actionLock = useRef(false);
+  const syncLock = useRef(false);
+  const sessionEpoch = useRef(currentSessionEpoch());
+  const assertSession = useCallback(() => {
+    if (sessionEpoch.current !== currentSessionEpoch())
+      throw new Error('Sesja drużyny została zakończona.');
   }, []);
 
-  const currentStep = useMemo(() => {
-    if (!pack) {
-      return null;
-    }
-    return findCurrentStep(pack, localSteps);
-  }, [pack, localSteps]);
-
-  const stepLocal = useMemo(() => {
-    if (!currentStep) {
-      return undefined;
-    }
-    return mergeStepLocal(currentStep, localSteps[currentStep.checkpoint_id]);
-  }, [currentStep, localSteps]);
-
-  const scoring = pack?.data.scoring ?? {};
-  const isResident = pack?.data.team.origin === 'resident';
-
-  async function persistLocal(
-    checkpointId: string,
-    patch: Partial<StepLocalState>,
-  ) {
-    const next = {
-      ...localSteps,
-      [checkpointId]: {
-        ...mergeStepLocal(
-          pack!.data.steps.find((s) => s.checkpoint_id === checkpointId)!,
-          localSteps[checkpointId],
-        ),
-        ...patch,
-      },
-    };
-    setLocalSteps(next);
-    await saveStepLocalState(next);
-  }
-
-  const handleSubmissionReviewed = useCallback(
-    async (data: Record<string, unknown>) => {
-      const submissionId = String(data.submission_id ?? '');
-      const status = String(data.verification_status ?? '');
-      const subs = await listTeamSubmissions(token);
-      const row = subs.data.find((s) => s.id === submissionId);
-      if (row?.task_id) {
-        const checkpointId = row.checkpoint_id;
-        const taskId = row.task_id;
-        const steps = await loadStepLocalState();
-        const packRaw = await loadGamePack();
-        const parsed = parseGamePack(packRaw);
-        const base = parsed?.data.steps.find(
-          (s) => s.checkpoint_id === checkpointId,
+  const reportError = useCallback(
+    (error: unknown) => {
+      if (
+        error instanceof ApiError &&
+        (error.status === 401 || error.status === 403)
+      )
+        onExcluded('kick');
+      else
+        setMessage(
+          error instanceof Error
+            ? error.message
+            : 'Operacja nie powiodła się. Spróbuj ponownie.',
         );
-        if (base) {
-          const stepState = mergeStepLocal(base, steps[checkpointId]);
-          const pending = stepState.pendingPhotoTaskIds.filter(
-            (id) => id !== taskId,
-          );
-          const completed = [...stepState.completedTaskIds];
-          if (status === 'accepted' || status === 'auto_accepted') {
-            if (!completed.includes(taskId)) {
-              completed.push(taskId);
-            }
-          }
-          if (status === 'rejected') {
-            setMessage('Zdjęcie odrzucone — możesz wysłać ponownie.');
-          }
-          steps[checkpointId] = {
-            ...stepState,
-            pendingPhotoTaskIds: pending,
-            completedTaskIds: completed,
-          };
-          await saveStepLocalState(steps);
-          setLocalSteps(steps);
-        }
-      }
-      const packFresh = await fetchGamePack(token);
-      await saveGamePack(packFresh);
-      if (typeof data.score === 'number') {
-        await saveLocalScore(data.score);
-        setLocalScore(data.score);
-      }
-      await reload();
     },
-    [token, reload],
+    [onExcluded],
+  );
+
+  const reload = useCallback(async () => {
+    const parsed = parseGamePack(await loadGamePack());
+    if (!parsed)
+      throw new Error(
+        'Nie udało się wczytać zapisanej trasy. Połącz się z internetem i spróbuj ponownie.',
+      );
+    const [remembered, entries, rawSubmissions, rawFinish] = await Promise.all([
+      loadStepLocalState(),
+      loadOutbox(),
+      AsyncStorage.getItem(SUBMISSIONS_KEY),
+      AsyncStorage.getItem(FINISH_KEY),
+    ]);
+    const submissions = rawSubmissions
+      ? (JSON.parse(rawSubmissions) as TeamSubmissionRow[])
+      : [];
+    const progress = projectProgress(parsed, entries, remembered, submissions);
+    setPack(parsed);
+    setLocalSteps(progress.steps);
+    setLocalScore(progress.score);
+    setPendingOutbox(hasPendingOutbox(entries));
+    if (rawFinish) setFinishResult(JSON.parse(rawFinish));
+  }, []);
+
+  const refreshOnline = useCallback(async () => {
+    const fresh = await fetchGamePack(token);
+    assertSession();
+    await saveGamePack(fresh);
+    const rows = await listTeamSubmissions(token);
+    assertSession();
+    await AsyncStorage.setItem(SUBMISSIONS_KEY, JSON.stringify(rows.data));
+    const ranking = await fetchLeaderboard(token);
+    setLeaderboard(ranking.data);
+    if (fresh.data.team.play_status === 'finished') {
+      const result = await postFinish(token);
+      assertSession();
+      await AsyncStorage.setItem(FINISH_KEY, JSON.stringify(result.data));
+      setFinishResult(result.data);
+    } else {
+      await AsyncStorage.removeItem(FINISH_KEY);
+      setFinishResult(null);
+    }
+  }, [token, assertSession]);
+
+  const syncBox = useCallback(
+    async (quiet = false): Promise<boolean> => {
+      if (syncLock.current || actionLock.current) return false;
+      syncLock.current = true;
+      setSyncing(true);
+      try {
+        const result = await flushOutbox(token);
+        if (result.refreshedPack) await refreshOnline();
+        await reload();
+        if (result.errors.length) {
+          if (!quiet) setMessage(result.errors.join(' '));
+          return false;
+        }
+        if (!quiet)
+          setMessage('Wszystkie zapisane działania zostały zsynchronizowane.');
+        return !hasPendingOutbox(await loadOutbox());
+      } catch (error) {
+        if (
+          !quiet ||
+          (error instanceof ApiError && [401, 403].includes(error.status))
+        )
+          reportError(error);
+        return false;
+      } finally {
+        syncLock.current = false;
+        setSyncing(false);
+      }
+    },
+    [token, refreshOnline, reload, reportError],
   );
 
   useEffect(() => {
-    return connectTeamSocket(
-      token,
-      (envelope) => {
-        if (envelope.event === 'submission.reviewed') {
-          void handleSubmissionReviewed(envelope.data);
-          return;
-        }
-        if (envelope.event === 'leaderboard.updated') {
-          const rows = envelope.data.leaderboard;
-          if (Array.isArray(rows)) {
-            setLeaderboard(rows as LeaderboardEntry[]);
-          } else {
-            void loadLeaderboard();
-          }
-          return;
-        }
-        if (envelope.event === 'submission.created') {
-          const score = envelope.data.score;
-          if (typeof score === 'number') {
-            void saveLocalScore(score);
-            setLocalScore(score);
-          }
-        }
-      },
-      onExcluded,
-    );
-  }, [token, onExcluded, handleSubmissionReviewed, loadLeaderboard]);
+    void Promise.resolve().then(reload).catch(reportError);
+  }, [reload, reportError]);
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      const update = () => setIsOnline(navigator.onLine);
+      void Promise.resolve().then(update);
+      window.addEventListener('online', update);
+      window.addEventListener('offline', update);
+      return () => {
+        window.removeEventListener('online', update);
+        window.removeEventListener('offline', update);
+      };
+    }
+    return NetInfo.addEventListener((state) => {
+      // Serwer gry może działać w lokalnej sieci bez dostępu do sondy NetInfo.
+      setIsOnline(state.isConnected === true);
+    });
+  }, []);
+  useEffect(() => {
+    if (!isOnline) return;
+    void Promise.resolve().then(() => syncBox(true));
+    // REST jest źródłem prawdy również po utracie zdarzenia WebSocket.
+    const timer = setInterval(() => {
+      void syncBox(true);
+    }, 20_000);
+    return () => clearInterval(timer);
+  }, [isOnline, syncBox]);
+  useEffect(
+    () =>
+      connectTeamSocket(
+        token,
+        (envelope) => {
+          if (
+            envelope.event === 'submission.reviewed' ||
+            envelope.event === 'leaderboard.updated'
+          )
+            void syncBox(true);
+        },
+        onExcluded,
+      ),
+    [token, onExcluded, syncBox],
+  );
 
-  async function syncBox() {
-    log.info('sync_start');
+  const currentStep = useMemo(
+    () => (pack ? findCurrentStep(pack, localSteps) : null),
+    [pack, localSteps],
+  );
+  const local = currentStep ? localSteps[currentStep.checkpoint_id] : undefined;
+  const scoring = pack?.data.scoring ?? {};
+  const isResident = pack?.data.team.origin === 'resident';
+
+  async function runAction(operation: () => Promise<void>) {
+    if (actionLock.current || syncLock.current) return;
+    actionLock.current = true;
     setBusy(true);
     setMessage(null);
     try {
-      const result = await flushOutbox(token);
-      if (result.refreshedPack) {
-        const fresh = await fetchGamePack(token);
-        await saveGamePack(fresh);
-        await reload();
-      }
-      const outbox = await loadOutbox();
-      setPendingOutbox(hasPendingOutbox(outbox));
-      const official = await loadLocalScore();
-      if (official !== null) {
-        setLocalScore(official);
-      }
-      if (result.errors.length) {
-        setMessage(result.errors.join(' '));
-      }
-      log.info('sync_done', {
-        refreshedPack: result.refreshedPack,
-        errorCount: result.errors.length,
-      });
-    } catch (err) {
-      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-        onExcluded('kick');
-        return;
-      }
-      const msg = err instanceof ApiError ? err.message : 'Synchronizacja nie powiodła się.';
-      log.error('sync_failed', { message: msg });
-      setMessage(msg);
+      await operation();
+      await reload();
+    } catch (error) {
+      reportError(error);
     } finally {
+      actionLock.current = false;
       setBusy(false);
     }
+    if (isOnline) void syncBox(true);
+  }
+
+  async function queue(
+    entry: Omit<OutboxEntry, 'status' | 'capturedAt' | 'clientSubmissionId'>,
+    clientId = Crypto.randomUUID(),
+  ) {
+    assertSession();
+    // Najpierw trwały dziennik; z niego odtwarzamy widok i punkty po ubiciu procesu.
+    await appendOutbox({
+      ...entry,
+      clientSubmissionId: clientId,
+      capturedAt: new Date().toISOString(),
+      status: 'pending',
+    });
   }
 
   async function handleDiscover(step: GamePackStep) {
-    setBusy(true);
-    setMessage(null);
-    try {
-      log.info('action_discover', { checkpointId: step.checkpoint_id });
-      const coords = await deviceCoords();
-      if (step.confirm_by !== 'name' && coords === null) {
-        setMessage(
-          'Brak dostępu do lokalizacji. Włącz GPS albo wpisz nazwę, jeśli wolno.',
+    await runAction(async () => {
+      // Nazwa oraz wariant either z podaną nazwą działają również bez GPS.
+      const needsGps =
+        step.confirm_by === 'gps' ||
+        (step.confirm_by === 'either' && !placeName.trim());
+      const coords = needsGps ? await deviceCoords() : null;
+      if (needsGps && !coords)
+        throw new Error(
+          'Brak lokalizacji. Włącz GPS lub wpisz nazwę, jeśli dopuszcza ją ten punkt.',
         );
-        return;
-      }
-      const lat = coords?.lat ?? 0;
-      const lng = coords?.lng ?? 0;
-      const ok = evaluateDiscoveryLocal(
-        step.confirm_by,
-        placeName,
-        step.place_name,
-        lat,
-        lng,
-        step.lat,
-        step.lng,
-        step.radius_m,
-      );
-      if (!ok) {
-        log.info('action_discover_failed', { checkpointId: step.checkpoint_id });
-        setMessage('To jeszcze nie to miejsce — spróbuj ponownie.');
-        return;
-      }
-      const clientId = Crypto.randomUUID();
-      const discoveryGain = Number(scoring.discovery_base ?? 0);
-      const nextScore = localScore + discoveryGain;
-      setLocalScore(nextScore);
-      await saveLocalScore(nextScore);
-      await persistLocal(step.checkpoint_id, { discoveryConfirmed: true });
-      await appendOutbox({
-        clientSubmissionId: clientId,
+      const lat = coords?.lat ?? 0,
+        lng = coords?.lng ?? 0;
+      if (
+        !evaluateDiscoveryLocal(
+          step.confirm_by,
+          placeName,
+          step.place_name,
+          lat,
+          lng,
+          step.lat,
+          step.lng,
+          step.radius_m,
+        )
+      )
+        throw new Error(
+          'To jeszcze nie to miejsce. Sprawdź wskazówkę i spróbuj ponownie.',
+        );
+      await queue({
         kind: 'discovery',
-        status: 'pending',
         checkpointId: step.checkpoint_id,
-        capturedAt: nowIso(),
         clientLat: lat,
         clientLng: lng,
         placeName: placeName.trim() || undefined,
       });
-      setPendingOutbox(true);
-      log.info('action_discover_queued', {
-        checkpointId: step.checkpoint_id,
-        clientSubmissionId: clientId,
-      });
-      void syncBox();
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   async function handleClue(step: GamePackStep, index: 1 | 2 | 3) {
-    const local = stepLocal!;
-    if (local.cluesUsed + 1 !== index) {
-      return;
-    }
-    setBusy(true);
-    const clientId = Crypto.randomUUID();
-    log.info('action_clue', { checkpointId: step.checkpoint_id, clueIndex: index });
-    const costKey = `clue_${index}_cost`;
-    const cost = index < 3 ? Number(scoring[costKey] ?? 0) : 0;
-    const nextScore = localScore - cost;
-    setLocalScore(nextScore);
-    await saveLocalScore(nextScore);
-    const revealPatch: Partial<StepLocalState> = { cluesUsed: index };
-    if (index === 1) {
-      revealPatch.revealLetterMask = step.letter_mask;
-    } else if (index === 2) {
-      if (step.reveal_as === 'route') {
-        revealPatch.revealLat = step.lat;
-        revealPatch.revealLng = step.lng;
-        revealPatch.revealRadiusM = step.radius_m;
-      } else {
-        revealPatch.revealPlaceName = step.place_name;
-      }
-    } else {
-      revealPatch.revealExtraClue = step.extra_clue_text;
-    }
-    await persistLocal(step.checkpoint_id, revealPatch);
-    await appendOutbox({
-      clientSubmissionId: clientId,
-      kind: 'clue',
-      status: 'pending',
-      checkpointId: step.checkpoint_id,
-      capturedAt: nowIso(),
-      clientLat: 0,
-      clientLng: 0,
-      clueIndex: index,
-    });
-    setPendingOutbox(true);
-    setBusy(false);
-    void syncBox();
+    if (!local || local.cluesUsed + 1 !== index) return;
+    await runAction(() =>
+      queue({
+        kind: 'clue',
+        checkpointId: step.checkpoint_id,
+        clientLat: 0,
+        clientLng: 0,
+        clueIndex: index,
+      }),
+    );
   }
 
-  async function handlePhotoTask(
+  async function handlePhoto(
     step: GamePackStep,
-    task: GamePackStep['tasks'][0],
-    fromGallery: boolean,
+    task: GamePackStep['tasks'][number],
+    gallery: boolean,
   ) {
-    setBusy(true);
-    setMessage(null);
-    log.info('action_photo_task', {
-      checkpointId: step.checkpoint_id,
-      taskId: task.id,
-      fromGallery,
+    await runAction(async () => {
+      if (gallery && task.task_config.allow_gallery === false)
+        throw new Error('Galeria jest wyłączona dla tego zadania.');
+      const permission = gallery
+        ? await ImagePicker.requestMediaLibraryPermissionsAsync()
+        : await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted)
+        throw new Error(
+          'Aby dodać zdjęcie, zezwól na dostęp do aparatu lub galerii.',
+        );
+      const options = {
+        mediaTypes: ['images'] as ImagePicker.MediaType[],
+        quality: 0.75,
+      };
+      const result = gallery
+        ? await ImagePicker.launchImageLibraryAsync(options)
+        : await ImagePicker.launchCameraAsync(options);
+      if (result.canceled || !result.assets[0]) return;
+      const asset = result.assets[0];
+      if (asset.fileSize && asset.fileSize > 8 * 1024 * 1024)
+        throw new Error(
+          'Zdjęcie jest za duże. Wybierz plik mniejszy niż 8 MB.',
+        );
+      const clientId = Crypto.randomUUID();
+      const photoUri = await persistPhoto(clientId, asset.uri);
+      await queue(
+        {
+          kind: 'task',
+          checkpointId: step.checkpoint_id,
+          taskId: task.id,
+          clientLat: 0,
+          clientLng: 0,
+          photoUri,
+          photoMimeType: asset.mimeType ?? 'image/jpeg',
+        },
+        clientId,
+      );
+      setMessage(
+        'Zdjęcie zapisane na urządzeniu. Punkty zostaną doliczone po ocenie organizatora.',
+      );
     });
-    const allowGallery = Boolean(task.task_config.allow_gallery);
-    if (fromGallery && !allowGallery) {
-      setMessage('Galeria jest wyłączona dla tego zadania.');
-      setBusy(false);
-      return;
-    }
+  }
 
-    const permission = fromGallery
-      ? await ImagePicker.requestMediaLibraryPermissionsAsync()
-      : await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) {
-      setMessage('Brak uprawnień do aparatu lub galerii.');
-      setBusy(false);
-      return;
-    }
-
-    const result = fromGallery
-      ? await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: ['images'],
-          quality: 0.85,
-        })
-      : await ImagePicker.launchCameraAsync({
-          mediaTypes: ['images'],
-          quality: 0.85,
-        });
-
-    if (result.canceled || !result.assets[0]) {
-      setBusy(false);
-      return;
-    }
-
-    const asset = result.assets[0];
-    const clientId = Crypto.randomUUID();
-    const coords = await deviceCoords();
-    const lat = coords?.lat ?? 0;
-    const lng = coords?.lng ?? 0;
-    try {
-      const savedUri = await persistPhoto(clientId, asset.uri);
-      const local = stepLocal!;
-      const pending = [...local.pendingPhotoTaskIds, task.id];
-      await persistLocal(step.checkpoint_id, { pendingPhotoTaskIds: pending });
-      await appendOutbox({
-        clientSubmissionId: clientId,
+  async function handleTask(
+    step: GamePackStep,
+    task: GamePackStep['tasks'][number],
+  ) {
+    await runAction(async () => {
+      const coords =
+        task.task_type === 'gps_only' ? await deviceCoords() : null;
+      if (task.task_type === 'gps_only' && !coords)
+        throw new Error('Brak lokalizacji. Włącz GPS i spróbuj ponownie.');
+      const options =
+        task.task_type === 'multi_choice'
+          ? selectedMulti
+          : selectedOption
+            ? [selectedOption]
+            : [];
+      const matches = Object.entries(matchRights).map(([id, right]) => ({
+        id,
+        right,
+      }));
+      const lat = coords?.lat ?? 0,
+        lng = coords?.lng ?? 0;
+      if (
+        !gradeTaskLocal(
+          task,
+          taskAnswer,
+          options,
+          matches,
+          lat,
+          lng,
+          step.lat,
+          step.lng,
+          step.radius_m,
+        )
+      )
+        throw new Error('Odpowiedź nie jest poprawna. Spróbuj jeszcze raz.');
+      await queue({
         kind: 'task',
-        status: 'pending',
         checkpointId: step.checkpoint_id,
         taskId: task.id,
-        capturedAt: nowIso(),
         clientLat: lat,
         clientLng: lng,
-        photoUri: savedUri,
-        photoMimeType: asset.mimeType ?? 'image/jpeg',
-      });
-      setPendingOutbox(true);
-      const afterLocal = { ...local, pendingPhotoTaskIds: pending };
-      if (allTasksDone(step, afterLocal)) {
-        await persistLocal(step.checkpoint_id, { storyUnlocked: true });
-      }
-      setMessage('Zdjęcie zapisane — wyślij przez synchronizację (punkty po akceptacji).');
-      void syncBox();
-    } catch {
-      setMessage('Nie udało się zapisać zdjęcia.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleTask(step: GamePackStep, task: GamePackStep['tasks'][0]) {
-    setBusy(true);
-    setMessage(null);
-    log.info('action_task', {
-      checkpointId: step.checkpoint_id,
-      taskId: task.id,
-      taskType: task.task_type,
-    });
-    if (task.task_type === 'photo_upload') {
-      setMessage('Użyj przycisku aparatu dla tego zadania.');
-      setBusy(false);
-      return;
-    }
-    if (
-      task.task_type !== 'text_input' &&
-      task.task_type !== 'single_choice' &&
-      task.task_type !== 'multi_choice' &&
-      task.task_type !== 'matching' &&
-      task.task_type !== 'gps_only'
-    ) {
-      setMessage('Ten typ zadania nie jest jeszcze obsługiwany w aplikacji.');
-      setBusy(false);
-      return;
-    }
-    const matchPayload =
-      task.task_type === 'matching'
-        ? Object.entries(matchRights).map(([id, right]) => ({ id, right }))
-        : undefined;
-    const optionIds =
-      task.task_type === 'multi_choice'
-        ? selectedMulti
-        : selectedOption
-          ? [selectedOption]
-          : undefined;
-    const coords = await deviceCoords();
-    if (task.task_type === 'gps_only' && coords === null) {
-      setMessage('Brak dostępu do lokalizacji. Włącz GPS i spróbuj ponownie.');
-      setBusy(false);
-      return;
-    }
-    const lat = coords?.lat ?? 0;
-    const lng = coords?.lng ?? 0;
-    const ok = gradeTaskLocal(
-      task,
-      taskAnswer,
-      optionIds,
-      matchPayload,
-      lat,
-      lng,
-      step.lat,
-      step.lng,
-      step.radius_m,
-    );
-    if (!ok) {
-      log.info('action_task_failed', {
-        checkpointId: step.checkpoint_id,
-        taskId: task.id,
-      });
-      setMessage('Niepoprawna odpowiedź — spróbuj jeszcze raz.');
-      setBusy(false);
-      return;
-    }
-    const clientId = Crypto.randomUUID();
-    const taskBase = Number(scoring.task_base ?? 0);
-    const nextScore = localScore + taskBase;
-    setLocalScore(nextScore);
-    await saveLocalScore(nextScore);
-    const local = stepLocal!;
-    const completed = [...local.completedTaskIds, task.id];
-    await persistLocal(step.checkpoint_id, {
-      completedTaskIds: completed,
-    });
-    await appendOutbox({
-      clientSubmissionId: clientId,
-      kind: 'task',
-      status: 'pending',
-      checkpointId: step.checkpoint_id,
-      taskId: task.id,
-      capturedAt: nowIso(),
-      clientLat: lat,
-      clientLng: lng,
-      answerText: task.task_type === 'text_input' ? taskAnswer : undefined,
-      selectedOptionIds:
-        task.task_type === 'single_choice' || task.task_type === 'multi_choice'
-          ? optionIds
+        answerText: task.task_type === 'text_input' ? taskAnswer : undefined,
+        selectedOptionIds: ['single_choice', 'multi_choice'].includes(
+          task.task_type,
+        )
+          ? options
           : undefined,
-      matches: task.task_type === 'matching' ? matchPayload : undefined,
+        matches: task.task_type === 'matching' ? matches : undefined,
+      });
+      setTaskAnswer('');
+      setSelectedOption(null);
+      setSelectedMulti([]);
+      setMatchRights({});
     });
-    setTaskAnswer('');
-    setSelectedOption(null);
-    setSelectedMulti([]);
-    setMatchRights({});
-    setPendingOutbox(true);
-    const afterLocal = {
-      ...local,
-      completedTaskIds: completed,
+  }
+
+  function confirmSkip(step: GamePackStep) {
+    const confirm = () => {
+      void runAction(() =>
+        queue({
+          kind: 'skip',
+          checkpointId: step.checkpoint_id,
+          clientLat: 0,
+          clientLng: 0,
+        }),
+      );
     };
-    if (allTasksDone(step, afterLocal)) {
-      await persistLocal(step.checkpoint_id, { storyUnlocked: true });
-    }
-    setBusy(false);
-    void syncBox();
-  }
-
-  function confirmSkipTasks(step: GamePackStep) {
-    const skipCost = Number(scoring.task_skip_cost ?? 0);
-    Alert.alert(
-      'Pomiń zadania?',
-      `Nierozwiązane zadania tego punktu zostaną zamknięte. Kara: ${skipCost} pkt.`,
-      [
+    const body = `Nierozwiązane zadania tego punktu zostaną pominięte. Kara: ${Number(scoring.task_skip_cost ?? 0)} pkt.`;
+    if (Platform.OS === 'web') {
+      if (globalThis.confirm(body)) confirm();
+    } else
+      Alert.alert('Pomiń zadania?', body, [
         { text: 'Anuluj', style: 'cancel' },
-        {
-          text: 'Pomiń zadania',
-          style: 'destructive',
-          onPress: () => {
-            void handleSkipTasks(step);
-          },
-        },
-      ],
-    );
+        { text: 'Pomiń zadania', style: 'destructive', onPress: confirm },
+      ]);
   }
 
-  async function handleSkipTasks(step: GamePackStep) {
-    setBusy(true);
-    const clientId = Crypto.randomUUID();
-    log.info('action_skip_tasks', { checkpointId: step.checkpoint_id });
-    const skipCost = Number(scoring.task_skip_cost ?? 0);
-    const nextScore = localScore - skipCost;
-    setLocalScore(nextScore);
-    await saveLocalScore(nextScore);
-    await persistLocal(step.checkpoint_id, {
-      tasksSkipped: true,
-      storyUnlocked: true,
+  async function nextStep() {
+    if (!currentStep || !local) return;
+    await runAction(async () => {
+      const states = await loadStepLocalState();
+      states[currentStep.checkpoint_id] = { ...local, storyRead: true };
+      await saveStepLocalState(states);
+      setPlaceName('');
+      setTaskAnswer('');
+      setSelectedOption(null);
+      setSelectedMulti([]);
+      setMatchRights({});
     });
-    await appendOutbox({
-      clientSubmissionId: clientId,
-      kind: 'skip',
-      status: 'pending',
-      checkpointId: step.checkpoint_id,
-      capturedAt: nowIso(),
-      clientLat: 0,
-      clientLng: 0,
-    });
-    setPendingOutbox(true);
-    setBusy(false);
-    void syncBox();
   }
 
   async function handleFinish() {
+    if (actionLock.current || syncLock.current || !isOnline) return;
     setBusy(true);
     setMessage(null);
-    log.info('action_finish_start');
     try {
-      await syncBox();
+      if (!(await syncBox())) return;
+      if (hasPendingOutbox(await loadOutbox()))
+        throw new Error(
+          'Skrzynka ma niewysłane działania. Spróbuj zsynchronizować ją ponownie.',
+        );
       const res = await postFinish(token);
-      log.info('action_finish_ok', { score: res.data.score, place: res.data.place });
-      setFinishResult({
-        score: res.data.score,
-        place: res.data.place,
-      });
-    } catch (err) {
-      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-        onExcluded('kick');
-        return;
-      }
-      setMessage(err instanceof ApiError ? err.message : 'Finish nie powiódł się.');
+      assertSession();
+      await AsyncStorage.setItem(FINISH_KEY, JSON.stringify(res.data));
+      setFinishResult(res.data);
+    } catch (error) {
+      reportError(error);
     } finally {
       setBusy(false);
     }
   }
 
-  if (!pack) {
+  if (finishResult)
+    return (
+      <FinishOfficialView
+        score={finishResult.score}
+        place={finishResult.place}
+        onLeave={onLeave}
+        pendingPhotoCount={Object.values(localSteps).reduce(
+          (count, step) => count + step.pendingPhotoTaskIds.length,
+          0,
+        )}
+      />
+    );
+  if (!pack)
     return (
       <View style={styles.centered}>
-        <Text style={styles.muted}>Brak paczki gry.</Text>
+        <Text style={styles.muted}>
+          {message ?? 'Wczytywanie zapisanej trasy…'}
+        </Text>
+        <PrimaryButton
+          label="Spróbuj ponownie"
+          variant="secondary"
+          onPress={() => {
+            void refreshOnline().then(reload).catch(reportError);
+          }}
+        />
       </View>
     );
-  }
-
-  if (finishResult) {
-    return (
-      <FinishOfficialView score={finishResult.score} place={finishResult.place} />
-    );
-  }
-
-  if (currentStep && !stepLocal) {
-    return (
-      <View style={styles.centered}>
-        <Text style={styles.muted}>Wczytywanie kroku…</Text>
-      </View>
-    );
-  }
-
-  if (!currentStep) {
+  if (!currentStep)
     return (
       <FinishLocalView
         localScore={localScore}
         pendingOutbox={pendingOutbox}
         isOnline={isOnline}
-        busy={busy}
+        busy={busy || syncing}
         message={message}
-        onSync={() => void syncBox()}
-        onFinish={() => void handleFinish()}
+        onSync={() => {
+          void syncBox();
+        }}
+        onFinish={() => {
+          void handleFinish();
+        }}
       />
     );
-  }
+  if (!local) return null;
 
-  const local = stepLocal!;
-  const discovered = local.discoveryConfirmed;
-  const openTasks = currentStep.tasks.filter(
-    (t) =>
-      !local.completedTaskIds.includes(t.id) &&
-      !local.pendingPhotoTaskIds.includes(t.id),
+  const activeTask = currentStep.tasks.find(
+    (task) =>
+      !local.completedTaskIds.includes(task.id) &&
+      !local.pendingPhotoTaskIds.includes(task.id),
   );
-  const activeTask = openTasks[0];
-  const storyVisible =
-    local.storyUnlocked && allTasksDone(currentStep, local);
-
-  const visitorReveal =
-    pack.data.team.origin === 'visitor'
-      ? currentStep.reveal_as === 'name'
-        ? currentStep.place_name
-        : `${currentStep.lat.toFixed(5)}, ${currentStep.lng.toFixed(5)} (r=${currentStep.radius_m} m)`
-      : null;
-
-  const nav = navigationTarget(currentStep, local, isResident);
-  const officialRow = leaderboard.find(
+  const nav = navigationTarget(currentStep, local, Boolean(isResident));
+  const visitorReveal = !isResident
+    ? currentStep.reveal_as === 'name'
+      ? currentStep.place_name
+      : `${currentStep.lat.toFixed(5)}, ${currentStep.lng.toFixed(5)} (promień ${currentStep.radius_m} m)`
+    : null;
+  const officialIndex = leaderboard.findIndex(
     (entry) => entry.team_id === pack.data.team.id,
   );
-  const officialPlace =
-    officialRow && leaderboard.length > 0
-      ? leaderboard.findIndex((e) => e.team_id === pack.data.team.id) + 1
-      : null;
-
+  const official = leaderboard[officialIndex];
+  const taskStates = currentStep.task_states ?? [];
+  const review = taskStates.find(
+    (task) =>
+      task.task_id === activeTask?.id &&
+      task.verification_status === 'rejected',
+  );
   let stickyCta: StickyCta | null = null;
-  if (storyVisible) {
+  if (local.storyUnlocked)
     stickyCta = {
-      label: 'Następny punkt',
+      label:
+        currentStep.position === pack.data.steps.length - 1
+          ? 'Przejdź do podsumowania'
+          : 'Następny punkt',
       onPress: () => {
-        void reload();
+        void nextStep();
       },
     };
-  } else if (!discovered) {
+  else if (!local.discoveryConfirmed)
     stickyCta = {
-      label: currentStep.confirm_by === 'gps' ? 'Lokalizuj' : 'Potwierdź',
+      label:
+        currentStep.confirm_by === 'gps' ? 'Lokalizuj' : 'Potwierdź miejsce',
       onPress: () => {
         void handleDiscover(currentStep);
       },
     };
-  } else if (activeTask) {
-    if (activeTask.task_type === 'photo_upload') {
-      stickyCta = {
-        label: 'Zrób zdjęcie',
-        onPress: () => {
-          void handlePhotoTask(currentStep, activeTask, false);
-        },
-      };
-    } else if (activeTask.task_type === 'gps_only') {
-      stickyCta = {
-        label: 'Lokalizuj',
-        onPress: () => {
-          void handleTask(currentStep, activeTask);
-        },
-      };
-    } else {
-      stickyCta = {
-        label: 'Wyślij odpowiedź',
-        onPress: () => {
-          void handleTask(currentStep, activeTask);
-        },
-      };
-    }
-  }
+  else if (activeTask)
+    stickyCta = {
+      label:
+        activeTask.task_type === 'photo_upload'
+          ? 'Zrób zdjęcie'
+          : activeTask.task_type === 'gps_only'
+            ? 'Lokalizuj'
+            : 'Sprawdź odpowiedź',
+      onPress: () => {
+        void (activeTask.task_type === 'photo_upload'
+          ? handlePhoto(currentStep, activeTask, false)
+          : handleTask(currentStep, activeTask));
+      },
+    };
 
   return (
-    <PlayShell stickyCta={stickyCta} message={message} busy={busy}>
+    <PlayShell stickyCta={stickyCta} message={message} busy={busy || syncing}>
+      <Text style={styles.title}>
+        Punkt {currentStep.position + 1} z {pack.data.steps.length}
+      </Text>
       <ScoreBar
         localScore={localScore}
-        officialScore={officialRow?.score}
-        officialPlace={officialPlace}
+        officialScore={official?.score}
+        officialPlace={officialIndex >= 0 ? officialIndex + 1 : null}
         isOnline={isOnline}
         pendingOutbox={pendingOutbox}
       />
-      {!discovered ? (
+      {review ? (
+        <Text style={styles.muted} accessibilityLiveRegion="polite">
+          Zdjęcie wymaga poprawy:{' '}
+          {review.review_note || 'Dodaj nowe zdjęcie zgodne z poleceniem.'}
+        </Text>
+      ) : null}
+      {!local.discoveryConfirmed ? (
         <DiscoveryView
           step={currentStep}
           local={local}
+          nextClueCost={
+            local.cluesUsed < 2
+              ? Number(scoring[`clue_${local.cluesUsed + 1}_cost`] ?? 0)
+              : 0
+          }
           isResident={Boolean(isResident)}
           visitorReveal={visitorReveal}
           placeName={placeName}
           onPlaceNameChange={setPlaceName}
-          canNavigate={Boolean(nav && !discovered)}
-          navigateDisabled={!isOnline || busy}
+          canNavigate={Boolean(nav)}
+          navigateDisabled={busy || syncing}
           onNavigate={() => {
-            if (nav) {
-              void openMapsNavigation(nav.lat, nav.lng, nav.label);
-            }
+            if (nav)
+              void openMapsNavigation(nav.lat, nav.lng, nav.label).catch(
+                reportError,
+              );
           }}
-          onClue={(index) => void handleClue(currentStep, index)}
-          busy={busy}
+          onClue={(index) => {
+            void handleClue(currentStep, index);
+          }}
+          busy={busy || syncing}
         />
       ) : null}
-      {discovered && activeTask && !storyVisible ? (
+      {local.discoveryConfirmed && activeTask && !local.storyUnlocked ? (
         <TaskView
           task={activeTask}
           taskAnswer={taskAnswer}
@@ -801,39 +621,50 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
           selectedOption={selectedOption}
           selectedMulti={selectedMulti}
           onToggleOption={(id, multiple) => {
-            if (multiple) {
+            if (multiple)
               setSelectedMulti((current) =>
                 current.includes(id)
-                  ? current.filter((item) => item !== id)
+                  ? current.filter((value) => value !== id)
                   : [...current, id],
               );
-            } else {
-              setSelectedOption(id);
-            }
+            else setSelectedOption(id);
           }}
           matchRights={matchRights}
           onMatch={(id, right) =>
-            setMatchRights((prev) => ({ ...prev, [id]: right }))
+            setMatchRights((previous) => ({ ...previous, [id]: right }))
           }
-          busy={busy}
-          onGallery={() => void handlePhotoTask(currentStep, activeTask, true)}
-          canSkip={Boolean(
-            isResident &&
-              discovered &&
-              local.cluesUsed >= 3 &&
-              openTasks.length > 0 &&
-              !local.tasksSkipped,
-          )}
-          onSkip={() => confirmSkipTasks(currentStep)}
+          busy={busy || syncing}
+          onGallery={() => {
+            void handlePhoto(currentStep, activeTask, true);
+          }}
+          canSkip={!local.tasksSkipped}
+          onSkip={() => confirmSkip(currentStep)}
         />
       ) : null}
-      {storyVisible ? <StoryView storyText={currentStep.story_text} /> : null}
+      {local.storyUnlocked ? (
+        <StoryView storyText={currentStep.story_text} />
+      ) : null}
       <PrimaryButton
-        label="Synchronizuj skrzynkę"
+        label={
+          syncing
+            ? 'Wysyłanie zapisanych działań…'
+            : pendingOutbox
+              ? 'Wyślij zapisane działania'
+              : 'Odśwież wynik'
+        }
         variant="secondary"
-        loading={busy}
-        onPress={() => void syncBox()}
+        loading={syncing}
+        disabled={!isOnline || busy}
+        onPress={() => {
+          void syncBox();
+        }}
       />
+      {!isOnline ? (
+        <Text style={styles.muted}>
+          Tryb offline. Trasa i odpowiedzi są zapisane na tym urządzeniu.
+          Wyślemy je po odzyskaniu połączenia.
+        </Text>
+      ) : null}
     </PlayShell>
   );
 }
@@ -844,11 +675,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: colors.oat,
+    padding: space[300],
+    gap: space[200],
   },
   muted: {
     color: colors.forestMuted,
     fontSize: typography.label,
     fontFamily: fonts.sans,
-    padding: space[300],
+  },
+  title: {
+    color: colors.forest,
+    fontSize: typography.title,
+    fontFamily: fonts.sansBold,
   },
 });

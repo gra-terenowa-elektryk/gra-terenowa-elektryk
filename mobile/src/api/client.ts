@@ -2,8 +2,9 @@ import { createLogger } from '../logging/logger';
 
 const log = createLogger('api');
 
-export const API_PREFIX =
-  process.env.EXPO_PUBLIC_API_URL ?? 'http://127.0.0.1:8000/api/v1';
+export const API_PREFIX = (
+  process.env.EXPO_PUBLIC_API_URL ?? 'http://127.0.0.1:8000/api/v1'
+).replace(/\/+$/, '');
 
 export type ApiErrorBody = {
   error: {
@@ -18,9 +19,12 @@ export class ApiError extends Error {
   readonly code: string;
 
   constructor(status: number, body: ApiErrorBody) {
-    super(body.error.message);
+    super(
+      body?.error?.message ??
+        'Serwer zwrócił niepoprawną odpowiedź. Spróbuj ponownie.',
+    );
     this.status = status;
-    this.code = body.error.code;
+    this.code = body?.error?.code ?? 'unknown';
   }
 }
 
@@ -34,7 +38,11 @@ export async function apiFetch<T>(
   if (init?.token) {
     headers.set('Authorization', `Bearer ${init.token}`);
   }
-  if (init?.body && !headers.has('Content-Type')) {
+  if (
+    init?.body &&
+    !(init.body instanceof FormData) &&
+    !headers.has('Content-Type')
+  ) {
     headers.set('Content-Type', 'application/json');
   }
 
@@ -44,7 +52,10 @@ export async function apiFetch<T>(
   log.debug('request_start', { method, path, hasToken });
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  const timeout = setTimeout(
+    () => controller.abort(),
+    init?.body instanceof FormData ? 60_000 : FETCH_TIMEOUT_MS,
+  );
   let response: Response;
   try {
     response = await fetch(`${API_PREFIX}${path}`, {
@@ -58,7 +69,11 @@ export async function apiFetch<T>(
       err instanceof Error &&
       (err.name === 'AbortError' || err.message.includes('aborted'));
     if (aborted) {
-      log.warn('request_timeout', { method, path, durationMs: Date.now() - started });
+      log.warn('request_timeout', {
+        method,
+        path,
+        durationMs: Date.now() - started,
+      });
       throw new ApiError(0, {
         error: {
           code: 'timeout',
@@ -68,7 +83,7 @@ export async function apiFetch<T>(
     }
     const errName = err instanceof Error ? err.name : 'unknown';
     const errMsg = err instanceof Error ? err.message : String(err);
-    log.error('request_network_error', {
+    log.warn('request_network_error', {
       method,
       path,
       durationMs: Date.now() - started,
@@ -82,7 +97,12 @@ export async function apiFetch<T>(
 
   const durationMs = Date.now() - started;
   if (response.ok) {
-    log.debug('request_ok', { method, path, status: response.status, durationMs });
+    log.debug('request_ok', {
+      method,
+      path,
+      status: response.status,
+      durationMs,
+    });
   }
 
   if (!response.ok) {
@@ -102,7 +122,7 @@ export async function apiFetch<T>(
       path,
       status: response.status,
       durationMs,
-      code: body.error.code,
+      code: body?.error?.code ?? 'unknown',
     });
     throw new ApiError(response.status, body);
   }

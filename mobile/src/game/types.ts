@@ -10,7 +10,15 @@ export function parseGamePack(raw: unknown): GamePack | null {
     return null;
   }
   const candidate = raw as GamePack;
-  if (!candidate.data?.steps || !Array.isArray(candidate.data.steps)) {
+  if (
+    !candidate.data?.team?.id ||
+    !candidate.data.scoring ||
+    !Array.isArray(candidate.data.steps) ||
+    !candidate.data.steps.every(
+      (step) =>
+        typeof step.checkpoint_id === 'string' && Array.isArray(step.tasks),
+    )
+  ) {
     return null;
   }
   return candidate;
@@ -23,11 +31,7 @@ export function findCurrentStep(
   const ordered = [...pack.data.steps].sort((a, b) => a.position - b.position);
   for (const step of ordered) {
     const local = localSteps[step.checkpoint_id];
-    const storyUnlocked =
-      local?.storyUnlocked ??
-      (step.story_unlocked ||
-        (local?.tasksSkipped ?? step.tasks_skipped));
-    if (!storyUnlocked) {
+    if (!local?.storyRead) {
       return step;
     }
   }
@@ -35,6 +39,7 @@ export function findCurrentStep(
 }
 
 export type StepLocalState = {
+  storyRead?: boolean;
   discoveryConfirmed: boolean;
   cluesUsed: number;
   storyUnlocked: boolean;

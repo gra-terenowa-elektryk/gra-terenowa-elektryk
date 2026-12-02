@@ -26,12 +26,14 @@ import type {
   GameUpdate,
   GetUploadApiV1UploadsFileIdGetParams,
   HTTPValidationError,
+  HealthHealthGet200,
   LeaderboardResponse,
   ListGameLobbiesApiV1GamesGameIdLobbiesGetParams,
   ListGamesApiV1GamesGetParams,
   ListLobbySubmissionsApiV1LobbiesLobbyIdSubmissionsGetParams,
   LobbyDetailSchema,
   LobbyListResponse,
+  LobbyReport,
   LobbySchema,
   SkipTasksRequest,
   SkipTasksResultResponse,
@@ -74,6 +76,43 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   }
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
+
+export type healthHealthGetResponse200 = {
+  data: HealthHealthGet200
+  status: 200
+}
+
+export type healthHealthGetResponseSuccess = (healthHealthGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type healthHealthGetResponse = (healthHealthGetResponseSuccess)
+
+export const getHealthHealthGetUrl = () => {
+
+
+
+
+  return `/health`
+}
+
+/**
+ * Gotowość procesu HTTP; nie ujawnia konfiguracji ani danych uczestników.
+ * @summary Health
+ */
+export const healthHealthGet = async ( options?: Parameters<typeof customInstance>[1]): Promise<healthHealthGetResponse> => {
+
+  return customInstance<healthHealthGetResponse>(getHealthHealthGetUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
 
 export type listGamesApiV1GamesGetResponse200 = {
   data: GameListResponse
@@ -331,6 +370,49 @@ export const getRevertGameToDraftApiV1GamesGameIdRevertToDraftPostUrl = (gameId:
 export const revertGameToDraftApiV1GamesGameIdRevertToDraftPost = async (gameId: string, options?: Parameters<typeof customInstance>[1]): Promise<revertGameToDraftApiV1GamesGameIdRevertToDraftPostResponse> => {
 
   return customInstance<revertGameToDraftApiV1GamesGameIdRevertToDraftPostResponse>(getRevertGameToDraftApiV1GamesGameIdRevertToDraftPostUrl(gameId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type copyGameApiV1GamesGameIdDuplicatePostResponse201 = {
+  data: GameSchema
+  status: 201
+}
+
+export type copyGameApiV1GamesGameIdDuplicatePostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type copyGameApiV1GamesGameIdDuplicatePostResponseSuccess = (copyGameApiV1GamesGameIdDuplicatePostResponse201) & {
+  headers: Headers;
+};
+export type copyGameApiV1GamesGameIdDuplicatePostResponseError = (copyGameApiV1GamesGameIdDuplicatePostResponse422) & {
+  headers: Headers;
+};
+
+export type copyGameApiV1GamesGameIdDuplicatePostResponse = (copyGameApiV1GamesGameIdDuplicatePostResponseSuccess | copyGameApiV1GamesGameIdDuplicatePostResponseError)
+
+export const getCopyGameApiV1GamesGameIdDuplicatePostUrl = (gameId: string,) => {
+
+
+
+
+  return `/api/v1/games/${gameId}/duplicate`
+}
+
+/**
+ * @summary Copy Game
+ */
+export const copyGameApiV1GamesGameIdDuplicatePost = async (gameId: string, options?: Parameters<typeof customInstance>[1]): Promise<copyGameApiV1GamesGameIdDuplicatePostResponse> => {
+
+  return customInstance<copyGameApiV1GamesGameIdDuplicatePostResponse>(getCopyGameApiV1GamesGameIdDuplicatePostUrl(gameId),
   {
     ...options,
     method: 'POST'
@@ -1053,6 +1135,49 @@ export const listTeamsApiV1LobbiesLobbyIdTeamsGet = async (lobbyId: string, opti
 
 
 
+export type lobbyLeaderboardApiV1LobbiesLobbyIdLeaderboardGetResponse200 = {
+  data: LeaderboardResponse
+  status: 200
+}
+
+export type lobbyLeaderboardApiV1LobbiesLobbyIdLeaderboardGetResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type lobbyLeaderboardApiV1LobbiesLobbyIdLeaderboardGetResponseSuccess = (lobbyLeaderboardApiV1LobbiesLobbyIdLeaderboardGetResponse200) & {
+  headers: Headers;
+};
+export type lobbyLeaderboardApiV1LobbiesLobbyIdLeaderboardGetResponseError = (lobbyLeaderboardApiV1LobbiesLobbyIdLeaderboardGetResponse422) & {
+  headers: Headers;
+};
+
+export type lobbyLeaderboardApiV1LobbiesLobbyIdLeaderboardGetResponse = (lobbyLeaderboardApiV1LobbiesLobbyIdLeaderboardGetResponseSuccess | lobbyLeaderboardApiV1LobbiesLobbyIdLeaderboardGetResponseError)
+
+export const getLobbyLeaderboardApiV1LobbiesLobbyIdLeaderboardGetUrl = (lobbyId: string,) => {
+
+
+
+
+  return `/api/v1/lobbies/${lobbyId}/leaderboard`
+}
+
+/**
+ * @summary Lobby Leaderboard
+ */
+export const lobbyLeaderboardApiV1LobbiesLobbyIdLeaderboardGet = async (lobbyId: string, options?: Parameters<typeof customInstance>[1]): Promise<lobbyLeaderboardApiV1LobbiesLobbyIdLeaderboardGetResponse> => {
+
+  return customInstance<lobbyLeaderboardApiV1LobbiesLobbyIdLeaderboardGetResponse>(getLobbyLeaderboardApiV1LobbiesLobbyIdLeaderboardGetUrl(lobbyId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type kickTeamApiV1LobbiesLobbyIdTeamsTeamIdKickPostResponse200 = {
   data: TeamAdminSchema
   status: 200
@@ -1314,7 +1439,7 @@ export const getAcceptSubmissionApiV1SubmissionsSubmissionIdAcceptPostUrl = (sub
  * @summary Accept Submission
  */
 export const acceptSubmissionApiV1SubmissionsSubmissionIdAcceptPost = async (submissionId: string,
-    submissionReviewAccept: SubmissionReviewAccept, options?: Parameters<typeof customInstance>[1]): Promise<acceptSubmissionApiV1SubmissionsSubmissionIdAcceptPostResponse> => {
+    submissionReviewAccept?: SubmissionReviewAccept, options?: Parameters<typeof customInstance>[1]): Promise<acceptSubmissionApiV1SubmissionsSubmissionIdAcceptPostResponse> => {
 
   return customInstance<acceptSubmissionApiV1SubmissionsSubmissionIdAcceptPostResponse>(getAcceptSubmissionApiV1SubmissionsSubmissionIdAcceptPostUrl(submissionId),
   {
@@ -1358,7 +1483,7 @@ export const getRejectSubmissionApiV1SubmissionsSubmissionIdRejectPostUrl = (sub
  * @summary Reject Submission
  */
 export const rejectSubmissionApiV1SubmissionsSubmissionIdRejectPost = async (submissionId: string,
-    submissionReviewReject: SubmissionReviewReject, options?: Parameters<typeof customInstance>[1]): Promise<rejectSubmissionApiV1SubmissionsSubmissionIdRejectPostResponse> => {
+    submissionReviewReject?: SubmissionReviewReject, options?: Parameters<typeof customInstance>[1]): Promise<rejectSubmissionApiV1SubmissionsSubmissionIdRejectPostResponse> => {
 
   return customInstance<rejectSubmissionApiV1SubmissionsSubmissionIdRejectPostResponse>(getRejectSubmissionApiV1SubmissionsSubmissionIdRejectPostUrl(submissionId),
   {
@@ -1893,6 +2018,92 @@ export const getListTeamSubmissionsApiV1TeamsSubmissionsGetUrl = () => {
 export const listTeamSubmissionsApiV1TeamsSubmissionsGet = async ( options?: Parameters<typeof customInstance>[1]): Promise<listTeamSubmissionsApiV1TeamsSubmissionsGetResponse> => {
 
   return customInstance<listTeamSubmissionsApiV1TeamsSubmissionsGetResponse>(getListTeamSubmissionsApiV1TeamsSubmissionsGetUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getReportApiV1LobbiesLobbyIdReportGetResponse200 = {
+  data: LobbyReport
+  status: 200
+}
+
+export type getReportApiV1LobbiesLobbyIdReportGetResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type getReportApiV1LobbiesLobbyIdReportGetResponseSuccess = (getReportApiV1LobbiesLobbyIdReportGetResponse200) & {
+  headers: Headers;
+};
+export type getReportApiV1LobbiesLobbyIdReportGetResponseError = (getReportApiV1LobbiesLobbyIdReportGetResponse422) & {
+  headers: Headers;
+};
+
+export type getReportApiV1LobbiesLobbyIdReportGetResponse = (getReportApiV1LobbiesLobbyIdReportGetResponseSuccess | getReportApiV1LobbiesLobbyIdReportGetResponseError)
+
+export const getGetReportApiV1LobbiesLobbyIdReportGetUrl = (lobbyId: string,) => {
+
+
+
+
+  return `/api/v1/lobbies/${lobbyId}/report`
+}
+
+/**
+ * @summary Get Report
+ */
+export const getReportApiV1LobbiesLobbyIdReportGet = async (lobbyId: string, options?: Parameters<typeof customInstance>[1]): Promise<getReportApiV1LobbiesLobbyIdReportGetResponse> => {
+
+  return customInstance<getReportApiV1LobbiesLobbyIdReportGetResponse>(getGetReportApiV1LobbiesLobbyIdReportGetUrl(lobbyId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type downloadReportApiV1LobbiesLobbyIdReportCsvGetResponse200 = {
+  data: string
+  status: 200
+}
+
+export type downloadReportApiV1LobbiesLobbyIdReportCsvGetResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type downloadReportApiV1LobbiesLobbyIdReportCsvGetResponseSuccess = (downloadReportApiV1LobbiesLobbyIdReportCsvGetResponse200) & {
+  headers: Headers;
+};
+export type downloadReportApiV1LobbiesLobbyIdReportCsvGetResponseError = (downloadReportApiV1LobbiesLobbyIdReportCsvGetResponse422) & {
+  headers: Headers;
+};
+
+export type downloadReportApiV1LobbiesLobbyIdReportCsvGetResponse = (downloadReportApiV1LobbiesLobbyIdReportCsvGetResponseSuccess | downloadReportApiV1LobbiesLobbyIdReportCsvGetResponseError)
+
+export const getDownloadReportApiV1LobbiesLobbyIdReportCsvGetUrl = (lobbyId: string,) => {
+
+
+
+
+  return `/api/v1/lobbies/${lobbyId}/report.csv`
+}
+
+/**
+ * @summary Download Report
+ */
+export const downloadReportApiV1LobbiesLobbyIdReportCsvGet = async (lobbyId: string, options?: Parameters<typeof customInstance>[1]): Promise<downloadReportApiV1LobbiesLobbyIdReportCsvGetResponse> => {
+
+  return customInstance<downloadReportApiV1LobbiesLobbyIdReportCsvGetResponse>(getDownloadReportApiV1LobbiesLobbyIdReportCsvGetUrl(lobbyId),
   {
     ...options,
     method: 'GET'

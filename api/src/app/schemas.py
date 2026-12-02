@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.config import DEFAULT_SCORING
 
@@ -22,6 +22,13 @@ class GameCreate(BaseModel):
     rules_text: str = Field(default="", max_length=8000)
     scoring: ScoringSchema | None = None
 
+    @field_validator("title")
+    @classmethod
+    def nonblank_title(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Tytuł nie może składać się z samych spacji.")
+        return value.strip()
+
 
 class GameListItem(BaseModel):
     id: UUID
@@ -38,6 +45,13 @@ class GameUpdate(BaseModel):
     welcome_text: str | None = Field(default=None, max_length=8000)
     rules_text: str | None = Field(default=None, max_length=8000)
     scoring: ScoringSchema | None = None
+
+    @field_validator("title")
+    @classmethod
+    def nonblank_title(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("Tytuł nie może składać się z samych spacji.")
+        return value.strip() if value is not None else None
 
 
 class GameSchema(GameListItem):
@@ -96,6 +110,13 @@ class CheckpointCreate(BaseModel):
     radius_m: int = Field(ge=1, le=5000)
     sort_order: int | None = Field(default=None, ge=1)
 
+    @field_validator("place_name", "clue_text")
+    @classmethod
+    def nonblank_text(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Wymagana niepusta treść.")
+        return value.strip()
+
 
 class CheckpointTaskCreate(BaseModel):
     prompt: str = Field(min_length=1, max_length=4000)
@@ -103,12 +124,26 @@ class CheckpointTaskCreate(BaseModel):
     task_config: dict[str, Any]
     order: int | None = Field(default=None, ge=1)
 
+    @field_validator("prompt")
+    @classmethod
+    def nonblank_prompt(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Wymagana treść zadania.")
+        return value.strip()
+
 
 class CheckpointTaskUpdate(BaseModel):
     prompt: str | None = Field(default=None, min_length=1, max_length=4000)
     task_type: str | None = Field(default=None, min_length=1, max_length=32)
     task_config: dict[str, Any] | None = None
     order: int | None = Field(default=None, ge=1)
+
+    @field_validator("prompt")
+    @classmethod
+    def nonblank_prompt(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("Wymagana treść zadania.")
+        return value.strip() if value is not None else None
 
 
 class TaskOrderUpdate(BaseModel):
@@ -131,6 +166,13 @@ class CheckpointUpdate(BaseModel):
     lng: float | None = Field(default=None, ge=-180, le=180)
     radius_m: int | None = Field(default=None, ge=1, le=5000)
     sort_order: int | None = Field(default=None, ge=1)
+
+    @field_validator("place_name", "clue_text")
+    @classmethod
+    def nonblank_text(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("Wymagana niepusta treść.")
+        return value.strip() if value is not None else None
 
 
 class PaginationMeta(BaseModel):
@@ -234,6 +276,11 @@ class SubmissionAdminSchema(BaseModel):
     review_note: str
     submitted_at: datetime
     reviewed_at: datetime | None
+    client_submission_id: UUID
+    captured_at: datetime
+    answer_text: str | None
+    selected_option_ids: list[str] | None
+    matches: list[dict[str, str]] | None
 
 
 class SubmissionListResponse(BaseModel):
@@ -259,6 +306,16 @@ class TeamJoin(BaseModel):
         ge=1,
         description="Opcjonalne; gdy brak — serwer ustawia na liczbę punktów gry.",
     )
+
+    @field_validator("team_name", mode="before")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        return " ".join(value.split()) if isinstance(value, str) else value
+
+    @field_validator("join_code", mode="before")
+    @classmethod
+    def normalize_code(cls, value: str) -> str:
+        return value.strip().upper() if isinstance(value, str) else value
 
 
 class TeamPublic(BaseModel):
@@ -328,6 +385,14 @@ class GamePackStep(BaseModel):
     tasks_skipped: bool
     story_unlocked: bool
     tasks: list[GamePackTask]
+    task_states: list["GamePackTaskState"] = Field(default_factory=list)
+
+
+class GamePackTaskState(BaseModel):
+    task_id: UUID
+    verification_status: Literal["pending", "accepted", "rejected", "auto_accepted"]
+    points_awarded: int
+    review_note: str
 
 
 class GamePackData(BaseModel):
@@ -355,9 +420,9 @@ class LeaderboardResponse(BaseModel):
 class DiscoverRequest(BaseModel):
     client_submission_id: UUID
     captured_at: datetime
-    client_lat: float
-    client_lng: float
-    place_name: str | None = None
+    client_lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
+    client_lng: float = Field(ge=-180, le=180, allow_inf_nan=False)
+    place_name: str | None = Field(default=None, max_length=160)
 
 
 class DiscoverResultData(BaseModel):
@@ -400,11 +465,11 @@ class ClueResultResponse(BaseModel):
 class TaskSubmissionJson(BaseModel):
     client_submission_id: UUID
     captured_at: datetime
-    client_lat: float
-    client_lng: float
-    answer_text: str | None = None
-    selected_option_ids: list[str] | None = None
-    matches: list[dict[str, str]] | None = None
+    client_lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
+    client_lng: float = Field(ge=-180, le=180, allow_inf_nan=False)
+    answer_text: str | None = Field(default=None, max_length=8000)
+    selected_option_ids: list[str] | None = Field(default=None, max_length=12)
+    matches: list[dict[str, str]] | None = Field(default=None, max_length=8)
 
 
 class TaskResultData(BaseModel):

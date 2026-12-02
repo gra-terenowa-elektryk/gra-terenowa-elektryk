@@ -1,14 +1,16 @@
 import json
-from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import ValidationError
+from starlette.datastructures import UploadFile
 
 from app.config import DEFAULT_SCORING
 from app.deps import require_team
 from app.models import (
     Checkpoint,
+    CheckpointTask,
     Game,
     Lobby,
     Submission,
@@ -42,7 +44,8 @@ from app.schemas import (
     TeamSubmissionListResponse,
 )
 from app.services.access_token import generate_access_token, hash_access_token
-from app.services.file_store import store_upload
+from app.services.file_store import MAX_PHOTO_BYTES, store_upload
+from app.services.transactions import AtomicRoute
 from app.services.letter_mask import mask_for_checkpoint
 from app.services.realtime import (
     on_route_started,
@@ -60,8 +63,12 @@ from app.services.team_play import (
     load_task,
     recompute_story_unlocked,
     submission_by_client_id,
+    save_submission_result,
+    task_checkpoint,
     task_is_closed,
     utc_now,
+    validate_task_payload,
+    wrong_task_payload,
 )
 from app.services.team_finish import (
     assert_finishable,
@@ -75,7 +82,7 @@ from app.services.team_views import (
     team_to_public,
 )
 
-router = APIRouter(prefix="/teams", tags=["teams"])
+router = APIRouter(prefix="/teams", tags=["teams"], route_class=AtomicRoute)
 
 
 async def _lobby_by_join_code(join_code: str) -> Lobby:
@@ -95,7 +102,7 @@ async def _lobby_by_join_code(join_code: str) -> Lobby:
 
 
 def _normalized_name(name: str) -> str:
-    return name.strip().lower()
+    return " ".join(name.split()).casefold()
 
 
 @router.post(
@@ -120,7 +127,7 @@ async def join_team(body: TeamJoin) -> TeamSessionCreatedResponse:
     checkpoint_count = await Checkpoint.filter(game_id=game.id).count()
     if checkpoint_count < 1:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail={
                 "error": {
                     "code": "game_not_playable",
@@ -135,7 +142,7 @@ async def join_team(body: TeamJoin) -> TeamSessionCreatedResponse:
     )
     if points_to_visit < 1 or points_to_visit > checkpoint_count:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail={
                 "error": {
                     "code": "points_to_visit_out_of_range",
@@ -204,7 +211,7 @@ async def patch_registration(
         )
     if body.origin is None and body.points_to_visit is None:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail={
                 "error": {
                     "code": "validation_error",
@@ -219,7 +226,7 @@ async def patch_registration(
         count = await Checkpoint.filter(game_id=game.id).count()
         if body.points_to_visit > count:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=422,
                 detail={
                     "error": {
                         "code": "points_to_visit_out_of_range",
@@ -275,7 +282,7 @@ async def start_route(team: Team = Depends(require_team)) -> GamePackResponse:
         route = await generate_route_for_team(team, game.id)
     except ValueError:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail={
                 "error": {
                     "code": "points_to_visit_out_of_range",
@@ -292,7 +299,7 @@ async def start_route(team: Team = Depends(require_team)) -> GamePackResponse:
 
 @router.get("/game", response_model=GamePackResponse)
 async def get_game_pack(team: Team = Depends(require_team)) -> GamePackResponse:
-    if team.play_status != "playing" or not team.route:
+    if team.play_status not in ("playing", "finished") or not team.route:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={
@@ -338,8 +345,13 @@ async def discover_checkpoint(
     body: DiscoverRequest,
     team: Team = Depends(require_team),
 ) -> DiscoverResultResponse:
-    existing = await submission_by_client_id(body.client_submission_id)
+    existing = await submission_by_client_id(
+        body.client_submission_id, team_id=team.id,
+        checkpoint_id=checkpoint_id, kind="discovery",
+    )
     if existing and existing.kind == "discovery":
+        if existing.response_data:
+            return DiscoverResultResponse.model_validate(existing.response_data)
         step_row = await TeamStep.get_or_none(
             team_id=team.id,
             checkpoint_id=checkpoint_id,
@@ -382,7 +394,7 @@ async def discover_checkpoint(
     cp = await Checkpoint.get(id=checkpoint_id)
     if cp.confirm_by == "name" and not body.place_name:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail={
                 "error": {
                     "code": "wrong_task_payload",
@@ -400,7 +412,13 @@ async def discover_checkpoint(
     base = await discovery_base(team)
     if confirmed:
         step.discovery_confirmed = True
-        step.discovery_points = base
+        clue_costs = await Submission.filter(
+            team_id=team.id, checkpoint_id=checkpoint_id, kind="clue",
+        ).values_list("points_awarded", flat=True)
+        # Costs have already reduced Team.score when the clues were bought.
+        # The step's discovery_points still needs the net discovery pool so
+        # pack/report consumers do not count those penalties a second time.
+        step.discovery_points = base + sum(clue_costs)
         await step.save()
         team.score += base
         team.last_synced_at = utc_now()
@@ -417,6 +435,7 @@ async def discover_checkpoint(
         kind="discovery",
         client_submission_id=body.client_submission_id,
         captured_at=body.captured_at,
+        answer_text=body.place_name,
         client_lat=body.client_lat,
         client_lng=body.client_lng,
         verification_status=v_status,
@@ -424,7 +443,7 @@ async def discover_checkpoint(
     )
     await on_submission_created(sub, team)
 
-    return DiscoverResultResponse(
+    return await save_submission_result(sub, DiscoverResultResponse(
         data=DiscoverResultData(
             submission_id=sub.id,
             client_submission_id=sub.client_submission_id,
@@ -433,7 +452,7 @@ async def discover_checkpoint(
             discovery_points=step.discovery_points if confirmed else 0,
             score=team.score,
         )
-    )
+    ))
 
 
 @router.post(
@@ -456,8 +475,13 @@ async def request_clue(
             },
         )
 
-    existing = await submission_by_client_id(body.client_submission_id)
+    existing = await submission_by_client_id(
+        body.client_submission_id, team_id=team.id,
+        checkpoint_id=checkpoint_id, kind="clue", clue_index=body.clue_index,
+    )
     if existing and existing.kind == "clue":
+        if existing.response_data:
+            return ClueResultResponse.model_validate(existing.response_data)
         cp = await Checkpoint.get(id=checkpoint_id)
         idx = existing.clue_index or body.clue_index
         data = ClueResultData(
@@ -466,7 +490,7 @@ async def request_clue(
             score=team.score,
         )
         return ClueResultResponse(
-            data=_fill_clue_reveal(data, cp, idx, idx),
+            data=_fill_clue_reveal(data, cp, idx),
         )
 
     step = await assert_current_checkpoint(team, checkpoint_id)
@@ -522,14 +546,13 @@ async def request_clue(
         points_awarded=points,
         score=team.score,
     )
-    data = _fill_clue_reveal(data, cp, step.clues_used, body.clue_index)
-    return ClueResultResponse(data=data)
+    data = _fill_clue_reveal(data, cp, body.clue_index)
+    return await save_submission_result(sub, ClueResultResponse(data=data))
 
 
 def _fill_clue_reveal(
     data: ClueResultData,
     cp: Checkpoint,
-    clues_used: int,
     clue_index: int,
 ) -> ClueResultData:
     if clue_index == 1:
@@ -602,32 +625,44 @@ async def submit_task(
     request: Request,
     team: Team = Depends(require_team),
 ) -> TaskResultResponse:
-    content_type = request.headers.get("content-type", "")
+    content_type = request.headers.get("content-type", "").lower()
     payload: TaskSubmissionJson
     photo_bytes: bytes | None = None
     photo_content_type: str | None = None
 
-    if "multipart/form-data" in content_type:
-        form = await request.form()
-        photo_upload = form.get("photo")
-        payload = TaskSubmissionJson(
-            client_submission_id=UUID(str(form["client_submission_id"])),
-            captured_at=datetime.fromisoformat(str(form["captured_at"]).replace("Z", "+00:00")),
-            client_lat=float(form["client_lat"]),
-            client_lng=float(form["client_lng"]),
-            answer_text=str(form["answer_text"]) if form.get("answer_text") else None,
-            selected_option_ids=_parse_id_list(form.get("selected_option_ids")),
-            matches=_parse_matches(form.get("matches")),
-        )
-        if isinstance(photo_upload, UploadFile):
-            photo_bytes = await photo_upload.read()
-            photo_content_type = photo_upload.content_type or "application/octet-stream"
-    else:
-        raw = await request.json()
-        payload = TaskSubmissionJson.model_validate(raw)
+    try:
+        if "multipart/form-data" in content_type:
+            async with request.form(max_files=1, max_fields=10, max_part_size=MAX_PHOTO_BYTES) as form:
+                photo_upload = form.get("photo")
+                values = {key: form.get(key) for key in (
+                    "client_submission_id", "captured_at", "client_lat", "client_lng", "answer_text",
+                )}
+                values["selected_option_ids"] = _parse_id_list(form.get("selected_option_ids"))
+                values["matches"] = _parse_matches(form.get("matches"))
+                payload = TaskSubmissionJson.model_validate(values)
+                if isinstance(photo_upload, UploadFile):
+                    photo_bytes = await photo_upload.read(MAX_PHOTO_BYTES + 1)
+                    photo_content_type = photo_upload.content_type or "application/octet-stream"
+        elif "application/json" in content_type:
+            raw = await request.json()
+            payload = TaskSubmissionJson.model_validate(raw)
+        else:
+            wrong_task_payload("Użyj application/json albo multipart/form-data.")
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=400, detail={"error": {"code": "invalid_json", "message": "Niepoprawna składnia JSON."}}) from exc
+    except (ValueError, TypeError, KeyError, ValidationError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"error": {"code": "wrong_task_payload", "message": "Nieprawidłowe pola zgłoszenia zadania."}},
+        ) from exc
 
-    existing = await submission_by_client_id(payload.client_submission_id)
+    existing = await submission_by_client_id(
+        payload.client_submission_id, team_id=team.id,
+        checkpoint_id=checkpoint_id, kind="task", task_id=task_id,
+    )
     if existing:
+        if existing.response_data:
+            return TaskResultResponse.model_validate(existing.response_data)
         story = False
         step_row = await TeamStep.get_or_none(team_id=team.id, checkpoint_id=checkpoint_id)
         if step_row:
@@ -643,7 +678,7 @@ async def submit_task(
             )
         )
 
-    step = await assert_current_checkpoint(team, checkpoint_id)
+    step = await task_checkpoint(team, checkpoint_id, task_id)
     if not step.discovery_confirmed:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -666,6 +701,16 @@ async def submit_task(
         )
 
     task = await load_task(checkpoint_id, task_id)
+    validate_task_payload(task, payload, has_photo=photo_bytes is not None)
+    earlier_tasks = await CheckpointTask.filter(checkpoint_id=checkpoint_id, order__lt=task.order)
+    for earlier in earlier_tasks:
+        if not await task_is_closed(team.id, checkpoint_id, earlier.id):
+            raise HTTPException(status_code=409, detail={"error": {"code": "task_locked", "message": "Najpierw ukończ wcześniejsze zadanie punktu."}})
+    if await has_pending_task_photo(team.id, checkpoint_id, task_id):
+        raise HTTPException(
+            status_code=409,
+            detail={"error": {"code": "submission_pending", "message": "Zdjęcie oczekuje na akceptację."}},
+        )
     if await task_is_closed(team.id, checkpoint_id, task_id):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -676,23 +721,12 @@ async def submit_task(
                 }
             },
         )
-    if await has_pending_task_photo(team.id, checkpoint_id, task_id):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={
-                "error": {
-                    "code": "submission_pending",
-                    "message": "Zdjęcie oczekuje na akceptację.",
-                }
-            },
-        )
-
     cp = await Checkpoint.get(id=checkpoint_id)
 
     if task.task_type == "photo_upload":
         if not photo_bytes:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=422,
                 detail={
                     "error": {
                         "code": "wrong_task_payload",
@@ -774,7 +808,7 @@ async def submit_task(
     await step.refresh_from_db()
     await on_submission_created(sub, team, story_unlocked=story_unlocked)
 
-    return TaskResultResponse(
+    return await save_submission_result(sub, TaskResultResponse(
         data=TaskResultData(
             submission_id=sub.id,
             client_submission_id=sub.client_submission_id,
@@ -783,33 +817,25 @@ async def submit_task(
             score=team.score,
             story_unlocked=story_unlocked,
         )
-    )
+    ))
 
 
 def _parse_id_list(raw) -> list[str] | None:
     if raw is None:
         return None
-    if isinstance(raw, str):
-        try:
-            parsed = json.loads(raw)
-            if isinstance(parsed, list):
-                return [str(x) for x in parsed]
-        except json.JSONDecodeError:
-            return [raw]
-    return None
+    parsed = json.loads(raw)
+    if not isinstance(parsed, list) or any(not isinstance(item, str) for item in parsed):
+        raise ValueError("selected_option_ids musi być listą tekstów")
+    return parsed
 
 
 def _parse_matches(raw) -> list[dict[str, str]] | None:
     if raw is None:
         return None
-    if isinstance(raw, str):
-        try:
-            parsed = json.loads(raw)
-            if isinstance(parsed, list):
-                return parsed
-        except json.JSONDecodeError:
-            return None
-    return None
+    parsed = json.loads(raw)
+    if not isinstance(parsed, list):
+        raise ValueError("matches musi być listą")
+    return parsed
 
 
 @router.post(
@@ -821,19 +847,13 @@ async def skip_checkpoint_tasks(
     body: SkipTasksRequest,
     team: Team = Depends(require_team),
 ) -> SkipTasksResultResponse:
-    if team.origin == "visitor":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={
-                "error": {
-                    "code": "origin_has_no_clues",
-                    "message": "Gość nie może pominąć zadań.",
-                }
-            },
-        )
-
-    existing = await submission_by_client_id(body.client_submission_id)
+    existing = await submission_by_client_id(
+        body.client_submission_id, team_id=team.id,
+        checkpoint_id=checkpoint_id, kind="task", skip=True,
+    )
     if existing:
+        if existing.response_data:
+            return SkipTasksResultResponse.model_validate(existing.response_data)
         step = await TeamStep.get_or_none(
             team_id=team.id,
             checkpoint_id=checkpoint_id,
@@ -855,16 +875,6 @@ async def skip_checkpoint_tasks(
                 "error": {
                     "code": "tasks_already_skipped",
                     "message": "Zadania zostały już pominięte.",
-                }
-            },
-        )
-    if step.clues_used < 3:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={
-                "error": {
-                    "code": "skip_not_available",
-                    "message": "Potrzebne są trzy podpowiedzi.",
                 }
             },
         )
@@ -925,14 +935,14 @@ async def skip_checkpoint_tasks(
     await team.refresh_from_db()
     await on_submission_created(sub, team, story_unlocked=True)
 
-    return SkipTasksResultResponse(
+    return await save_submission_result(sub, SkipTasksResultResponse(
         data=SkipTasksResultData(
             score=team.score,
             tasks_skipped=True,
             story_unlocked=True,
             points_awarded=points,
         )
-    )
+    ))
 
 
 async def _maybe_advance_index_after_skip(team: Team, step: TeamStep) -> None:

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
 
 import uvicorn
+from uvicorn.config import LOGGING_CONFIG
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -21,11 +23,16 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> None:
     args = _parse_args(argv)
+    logging_config = deepcopy(LOGGING_CONFIG)
+    logging_config["filters"] = {"credentials": {"()": "app.log_filters.RedactCredentials"}}
+    for handler in logging_config["handlers"].values():
+        handler["filters"] = ["credentials"]
     uvicorn.run(
         "app.main:app",
         host=args.host,
         port=args.port,
         reload=args.reload,
+        log_config=logging_config,
     )
 
 

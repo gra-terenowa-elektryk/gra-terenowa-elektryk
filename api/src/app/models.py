@@ -90,6 +90,7 @@ class Submission(Model):
     review_note = fields.TextField(default="")
     submitted_at = fields.DatetimeField(auto_now_add=True)
     reviewed_at = fields.DatetimeField(null=True)
+    response_data = fields.JSONField(null=True)
 
 
 class Checkpoint(Model):

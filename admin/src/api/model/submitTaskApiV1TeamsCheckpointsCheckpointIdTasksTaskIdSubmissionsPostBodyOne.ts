@@ -9,7 +9,15 @@ import type { SubmitTaskApiV1TeamsCheckpointsCheckpointIdTasksTaskIdSubmissionsP
 export type SubmitTaskApiV1TeamsCheckpointsCheckpointIdTasksTaskIdSubmissionsPostBodyOne = {
   client_submission_id: string;
   captured_at: string;
+  /**
+     * @minimum -90
+     * @maximum 90
+     */
   client_lat: number;
+  /**
+     * @minimum -180
+     * @maximum 180
+     */
   client_lng: number;
   answer_text?: string | null;
   selected_option_ids?: string[] | null;

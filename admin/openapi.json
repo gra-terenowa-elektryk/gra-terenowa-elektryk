@@ -5,6 +5,32 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Health",
+        "description": "Gotowość procesu HTTP; nie ujawnia konfiguracji ani danych uczestników.",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/games": {
       "get": {
         "tags": [
@@ -324,6 +350,54 @@
         ],
         "responses": {
           "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/games/{game_id}/duplicate": {
+      "post": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Copy Game",
+        "operationId": "copy_game_api_v1_games__game_id__duplicate_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "game_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Game Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
             "description": "Successful Response",
             "content": {
               "application/json": {
@@ -1209,6 +1283,54 @@
         }
       }
     },
+    "/api/v1/lobbies/{lobby_id}/leaderboard": {
+      "get": {
+        "tags": [
+          "lobbies"
+        ],
+        "summary": "Lobby Leaderboard",
+        "operationId": "lobby_leaderboard_api_v1_lobbies__lobby_id__leaderboard_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lobby_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Lobby Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaderboardResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/lobbies/{lobby_id}/teams/{team_id}/kick": {
       "post": {
         "tags": [
@@ -1597,11 +1719,13 @@
           }
         ],
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SubmissionReviewAccept"
+                "$ref": "#/components/schemas/SubmissionReviewAccept",
+                "default": {
+                  "review_note": ""
+                }
               }
             }
           }
@@ -1655,11 +1779,13 @@
           }
         ],
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SubmissionReviewReject"
+                "$ref": "#/components/schemas/SubmissionReviewReject",
+                "default": {
+                  "review_note": ""
+                }
               }
             }
           }
@@ -2130,16 +2256,21 @@
                     "type": "string"
                   },
                   "client_lat": {
+                    "maximum": 90,
+                    "minimum": -90,
                     "title": "Client Lat",
                     "type": "number"
                   },
                   "client_lng": {
+                    "maximum": 180,
+                    "minimum": -180,
                     "title": "Client Lng",
                     "type": "number"
                   },
                   "answer_text": {
                     "anyOf": [
                       {
+                        "maxLength": 8000,
                         "type": "string"
                       },
                       {
@@ -2154,6 +2285,7 @@
                         "items": {
                           "type": "string"
                         },
+                        "maxItems": 12,
                         "type": "array"
                       },
                       {
@@ -2171,6 +2303,7 @@
                           },
                           "type": "object"
                         },
+                        "maxItems": 8,
                         "type": "array"
                       },
                       {
@@ -2351,6 +2484,102 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/lobbies/{lobby_id}/report": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Get Report",
+        "operationId": "get_report_api_v1_lobbies__lobby_id__report_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lobby_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Lobby Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LobbyReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lobbies/{lobby_id}/report.csv": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Download Report",
+        "operationId": "download_report_api_v1_lobbies__lobby_id__report_csv_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lobby_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Lobby Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -3016,16 +3245,21 @@
           },
           "client_lat": {
             "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
             "title": "Client Lat"
           },
           "client_lng": {
             "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
             "title": "Client Lng"
           },
           "place_name": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 160
               },
               {
                 "type": "null"
@@ -3448,6 +3682,13 @@
             },
             "type": "array",
             "title": "Tasks"
+          },
+          "task_states": {
+            "items": {
+              "$ref": "#/components/schemas/GamePackTaskState"
+            },
+            "type": "array",
+            "title": "Task States"
           }
         },
         "type": "object",
@@ -3507,6 +3748,41 @@
           "task_config"
         ],
         "title": "GamePackTask"
+      },
+      "GamePackTaskState": {
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Task Id"
+          },
+          "verification_status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "accepted",
+              "rejected",
+              "auto_accepted"
+            ],
+            "title": "Verification Status"
+          },
+          "points_awarded": {
+            "type": "integer",
+            "title": "Points Awarded"
+          },
+          "review_note": {
+            "type": "string",
+            "title": "Review Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task_id",
+          "verification_status",
+          "points_awarded",
+          "review_note"
+        ],
+        "title": "GamePackTaskState"
       },
       "GameSchema": {
         "properties": {
@@ -3873,6 +4149,80 @@
         ],
         "title": "LobbyListResponse"
       },
+      "LobbyReport": {
+        "properties": {
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "lobby_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lobby Id"
+          },
+          "game_title": {
+            "type": "string",
+            "title": "Game Title"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "checkpoint_count": {
+            "type": "integer",
+            "title": "Checkpoint Count"
+          },
+          "teams": {
+            "$ref": "#/components/schemas/ReportTeams"
+          },
+          "activity": {
+            "$ref": "#/components/schemas/ReportActivity"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at",
+          "lobby_id",
+          "game_title",
+          "status",
+          "started_at",
+          "finished_at",
+          "checkpoint_count",
+          "teams",
+          "activity",
+          "note"
+        ],
+        "title": "LobbyReport"
+      },
       "LobbySchema": {
         "properties": {
           "id": {
@@ -4006,6 +4356,87 @@
           "total_pages"
         ],
         "title": "PaginationMeta"
+      },
+      "ReportActivity": {
+        "properties": {
+          "discovered_steps": {
+            "type": "integer",
+            "title": "Discovered Steps"
+          },
+          "closed_steps": {
+            "type": "integer",
+            "title": "Closed Steps"
+          },
+          "skipped_steps": {
+            "type": "integer",
+            "title": "Skipped Steps"
+          },
+          "clues_used": {
+            "type": "integer",
+            "title": "Clues Used"
+          },
+          "task_submissions": {
+            "type": "integer",
+            "title": "Task Submissions"
+          },
+          "accepted_tasks": {
+            "type": "integer",
+            "title": "Accepted Tasks"
+          },
+          "rejected_tasks": {
+            "type": "integer",
+            "title": "Rejected Tasks"
+          },
+          "pending_photos": {
+            "type": "integer",
+            "title": "Pending Photos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "discovered_steps",
+          "closed_steps",
+          "skipped_steps",
+          "clues_used",
+          "task_submissions",
+          "accepted_tasks",
+          "rejected_tasks",
+          "pending_photos"
+        ],
+        "title": "ReportActivity"
+      },
+      "ReportTeams": {
+        "properties": {
+          "registered": {
+            "type": "integer",
+            "title": "Registered"
+          },
+          "active": {
+            "type": "integer",
+            "title": "Active"
+          },
+          "finished": {
+            "type": "integer",
+            "title": "Finished"
+          },
+          "resident": {
+            "type": "integer",
+            "title": "Resident"
+          },
+          "visitor": {
+            "type": "integer",
+            "title": "Visitor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "registered",
+          "active",
+          "finished",
+          "resident",
+          "visitor"
+        ],
+        "title": "ReportTeams"
       },
       "ScoringSchema": {
         "properties": {
@@ -4222,6 +4653,58 @@
               }
             ],
             "title": "Reviewed At"
+          },
+          "client_submission_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Client Submission Id"
+          },
+          "captured_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Captured At"
+          },
+          "answer_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Text"
+          },
+          "selected_option_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Option Ids"
+          },
+          "matches": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matches"
           }
         },
         "type": "object",
@@ -4241,7 +4724,12 @@
           "points_awarded",
           "review_note",
           "submitted_at",
-          "reviewed_at"
+          "reviewed_at",
+          "client_submission_id",
+          "captured_at",
+          "answer_text",
+          "selected_option_ids",
+          "matches"
         ],
         "title": "SubmissionAdminSchema"
       },

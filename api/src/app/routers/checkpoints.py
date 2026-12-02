@@ -10,11 +10,12 @@ from app.schemas import (
     CheckpointSchema,
     CheckpointUpdate,
 )
-from app.services.checkpoints import compact_sort_orders, next_sort_order
+from app.services.checkpoints import assign_sort_order, compact_sort_orders, next_sort_order
 from app.services.game_detail import checkpoint_to_schema
 from app.services.lobby_guard import raise_if_lobby_active
+from app.services.transactions import AtomicRoute
 
-router = APIRouter(prefix="/games", tags=["checkpoints"])
+router = APIRouter(prefix="/games", tags=["checkpoints"], route_class=AtomicRoute)
 
 
 async def _get_game_or_404(game_id: UUID) -> Game:
@@ -81,6 +82,7 @@ async def create_checkpoint(
     sort_order = body.sort_order
     if sort_order is None:
         sort_order = await next_sort_order(game_id)
+    await assign_sort_order(game_id, sort_order)
 
     cp = await Checkpoint.create(
         game_id=game_id,
@@ -147,6 +149,7 @@ async def update_checkpoint(
     if body.radius_m is not None:
         cp.radius_m = body.radius_m
     if body.sort_order is not None:
+        await assign_sort_order(game_id, body.sort_order, cp)
         cp.sort_order = body.sort_order
 
     await cp.save()
@@ -164,6 +167,12 @@ async def delete_checkpoint(
 ) -> Response:
     await raise_if_lobby_active(game_id)
     cp = await _get_checkpoint_or_404(game_id, checkpoint_id)
+    game = await _get_game_or_404(game_id)
+    if game.status == "published" and await Checkpoint.filter(game_id=game_id).count() <= 1:
+        raise HTTPException(
+            status_code=409,
+            detail={"error": {"code": "last_checkpoint", "message": "Opublikowana gra wymaga przynajmniej jednego punktu."}},
+        )
     await cp.delete()
     await compact_sort_orders(game_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

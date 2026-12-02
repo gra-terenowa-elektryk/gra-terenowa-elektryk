@@ -1,0 +1,8 @@
+.venv
+.env*
+*.sqlite3*
+uploads
+src/uploads
+__pycache__
+.pytest_cache
+tests

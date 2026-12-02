@@ -4,6 +4,7 @@
  * Gra terenowa
  * OpenAPI spec version: 0.1.0
  */
+import type { SubmissionAdminSchemaMatches } from './submissionAdminSchemaMatches';
 import type { SubmissionAdminSchemaVerificationStatus } from './submissionAdminSchemaVerificationStatus';
 
 export interface SubmissionAdminSchema {
@@ -23,4 +24,9 @@ export interface SubmissionAdminSchema {
   review_note: string;
   submitted_at: string;
   reviewed_at: string | null;
+  client_submission_id: string;
+  captured_at: string;
+  answer_text: string | null;
+  selected_option_ids: string[] | null;
+  matches: SubmissionAdminSchemaMatches;
 }

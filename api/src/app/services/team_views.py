@@ -1,11 +1,12 @@
 from uuid import UUID
 
-from app.models import Checkpoint, Game, Lobby, Team, TeamStep
+from app.models import Checkpoint, Game, Lobby, Submission, Team, TeamStep
 from app.schemas import (
     GamePackData,
     GamePackResponse,
     GamePackStep,
     GamePackTask,
+    GamePackTaskState,
     LobbyTeamView,
     TeamPublic,
     TeamSession,
@@ -126,6 +127,19 @@ async def build_game_pack(team: Team) -> GamePackResponse:
             )
             for t in tasks
         ]
+        submissions = await Submission.filter(
+            team_id=team.id, checkpoint_id=cp.id, kind="task", task_id__isnull=False,
+        ).order_by("submitted_at", "id")
+        latest = {row.task_id: row for row in submissions}
+        task_states = [
+            GamePackTaskState(
+                task_id=task_id,
+                verification_status=row.verification_status,
+                points_awarded=row.points_awarded,
+                review_note=row.review_note,
+            )
+            for task_id, row in latest.items()
+        ]
         steps_out.append(
             GamePackStep(
                 position=step.position,
@@ -146,6 +160,7 @@ async def build_game_pack(team: Team) -> GamePackResponse:
                 tasks_skipped=step.tasks_skipped,
                 story_unlocked=step.story_unlocked,
                 tasks=task_items,
+                task_states=task_states,
             )
         )
 

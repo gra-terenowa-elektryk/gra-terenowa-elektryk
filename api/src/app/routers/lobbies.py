@@ -4,15 +4,19 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from app.deps import require_admin
-from app.models import Game, Lobby, Submission, Team
+from app.models import Checkpoint, Game, Lobby, Submission, Team, TeamStep
 from app.schemas import (
     LobbyDetailSchema,
     LobbyListResponse,
     LobbySchema,
+    LeaderboardResponse,
     TeamAdminListResponse,
     TeamAdminSchema,
 )
 from app.services.join_code import generate_join_code
+from app.services.leaderboard import leaderboard_payload
+from app.services.publish import validate_game_publishable
+from app.services.transactions import AtomicRoute
 from app.services.realtime import (
     on_lobby_finished,
     on_lobby_started,
@@ -28,8 +32,8 @@ from app.services.lobby_admin import (
     team_to_admin,
 )
 
-games_router = APIRouter(prefix="/games", tags=["lobbies"])
-lobby_router = APIRouter(prefix="/lobbies", tags=["lobbies"])
+games_router = APIRouter(prefix="/games", tags=["lobbies"], route_class=AtomicRoute)
+lobby_router = APIRouter(prefix="/lobbies", tags=["lobbies"], route_class=AtomicRoute)
 
 
 async def _get_game(game_id: UUID) -> Game:
@@ -72,6 +76,7 @@ async def create_lobby(
                 }
             },
         )
+    await validate_game_publishable(game)
     join_code = await generate_join_code()
     lobby = await Lobby.create(
         game_id=game.id,
@@ -135,6 +140,16 @@ async def start_lobby(
             },
         )
 
+    await validate_game_publishable(game)
+    checkpoint_count = await Checkpoint.filter(game_id=game.id).count()
+    invalid_registration = await Team.filter(
+        lobby_id=lobby.id, status="active", points_to_visit__gt=checkpoint_count,
+    ).exists()
+    if invalid_registration:
+        raise HTTPException(status_code=409, detail={"error": {
+            "code": "lobby_not_startable",
+            "message": "Po zmianie liczby punktów drużyny muszą zaktualizować rejestrację.",
+        }})
     lobby.status = "active"
     lobby.started_at = _utc_now()
     await lobby.save()
@@ -175,6 +190,15 @@ async def list_teams(
     await _get_lobby(lobby_id)
     rows = await Team.filter(lobby_id=lobby_id).order_by("joined_at")
     return TeamAdminListResponse(data=[await team_to_admin(t) for t in rows])
+
+
+@lobby_router.get("/{lobby_id}/leaderboard", response_model=LeaderboardResponse)
+async def lobby_leaderboard(
+    lobby_id: UUID,
+    _: None = Depends(require_admin),
+) -> LeaderboardResponse:
+    await _get_lobby(lobby_id)
+    return LeaderboardResponse(data=await leaderboard_payload(lobby_id))
 
 
 async def _team_in_lobby(lobby_id: UUID, team_id: UUID) -> Team:
@@ -259,6 +283,14 @@ async def remove_team(
                     "message": "Drużyna ma zgłoszenia — użyj kick lub block.",
                 }
             },
+        )
+    if team.route or await TeamStep.filter(team_id=team.id).exists():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"error": {
+                "code": "team_route_started",
+                "message": "Drużyna rozpoczęła trasę i należy do archiwum gry — użyj kick lub block zamiast usuwania.",
+            }},
         )
     await on_team_removed(team.id, lobby_id)
     await team.delete()

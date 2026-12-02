@@ -4,8 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials
 
-from app.config import ADMIN_TOKEN, UPLOAD_DIR
-from app.deps import security, team_from_bearer
+from app.config import UPLOAD_DIR
+from app.deps import _check_admin_token, security, team_from_bearer
 from app.models import Submission, UploadedFile
 
 router = APIRouter(prefix="/uploads", tags=["uploads"])
@@ -17,8 +17,11 @@ async def require_upload_reader(
     admin_token: str | None = Query(None),
 ) -> None:
     bearer = credentials.credentials if credentials else None
-    if (bearer or admin_token) == ADMIN_TOKEN:
+    try:
+        _check_admin_token(bearer or admin_token)
         return
+    except HTTPException:
+        pass
 
     team = await team_from_bearer(credentials)
     if team is None:
@@ -30,6 +33,11 @@ async def require_upload_reader(
                     "message": "Brak uprawnień do pliku.",
                 }
             },
+        )
+    if team.status != "active":
+        raise HTTPException(
+            status_code=403,
+            detail={"error": {"code": "team_not_allowed", "message": "Drużyna została wykluczona."}},
         )
     owns = await Submission.filter(team_id=team.id, photo_file_id=file_id).exists()
     if not owns:
@@ -61,4 +69,8 @@ async def get_upload(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"error": {"code": "not_found", "message": "Brak pliku na dysku."}},
         )
-    return FileResponse(path, media_type=record.content_type)
+    return FileResponse(
+        path,
+        media_type=record.content_type,
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )

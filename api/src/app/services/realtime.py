@@ -6,6 +6,7 @@ from fastapi import WebSocket
 
 from app.models import Game, Lobby, Submission, Team
 from app.services.leaderboard import leaderboard_payload
+from app.services.transactions import after_commit
 
 CLOSE_UNAUTHORIZED = 4401
 CLOSE_REMOVED = 4403
@@ -66,14 +67,14 @@ def _utc_now() -> datetime:
 
 
 async def _send(ws: WebSocket, event: str, lobby_id: UUID, data: dict) -> None:
-    await ws.send_json(
+    await asyncio.wait_for(ws.send_json(
         {
             "event": event,
             "lobby_id": str(lobby_id),
             "sent_at": _utc_now().isoformat(),
             "data": data,
         }
-    )
+    ), timeout=2)
 
 
 async def _admin_sockets(lobby_id: UUID) -> list[WebSocket]:
@@ -91,7 +92,7 @@ async def broadcast_admins(lobby_id: UUID, event: str, data: dict) -> None:
         try:
             await _send(ws, event, lobby_id, data)
         except Exception:
-            pass
+            await hub.unregister_admin(lobby_id, ws)
 
 
 async def send_team_event(
@@ -111,14 +112,22 @@ async def send_team_event(
             await ws.close(code=close_code)
             await hub.unregister_team(team_id, ws)
     except Exception:
-        pass
+        await hub.unregister_team(team_id, ws)
 
 
-async def broadcast_lobby_teams(lobby_id: UUID, event: str, data: dict) -> None:
+async def broadcast_lobby_teams(
+    lobby_id: UUID,
+    event: str,
+    data: dict,
+    *,
+    exclude_team_id: UUID | None = None,
+) -> None:
     for team_id in await hub.team_ids_in_lobby(lobby_id):
-        await send_team_event(team_id, lobby_id, event, data)
+        if team_id != exclude_team_id:
+            await send_team_event(team_id, lobby_id, event, data)
 
 
+@after_commit
 async def emit_leaderboard_updated(lobby_id: UUID) -> None:
     rows = await leaderboard_payload(lobby_id)
     data = {"leaderboard": rows}
@@ -126,23 +135,25 @@ async def emit_leaderboard_updated(lobby_id: UUID) -> None:
     await broadcast_lobby_teams(lobby_id, "leaderboard.updated", data)
 
 
+@after_commit
 async def on_team_joined(team: Team, lobby: Lobby) -> None:
-    await broadcast_admins(
-        lobby.id,
-        "lobby.team_joined",
-        {
-            "team_id": str(team.id),
-            "team_name": team.team_name,
-            "origin": team.origin,
-            "points_to_visit": team.points_to_visit,
-            "play_status": team.play_status,
-        },
-    )
+    payload = {
+        "team_id": str(team.id),
+        "team_name": team.team_name,
+        "origin": team.origin,
+        "points_to_visit": team.points_to_visit,
+        "play_status": team.play_status,
+    }
+    await broadcast_admins(lobby.id, "lobby.team_joined", payload)
+    await broadcast_lobby_teams(lobby.id, "lobby.team_joined", payload)
+    await emit_leaderboard_updated(lobby.id)
 
 
+@after_commit
 async def on_team_removed(team_id: UUID, lobby_id: UUID) -> None:
     payload = {"team_id": str(team_id)}
     await broadcast_admins(lobby_id, "lobby.team_removed", payload)
+    await broadcast_lobby_teams(lobby_id, "lobby.team_removed", payload, exclude_team_id=team_id)
     await send_team_event(
         team_id,
         lobby_id,
@@ -150,11 +161,14 @@ async def on_team_removed(team_id: UUID, lobby_id: UUID) -> None:
         payload,
         close_code=CLOSE_REMOVED,
     )
+    await emit_leaderboard_updated(lobby_id)
 
 
+@after_commit
 async def on_team_kicked(team_id: UUID, lobby_id: UUID) -> None:
     payload = {"team_id": str(team_id)}
     await broadcast_admins(lobby_id, "lobby.team_kicked", payload)
+    await broadcast_lobby_teams(lobby_id, "lobby.team_kicked", payload, exclude_team_id=team_id)
     await send_team_event(
         team_id,
         lobby_id,
@@ -162,11 +176,14 @@ async def on_team_kicked(team_id: UUID, lobby_id: UUID) -> None:
         payload,
         close_code=CLOSE_REMOVED,
     )
+    await emit_leaderboard_updated(lobby_id)
 
 
+@after_commit
 async def on_team_blocked(team_id: UUID, lobby_id: UUID) -> None:
     payload = {"team_id": str(team_id)}
     await broadcast_admins(lobby_id, "lobby.team_blocked", payload)
+    await broadcast_lobby_teams(lobby_id, "lobby.team_blocked", payload, exclude_team_id=team_id)
     await send_team_event(
         team_id,
         lobby_id,
@@ -174,8 +191,10 @@ async def on_team_blocked(team_id: UUID, lobby_id: UUID) -> None:
         payload,
         close_code=CLOSE_REMOVED,
     )
+    await emit_leaderboard_updated(lobby_id)
 
 
+@after_commit
 async def on_lobby_started(lobby: Lobby) -> None:
     game = await Game.get(id=lobby.game_id)
     admin_data = {
@@ -192,12 +211,14 @@ async def on_lobby_started(lobby: Lobby) -> None:
     await broadcast_lobby_teams(lobby.id, "lobby.started", team_data)
 
 
+@after_commit
 async def on_lobby_finished(lobby: Lobby) -> None:
     data = {"lobby_status": "finished"}
     await broadcast_admins(lobby.id, "lobby.finished", data)
     await broadcast_lobby_teams(lobby.id, "lobby.finished", data)
 
 
+@after_commit
 async def on_route_started(team: Team, lobby_id: UUID) -> None:
     await broadcast_admins(
         lobby_id,
@@ -210,6 +231,7 @@ async def on_route_started(team: Team, lobby_id: UUID) -> None:
     )
 
 
+@after_commit
 async def on_submission_created(
     submission: Submission,
     team: Team,
@@ -242,10 +264,11 @@ async def on_submission_created(
             "story_unlocked": story_unlocked,
         },
     )
-    if submission.points_awarded != 0:
-        await emit_leaderboard_updated(lobby_id)
+    # closed_steps is a ranking tiebreaker even when task_base is zero.
+    await emit_leaderboard_updated(lobby_id)
 
 
+@after_commit
 async def on_submission_reviewed(
     submission: Submission,
     team: Team,

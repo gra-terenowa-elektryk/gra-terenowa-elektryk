@@ -7,6 +7,7 @@
 import type { GamePackStepConfirmBy } from './gamePackStepConfirmBy';
 import type { GamePackStepRevealAs } from './gamePackStepRevealAs';
 import type { GamePackTask } from './gamePackTask';
+import type { GamePackTaskState } from './gamePackTaskState';
 
 export interface GamePackStep {
   position: number;
@@ -27,4 +28,5 @@ export interface GamePackStep {
   tasks_skipped: boolean;
   story_unlocked: boolean;
   tasks: GamePackTask[];
+  task_states?: GamePackTaskState[];
 }

@@ -18,9 +18,10 @@ from app.schemas import (
 from app.services.submission_admin import submission_to_admin, team_ids_for_lobby
 from app.services.realtime import on_submission_reviewed
 from app.services.team_play import recompute_story_unlocked
+from app.services.transactions import AtomicRoute
 
-lobby_submissions_router = APIRouter(prefix="/lobbies", tags=["submissions"])
-submission_actions_router = APIRouter(prefix="/submissions", tags=["submissions"])
+lobby_submissions_router = APIRouter(prefix="/lobbies", tags=["submissions"], route_class=AtomicRoute)
+submission_actions_router = APIRouter(prefix="/submissions", tags=["submissions"], route_class=AtomicRoute)
 
 
 def _utc_now() -> datetime:
@@ -60,7 +61,7 @@ async def _require_pending_photo_task(row: Submission) -> None:
         )
     if row.kind != "task" or row.task_id is None:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail={
                 "error": {
                     "code": "invalid_submission",
@@ -71,7 +72,7 @@ async def _require_pending_photo_task(row: Submission) -> None:
     task = await CheckpointTask.get_or_none(id=row.task_id)
     if task is None or task.task_type != "photo_upload":
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail={
                 "error": {
                     "code": "invalid_submission",
@@ -151,7 +152,7 @@ async def get_submission(
 )
 async def accept_submission(
     submission_id: UUID,
-    body: SubmissionReviewAccept,
+    body: SubmissionReviewAccept = SubmissionReviewAccept(),
     _: None = Depends(require_admin),
 ) -> SubmissionAdminSchema:
     row = await _get_submission(submission_id)
@@ -196,7 +197,7 @@ async def accept_submission(
 )
 async def reject_submission(
     submission_id: UUID,
-    body: SubmissionReviewReject,
+    body: SubmissionReviewReject = SubmissionReviewReject(),
     _: None = Depends(require_admin),
 ) -> SubmissionAdminSchema:
     row = await _get_submission(submission_id)
@@ -209,6 +210,13 @@ async def reject_submission(
     await row.save()
 
     team = await Team.get(id=row.team_id)
+    step = await TeamStep.get_or_none(team_id=team.id, checkpoint_id=row.checkpoint_id)
+    if step is not None and not step.tasks_skipped:
+        step.story_unlocked = False
+        await step.save(update_fields=["story_unlocked", "updated_at"])
+        if team.play_status == "finished":
+            team.play_status = "playing"
+            await team.save(update_fields=["play_status", "updated_at"])
     await on_submission_reviewed(
         row,
         team,

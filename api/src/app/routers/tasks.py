@@ -13,9 +13,10 @@ from app.schemas import (
 )
 from app.services.lobby_guard import raise_if_lobby_active
 from app.services.task_config import validate_task_config
-from app.services.tasks import compact_task_orders, next_task_order
+from app.services.tasks import assign_task_order, compact_task_orders, next_task_order
+from app.services.transactions import AtomicRoute
 
-router = APIRouter(prefix="/checkpoints", tags=["tasks"])
+router = APIRouter(prefix="/checkpoints", tags=["tasks"], route_class=AtomicRoute)
 
 
 def _task_to_schema(task: CheckpointTask) -> CheckpointTaskSchema:
@@ -73,6 +74,7 @@ async def create_task(
 
     config = validate_task_config(body.task_type, body.task_config)
     order = body.order if body.order is not None else await next_task_order(checkpoint_id)
+    await assign_task_order(checkpoint_id, order)
 
     task = await CheckpointTask.create(
         checkpoint_id=checkpoint_id,
@@ -118,6 +120,7 @@ async def update_task(
         raw = body.task_config if body.task_config is not None else task.task_config
         task.task_config = validate_task_config(task_type, raw)
     if body.order is not None:
+        await assign_task_order(checkpoint_id, body.order, task)
         task.order = body.order
 
     await task.save()
@@ -182,9 +185,9 @@ async def reorder_tasks(
     existing_ids = {t.id for t in existing}
     body_ids = set(body.task_ids)
 
-    if existing_ids != body_ids:
+    if existing_ids != body_ids or len(body.task_ids) != len(existing_ids):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail={
                 "error": {
                     "code": "order_mismatch",

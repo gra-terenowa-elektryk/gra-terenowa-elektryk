@@ -14,9 +14,7 @@ async def count_closed_steps(team_id) -> int:
 
 
 async def finish_place(team: Team) -> int:
-    from app.models import Team as TeamModel
-
-    rows = await TeamModel.filter(lobby_id=team.lobby_id, status="active")
+    rows = await Team.filter(lobby_id=team.lobby_id, status="active")
     ranked = []
     for row in rows:
         ranked.append(
@@ -36,7 +34,12 @@ async def finish_place(team: Team) -> int:
 
 async def assert_finishable(team: Team) -> None:
     steps = await TeamStep.filter(team_id=team.id).order_by("position")
-    if not steps:
+    if (
+        not steps
+        or len(steps) != len(team.route)
+        or [str(step.checkpoint_id) for step in steps] != [str(checkpoint_id) for checkpoint_id in team.route]
+        or [step.position for step in steps] != list(range(len(team.route)))
+    ):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={

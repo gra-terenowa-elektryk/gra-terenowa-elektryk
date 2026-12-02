@@ -8,7 +8,15 @@
 export interface DiscoverRequest {
   client_submission_id: string;
   captured_at: string;
+  /**
+     * @minimum -90
+     * @maximum 90
+     */
   client_lat: number;
+  /**
+     * @minimum -180
+     * @maximum 180
+     */
   client_lng: number;
   place_name?: string | null;
 }

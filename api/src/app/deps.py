@@ -1,3 +1,5 @@
+import secrets
+
 from fastapi import Depends, HTTPException, Query, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -10,7 +12,7 @@ team_security = HTTPBearer(auto_error=False)
 
 
 def _check_admin_token(token: str | None) -> None:
-    if token != ADMIN_TOKEN:
+    if not token or not secrets.compare_digest(token.encode(), ADMIN_TOKEN.encode()):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={

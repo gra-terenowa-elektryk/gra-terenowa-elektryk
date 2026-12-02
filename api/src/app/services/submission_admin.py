@@ -36,6 +36,11 @@ async def submission_to_admin(row: Submission) -> SubmissionAdminSchema:
         review_note=row.review_note or "",
         submitted_at=row.submitted_at,
         reviewed_at=row.reviewed_at,
+        client_submission_id=row.client_submission_id,
+        captured_at=row.captured_at,
+        answer_text=row.answer_text,
+        selected_option_ids=row.selected_option_ids,
+        matches=row.matches,
     )
 
 

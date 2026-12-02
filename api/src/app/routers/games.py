@@ -7,7 +7,7 @@ from tortoise.expressions import Q
 
 from app.config import DEFAULT_SCORING
 from app.deps import require_admin
-from app.models import Game, Lobby
+from app.models import Game
 from app.schemas import (
     GameCreate,
     GameDetailSchema,
@@ -18,9 +18,12 @@ from app.schemas import (
     PaginationMeta,
 )
 from app.services.game_detail import checkpoint_count, game_to_detail
+from app.services.game_duplicate import duplicate_game
 from app.services.publish import raise_if_game_in_use, validate_game_publishable
+from app.services.lobby_guard import raise_if_game_archived, raise_if_lobby_active
+from app.services.transactions import AtomicRoute
 
-router = APIRouter(prefix="/games", tags=["games"])
+router = APIRouter(prefix="/games", tags=["games"], route_class=AtomicRoute)
 
 
 def _game_to_list_item(game: Game, cp_count: int) -> GameListItem:
@@ -43,10 +46,6 @@ def _game_to_detail(game: Game, cp_count: int) -> GameSchema:
         rules_text=game.rules_text,
         scoring=game.scoring,
     )
-
-
-async def _active_lobby_exists(game_id: UUID) -> bool:
-    return await Lobby.filter(game_id=game_id, status="active").exists()
 
 
 @router.get("", response_model=GameListResponse)
@@ -143,8 +142,11 @@ async def update_game(
             },
         )
 
+    await raise_if_game_archived(game_id)
     if body.scoring is not None:
-        if await _active_lobby_exists(game_id):
+        try:
+            await raise_if_lobby_active(game_id)
+        except HTTPException:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail={
@@ -191,6 +193,7 @@ async def publish_game(
         count = await checkpoint_count(game)
         return _game_to_detail(game, count)
 
+    await raise_if_game_archived(game_id)
     await validate_game_publishable(game)
     game.status = "published"
     await game.save(update_fields=["status", "updated_at"])
@@ -215,6 +218,7 @@ async def revert_game_to_draft(
             },
         )
 
+    await raise_if_game_archived(game_id)
     if game.status == "draft":
         count = await checkpoint_count(game)
         return _game_to_detail(game, count)
@@ -224,3 +228,24 @@ async def revert_game_to_draft(
     await game.save(update_fields=["status", "updated_at"])
     count = await checkpoint_count(game)
     return _game_to_detail(game, count)
+
+
+@router.post(
+    "/{game_id}/duplicate",
+    response_model=GameSchema,
+    status_code=status.HTTP_201_CREATED,
+)
+async def copy_game(
+    game_id: UUID,
+    response: Response,
+    _: None = Depends(require_admin),
+) -> GameSchema:
+    source = await Game.get_or_none(id=game_id)
+    if source is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error": {"code": "not_found", "message": "Nie znaleziono gry."}},
+        )
+    duplicate = await duplicate_game(source)
+    response.headers["Location"] = f"/api/v1/games/{duplicate.id}"
+    return _game_to_detail(duplicate, await checkpoint_count(duplicate))

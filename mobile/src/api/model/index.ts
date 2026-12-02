@@ -22,6 +22,8 @@ export * from './gamePackStep';
 export * from './gamePackStepConfirmBy';
 export * from './gamePackStepRevealAs';
 export * from './gamePackTask';
+export * from './gamePackTaskState';
+export * from './gamePackTaskStateVerificationStatus';
 export * from './gamePackTaskTaskConfig';
 export * from './hTTPValidationError';
 export * from './leaderboardEntry';

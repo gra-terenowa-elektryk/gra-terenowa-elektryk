@@ -28,17 +28,41 @@
   --gap-section: var(--space-400);
 
   --radius-control: 8px;
+  --radius-card: 16px;
+  --size-cta: 56px;
   --font-ui: 'IBM Plex Sans', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
   --text-body: 16px;
   --text-label: 14px;
+  --text-subtitle: 20px;
   --text-title: 24px;
   --text-hero: 32px;
 
   --shadow-raised: 0 1px 3px rgba(29, 74, 53, 0.12);
   --focus-ring: 2px solid var(--color-forest);
   --focus-offset: 2px;
+
+  --background: var(--color-oat);
+  --foreground: var(--color-forest);
+  --card: var(--oat-raised);
+  --card-foreground: var(--color-forest);
+  --popover: var(--oat-raised);
+  --popover-foreground: var(--color-forest);
+  --primary: var(--color-tomato);
+  --primary-foreground: var(--on-tomato);
+  --secondary: var(--color-oat);
+  --secondary-foreground: var(--color-forest);
+  --muted: var(--oat-sunken);
+  --muted-foreground: var(--forest-muted);
+  --accent: var(--oat-sunken);
+  --accent-foreground: var(--color-forest);
+  --destructive: var(--color-tomato);
+  --destructive-foreground: var(--on-tomato);
+  --border: var(--oat-line);
+  --input: var(--oat-line);
+  --ring: var(--color-forest);
+  --radius: var(--radius-control);
 }
 
 @media (min-width: 600px) {
@@ -49,6 +73,42 @@
 
 @media (min-width: 840px) {
   :root {
-    --padding-page: var(--space-300);
+    --padding-page: var(--space-400);
   }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-oat: #eee5d4;
+  --color-forest: #1d4a35;
+  --color-tomato: #f2462e;
+  --color-oat-raised: var(--oat-raised);
+  --color-oat-sunken: var(--oat-sunken);
+  --color-oat-line: var(--oat-line);
+  --color-forest-muted: var(--forest-muted);
+  --color-on-tomato: var(--on-tomato);
+  --color-tomato-pressed: var(--tomato-pressed);
+  --radius-sm: 4px;
+  --radius-md: var(--radius-control);
+  --radius-lg: var(--radius-card);
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-mono);
 }

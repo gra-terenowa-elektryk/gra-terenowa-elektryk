@@ -1,5 +1,7 @@
 import type { TextareaHTMLAttributes } from 'react';
-import styles from './TextArea.module.css';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
 
 type TextAreaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & {
   label: string;
@@ -17,19 +19,16 @@ export function TextArea({
   const errorId = error && fieldId ? `${fieldId}-error` : undefined;
 
   return (
-    <div className={[styles.field, className].filter(Boolean).join(' ')}>
-      <label className={styles.label} htmlFor={fieldId}>
-        {label}
-      </label>
-      <textarea
+    <div className={cn('flex flex-col gap-1', className)}>
+      <Label htmlFor={fieldId}>{label}</Label>
+      <Textarea
         id={fieldId}
-        className={styles.input}
         aria-invalid={error ? true : undefined}
         aria-describedby={errorId}
         {...rest}
       />
       {error ? (
-        <p id={errorId} className={styles.error} role="alert">
+        <p id={errorId} className="m-0 text-sm text-tomato" role="alert">
           {error}
         </p>
       ) : null}

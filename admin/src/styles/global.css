@@ -1,48 +1,54 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
 @import './tokens.css';
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+@custom-variant dark (&:is(.dark *));
 
-html {
-  -webkit-text-size-adjust: 100%;
-}
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
 
-body {
-  margin: 0;
-  min-height: 100svh;
-  font-family: var(--font-ui);
-  font-size: var(--text-body);
-  line-height: 1.5;
-  color: var(--on-oat);
-  background: var(--color-oat);
-}
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
 
-#root {
-  min-height: 100svh;
-}
+  body {
+    margin: 0;
+    min-height: 100svh;
+    font-family: var(--font-ui);
+    font-size: var(--text-body);
+    line-height: 1.5;
+    color: var(--on-oat);
+    background: var(--color-oat);
+  }
 
-h1,
-h2,
-h3 {
-  margin: 0;
-  font-weight: 600;
-  color: var(--color-forest);
-}
+  #root {
+    min-height: 100svh;
+  }
 
-h1 {
-  font-size: var(--text-title);
-}
+  h1,
+  h2,
+  h3 {
+    margin: 0;
+    font-weight: 600;
+    color: var(--color-forest);
+  }
 
-a {
-  color: var(--color-forest);
-}
+  h1 {
+    font-size: var(--text-title);
+  }
 
-a:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-offset);
+  a {
+    color: var(--color-forest);
+  }
+
+  a:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
 }
 
 .visually-hidden {

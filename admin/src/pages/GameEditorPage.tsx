@@ -23,15 +23,8 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { SCORING_FIELDS } from '@/lib/checkpointCopy';
 import { gameStatusLabel } from '@/lib/labels';
-
-const SCORING_FIELDS: Array<{ key: keyof GameScoring; label: string }> = [
-  { key: 'discovery_base', label: 'Baza odkrycia' },
-  { key: 'task_base', label: 'Baza zadania' },
-  { key: 'clue_1_cost', label: 'Koszt podpowiedzi 1' },
-  { key: 'clue_2_cost', label: 'Koszt podpowiedzi 2' },
-  { key: 'task_skip_cost', label: 'Koszt pominięcia zadań' },
-];
 
 export function GameEditorPage() {
   const { gameId } = useParams();
@@ -269,6 +262,10 @@ export function GameEditorPage() {
       <Card aria-labelledby="scoring-heading">
         <CardHeader>
           <CardTitle id="scoring-heading">Punktacja</CardTitle>
+          <CardDescription>
+            Wartości domyślne dla całej gry. Kary za podpowiedzi dotyczą tylko
+            mieszkańców; goście nie kupują podpowiedzi.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {scoringLocked ? (
@@ -278,10 +275,11 @@ export function GameEditorPage() {
           ) : null}
           <form className="flex max-w-lg flex-col gap-6" onSubmit={saveScoring}>
             {scoring
-              ? SCORING_FIELDS.map(({ key, label }, index) => (
+              ? SCORING_FIELDS.map(({ key, label, hint }, index) => (
                   <TextField
                     key={key}
                     label={label}
+                    hint={hint}
                     name={key}
                     type="number"
                     min={0}

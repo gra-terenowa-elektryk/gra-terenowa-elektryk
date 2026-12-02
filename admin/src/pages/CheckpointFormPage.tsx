@@ -19,6 +19,7 @@ import { Alert } from '@/components/ui/alert';
 import {
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -30,6 +31,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  CHECKPOINT_CLUES_INTRO,
+  CHECKPOINT_FIELDS,
+} from '@/lib/checkpointCopy';
 import { confirmByLabel, revealAsLabel } from '@/lib/labels';
 
 const DEFAULT_LAT = 52.2297;
@@ -190,11 +195,13 @@ export function CheckpointFormPage() {
         <Card>
           <CardHeader>
             <CardTitle>Treść punktu</CardTitle>
+            <CardDescription>{CHECKPOINT_CLUES_INTRO}</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="flex flex-col gap-6">
               <TextField
-                label="Nazwa miejsca"
+                label={CHECKPOINT_FIELDS.place_name.label}
+                hint={CHECKPOINT_FIELDS.place_name.hint}
                 name="place_name"
                 value={placeName}
                 onChange={(e) => setPlaceName(e.target.value)}
@@ -203,7 +210,8 @@ export function CheckpointFormPage() {
                 error={saveError ?? undefined}
               />
               <TextArea
-                label="Wskazówka (clue)"
+                label={CHECKPOINT_FIELDS.clue_text.label}
+                hint={CHECKPOINT_FIELDS.clue_text.hint}
                 name="clue_text"
                 value={clueText}
                 onChange={(e) => setClueText(e.target.value)}
@@ -211,34 +219,45 @@ export function CheckpointFormPage() {
                 required
               />
               <TextArea
-                label="Notatka (story)"
+                label={CHECKPOINT_FIELDS.story_text.label}
+                hint={CHECKPOINT_FIELDS.story_text.hint}
                 name="story_text"
                 value={storyText}
                 onChange={(e) => setStoryText(e.target.value)}
                 rows={3}
               />
               <TextArea
-                label="Treść podpowiedzi 3"
+                label={CHECKPOINT_FIELDS.extra_clue_text.label}
+                hint={CHECKPOINT_FIELDS.extra_clue_text.hint}
                 name="extra_clue_text"
                 value={extraClueText}
                 onChange={(e) => setExtraClueText(e.target.value)}
                 rows={2}
               />
               <TextField
-                label="Maska liter (puste = policz z nazwy)"
+                label={CHECKPOINT_FIELDS.letter_mask.label}
+                hint={CHECKPOINT_FIELDS.letter_mask.hint}
                 name="letter_mask"
                 value={letterMask}
                 onChange={(e) => setLetterMask(e.target.value)}
                 maxLength={200}
               />
               <p className="m-0 text-sm text-forest-muted">
-                Podgląd maski:{' '}
+                Podgląd skrótu (podpowiedź 1):{' '}
                 <span className="font-mono text-forest">
                   {previewMask || '—'}
                 </span>
               </p>
               <div className="flex flex-col gap-1">
-                <Label htmlFor="confirm_by">Potwierdzenie</Label>
+                <Label htmlFor="confirm_by">
+                  {CHECKPOINT_FIELDS.confirm_by.label}
+                </Label>
+                <p
+                  id="confirm_by-hint"
+                  className="m-0 text-sm text-forest-muted"
+                >
+                  {CHECKPOINT_FIELDS.confirm_by.hint}
+                </p>
                 <Select
                   value={confirmBy}
                   onValueChange={(value) =>
@@ -258,7 +277,12 @@ export function CheckpointFormPage() {
                 </Select>
               </div>
               <div className="flex flex-col gap-1">
-                <Label htmlFor="reveal_as">Odsłonięcie</Label>
+                <Label htmlFor="reveal_as">
+                  {CHECKPOINT_FIELDS.reveal_as.label}
+                </Label>
+                <p id="reveal_as-hint" className="m-0 text-sm text-forest-muted">
+                  {CHECKPOINT_FIELDS.reveal_as.hint}
+                </p>
                 <Select
                   value={revealAs}
                   onValueChange={(value) =>

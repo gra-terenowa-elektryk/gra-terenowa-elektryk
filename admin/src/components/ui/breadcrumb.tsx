@@ -1,3 +1,4 @@
+import { Slot } from '@radix-ui/react-slot';
 import { ChevronRight } from 'lucide-react';
 import type { ComponentPropsWithoutRef } from 'react';
 import { cn } from '@/lib/utils';
@@ -26,10 +27,12 @@ function BreadcrumbItem({ className, ...props }: ComponentPropsWithoutRef<'li'>)
 
 function BreadcrumbLink({
   className,
+  asChild,
   ...props
-}: ComponentPropsWithoutRef<'a'>) {
+}: ComponentPropsWithoutRef<'a'> & { asChild?: boolean }) {
+  const Comp = asChild ? Slot : 'a';
   return (
-    <a
+    <Comp
       className={cn(
         'text-forest transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
         className,

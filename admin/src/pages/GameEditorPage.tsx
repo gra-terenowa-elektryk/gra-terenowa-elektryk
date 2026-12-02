@@ -11,9 +11,19 @@ import {
 import { HttpError } from '../api/client';
 import type { ApiErrorDetail, GameDetail, GameScoring } from '../api/types';
 import { Button } from '../components/Button';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { TextArea } from '../components/TextArea';
 import { TextField } from '../components/TextField';
-import styles from './GameEditorPage.module.css';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { gameStatusLabel } from '@/lib/labels';
 
 const SCORING_FIELDS: Array<{ key: keyof GameScoring; label: string }> = [
   { key: 'discovery_base', label: 'Baza odkrycia' },
@@ -44,6 +54,7 @@ export function GameEditorPage() {
   const [publishBusy, setPublishBusy] = useState(false);
   const [publishMessage, setPublishMessage] = useState<string | null>(null);
   const [publishDetails, setPublishDetails] = useState<ApiErrorDetail[]>([]);
+  const [revertOpen, setRevertOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!gameId) {
@@ -159,9 +170,6 @@ export function GameEditorPage() {
     if (!gameId) {
       return;
     }
-    if (!window.confirm('Cofnąć grę do szkicu? Lobby waiting/active zablokuje tę akcję.')) {
-      return;
-    }
     setPublishBusy(true);
     setPublishMessage(null);
     setPublishDetails([]);
@@ -169,6 +177,7 @@ export function GameEditorPage() {
       await revertGameToDraft(gameId);
       await load();
       setPublishMessage('Gra wróciła do statusu szkic.');
+      setRevertOpen(false);
     } catch (err) {
       if (err instanceof HttpError) {
         setPublishMessage(err.message);
@@ -181,221 +190,245 @@ export function GameEditorPage() {
   }
 
   if (!gameId) {
-    return <p className={styles.muted}>Brak identyfikatora gry.</p>;
+    return <p className="text-forest-muted">Brak identyfikatora gry.</p>;
   }
 
   if (loading) {
-    return <p className={styles.muted}>Wczytywanie kreatora…</p>;
+    return <p className="text-forest-muted">Wczytywanie kreatora…</p>;
   }
 
   if (loadError || !game) {
     return (
-      <div className={styles.page}>
-        <p className={styles.error} role="alert">
-          {loadError ?? 'Nie znaleziono gry.'}
-        </p>
-        <Link to="/">
-          <Button variant="secondary">Wróć do listy</Button>
-        </Link>
+      <div className="flex flex-col gap-6">
+        <Alert variant="destructive">{loadError ?? 'Nie znaleziono gry.'}</Alert>
+        <Button asChild variant="secondary">
+          <Link to="/">Wróć do listy</Link>
+        </Button>
       </div>
     );
   }
 
   return (
-    <div className={styles.page}>
-      <header className={styles.pageHeader}>
-        <div className={styles.titleRow}>
+    <div className="flex flex-col gap-8">
+      <header className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <h1>Kreator gry</h1>
-          <span className={styles.status}>
-            {game.status === 'draft' ? 'Szkic' : 'Opublikowana'}
-          </span>
+          <Badge>{gameStatusLabel(game.status)}</Badge>
         </div>
-        <p className={styles.muted}>
+        <p className="m-0 text-forest-muted">
           Metryka i punktacja zapisują się osobno, żeby błąd punktacji nie
           odrzucał tytułu i zasad.
         </p>
-        <Link to="/" className={styles.backLink}>
-          ← Lista gier
-        </Link>
       </header>
 
-      <section className={styles.section} aria-labelledby="metryka-heading">
-        <h2 id="metryka-heading" className={styles.sectionTitle}>
-          Metryka
-        </h2>
-        <form className={styles.form} onSubmit={saveMetadata}>
-          <TextField
-            label="Tytuł"
-            name="title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            maxLength={120}
-            required
-            error={metaError ?? undefined}
-          />
-          <TextArea
-            label="Opis"
-            name="description"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            rows={3}
-          />
-          <TextArea
-            label="Tekst powitalny"
-            name="welcome_text"
-            value={welcomeText}
-            onChange={(e) => setWelcomeText(e.target.value)}
-            rows={4}
-          />
-          <TextArea
-            label="Zasady"
-            name="rules_text"
-            value={rulesText}
-            onChange={(e) => setRulesText(e.target.value)}
-            rows={6}
-          />
-          <Button type="submit" variant="secondary" disabled={metaSaving}>
-            {metaSaving ? 'Zapisywanie…' : 'Zapisz metrykę'}
-          </Button>
-        </form>
-      </section>
+      <Card aria-labelledby="metryka-heading">
+        <CardHeader>
+          <CardTitle id="metryka-heading">Metryka</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form className="flex max-w-2xl flex-col gap-6" onSubmit={saveMetadata}>
+            <TextField
+              label="Tytuł"
+              name="title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={120}
+              required
+              error={metaError ?? undefined}
+            />
+            <TextArea
+              label="Opis"
+              name="description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={3}
+            />
+            <TextArea
+              label="Tekst powitalny"
+              name="welcome_text"
+              value={welcomeText}
+              onChange={(e) => setWelcomeText(e.target.value)}
+              rows={4}
+            />
+            <TextArea
+              label="Zasady"
+              name="rules_text"
+              value={rulesText}
+              onChange={(e) => setRulesText(e.target.value)}
+              rows={6}
+            />
+            <div>
+              <Button type="submit" variant="secondary" disabled={metaSaving}>
+                {metaSaving ? 'Zapisywanie…' : 'Zapisz metrykę'}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
 
-      <section className={styles.section} aria-labelledby="scoring-heading">
-        <h2 id="scoring-heading" className={styles.sectionTitle}>
-          Punktacja
-        </h2>
-        {scoringLocked ? (
-          <p className={styles.lockNote} role="status">
-            Pola punktacji są tylko do odczytu — aktywne lobby blokuje zmiany.
-          </p>
-        ) : null}
-        <form className={styles.form} onSubmit={saveScoring}>
-          {scoring
-            ? SCORING_FIELDS.map(({ key, label }, index) => (
-                <TextField
-                  key={key}
-                  label={label}
-                  name={key}
-                  type="number"
-                  min={0}
-                  step={1}
-                  inputMode="numeric"
-                  className={styles.monoField}
-                  value={String(scoring[key])}
-                  onChange={(e) => updateScoringField(key, e.target.value)}
-                  disabled={scoringLocked}
-                  error={index === 0 ? (scoringError ?? undefined) : undefined}
-                />
-              ))
-            : null}
-          <Button
-            type="submit"
-            variant="secondary"
-            disabled={scoringSaving || scoringLocked || !scoring}
-          >
-            {scoringSaving ? 'Zapisywanie…' : 'Zapisz punktację'}
-          </Button>
-        </form>
-      </section>
+      <Card aria-labelledby="scoring-heading">
+        <CardHeader>
+          <CardTitle id="scoring-heading">Punktacja</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {scoringLocked ? (
+            <p className="m-0 text-forest-muted" role="status">
+              Pola punktacji są tylko do odczytu — aktywne lobby blokuje zmiany.
+            </p>
+          ) : null}
+          <form className="flex max-w-lg flex-col gap-6" onSubmit={saveScoring}>
+            {scoring
+              ? SCORING_FIELDS.map(({ key, label }, index) => (
+                  <TextField
+                    key={key}
+                    label={label}
+                    name={key}
+                    type="number"
+                    min={0}
+                    step={1}
+                    inputMode="numeric"
+                    className="font-mono"
+                    value={String(scoring[key])}
+                    onChange={(e) => updateScoringField(key, e.target.value)}
+                    disabled={scoringLocked}
+                    error={index === 0 ? (scoringError ?? undefined) : undefined}
+                  />
+                ))
+              : null}
+            <div>
+              <Button
+                type="submit"
+                variant="secondary"
+                disabled={scoringSaving || scoringLocked || !scoring}
+              >
+                {scoringSaving ? 'Zapisywanie…' : 'Zapisz punktację'}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
 
-      <section className={styles.section} aria-labelledby="points-heading">
-        <h2 id="points-heading" className={styles.sectionTitle}>
-          Punkty
-        </h2>
-        <div className={styles.pointsToolbar}>
-          <Link to={`/games/${gameId}/editor/checkpoints/new`}>
-            <Button variant="primary">Dodaj punkt</Button>
-          </Link>
-        </div>
-        {(game.checkpoints ?? []).length === 0 ? (
-          <p className={styles.muted}>Brak punktów — dodaj pierwszy punkt na trasie.</p>
-        ) : (
-          <ol className={styles.checkpointList}>
-            {(game.checkpoints ?? []).map((cp) => (
-              <li key={cp.id} className={styles.checkpointRow}>
-                <span className={styles.order}>{cp.sort_order}.</span>
-                <Link
-                  to={`/games/${gameId}/editor/checkpoints/${cp.id}`}
-                  className={styles.placeName}
-                >
-                  {cp.place_name}
-                </Link>
-                <span className={styles.mono}>
-                  {(cp.tasks ?? []).length} zadań · promień {cp.radius_m} m
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
-
-      <section className={styles.section} aria-labelledby="publish-heading">
-        <h2 id="publish-heading" className={styles.sectionTitle}>
-          Publikacja
-        </h2>
-        <p className={styles.muted}>
-          Publikacja wymaga co najmniej jednego punktu i co najmniej jednego
-          zadania na każdym punkcie.
-        </p>
-        {publishMessage ? (
-          <p
-            className={
-              publishDetails.length > 0 ? styles.publishError : styles.publishOk
-            }
-            role={publishDetails.length > 0 ? 'alert' : 'status'}
-          >
-            {publishMessage}
-          </p>
-        ) : null}
-        {publishDetails.length > 0 ? (
-          <ul className={styles.publishList}>
-            {publishDetails.map((d, index) => (
-              <li key={`${d.field}-${index}`}>
-                <span className={styles.mono}>{d.field}</span>
-                {d.checkpoint_id ? (
-                  <>
-                    {' '}
-                    · punkt{' '}
-                    <Link
-                      to={`/games/${gameId}/editor/checkpoints/${d.checkpoint_id}`}
-                    >
-                      {d.checkpoint_id}
-                    </Link>
-                  </>
-                ) : null}
-                {' — '}
-                {d.message}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        <div className={styles.publishActions}>
-          {game.status === 'draft' ? (
-            <Button
-              type="button"
-              variant="primary"
-              disabled={publishBusy}
-              onClick={() => void handlePublish()}
-            >
-              {publishBusy ? 'Publikowanie…' : 'Opublikuj grę'}
+      <Card aria-labelledby="points-heading">
+        <CardHeader>
+          <CardTitle id="points-heading">Punkty</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div>
+            <Button asChild variant="secondary">
+              <Link to={`/games/${gameId}/editor/checkpoints/new`}>
+                Dodaj punkt
+              </Link>
             </Button>
+          </div>
+          {(game.checkpoints ?? []).length === 0 ? (
+            <p className="m-0 text-forest-muted">
+              Brak punktów — dodaj pierwszy punkt na trasie.
+            </p>
           ) : (
-            <>
-              <p className={styles.muted} role="status">
-                Status opublikowana — można zakładać lobby.
-              </p>
+            <ol className="m-0 flex list-none flex-col gap-2 p-0">
+              {(game.checkpoints ?? []).map((cp) => (
+                <li
+                  key={cp.id}
+                  className="flex flex-wrap items-center gap-3 rounded-lg border border-oat-line bg-oat px-4 py-3"
+                >
+                  <span className="font-mono text-forest-muted">
+                    {cp.sort_order}.
+                  </span>
+                  <Link
+                    to={`/games/${gameId}/editor/checkpoints/${cp.id}`}
+                    className="flex-1 font-semibold no-underline hover:underline"
+                  >
+                    {cp.place_name}
+                  </Link>
+                  <span className="font-mono text-sm tabular-nums text-forest-muted">
+                    {(cp.tasks ?? []).length} zadań · promień {cp.radius_m} m
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card aria-labelledby="publish-heading">
+        <CardHeader>
+          <CardTitle id="publish-heading">Publikacja</CardTitle>
+          <CardDescription>
+            Publikacja wymaga co najmniej jednego punktu i co najmniej jednego
+            zadania na każdym punkcie.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {publishMessage ? (
+            <Alert
+              variant={publishDetails.length > 0 ? 'destructive' : 'default'}
+            >
+              {publishMessage}
+            </Alert>
+          ) : null}
+          {publishDetails.length > 0 ? (
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {publishDetails.map((d, index) => (
+                <li key={`${d.field}-${index}`}>
+                  <span className="font-mono">{d.field}</span>
+                  {d.checkpoint_id ? (
+                    <>
+                      {' '}
+                      · punkt{' '}
+                      <Link
+                        to={`/games/${gameId}/editor/checkpoints/${d.checkpoint_id}`}
+                      >
+                        {d.checkpoint_id}
+                      </Link>
+                    </>
+                  ) : null}
+                  {' — '}
+                  {d.message}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-3">
+            {game.status === 'draft' ? (
               <Button
                 type="button"
-                variant="ghost"
+                variant="primary"
                 disabled={publishBusy}
-                onClick={() => void handleRevert()}
+                onClick={() => void handlePublish()}
               >
-                Cofnij do szkicu
+                {publishBusy ? 'Publikowanie…' : 'Opublikuj grę'}
               </Button>
-            </>
-          )}
-        </div>
-      </section>
+            ) : (
+              <>
+                <p className="m-0 text-forest-muted" role="status">
+                  Status opublikowana — można zakładać lobby.
+                </p>
+                <Button asChild variant="secondary">
+                  <Link to={`/games/${gameId}/lobbies`}>Lobby</Link>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={publishBusy}
+                  onClick={() => setRevertOpen(true)}
+                >
+                  Cofnij do szkicu
+                </Button>
+              </>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <ConfirmDialog
+        open={revertOpen}
+        onOpenChange={setRevertOpen}
+        title="Cofnąć grę do szkicu?"
+        description="Lobby waiting lub active zablokuje tę akcję."
+        confirmLabel="Cofnij do szkicu"
+        busy={publishBusy}
+        onConfirm={() => void handleRevert()}
+      />
     </div>
   );
 }

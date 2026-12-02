@@ -13,8 +13,31 @@ import {
 import type { LobbyDetail, TeamAdmin } from '../api/lobbies';
 import { HttpError } from '../api/client';
 import { Button } from '../components/Button';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { connectAdminLobbySocket } from '../realtime/socket';
-import styles from './LobbyDetailPage.module.css';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  lobbyStatusLabel,
+  originLabel,
+  playStatusLabel,
+  teamStatusLabel,
+} from '@/lib/labels';
 
 function formatSynced(iso: string | null): string {
   if (!iso) {
@@ -26,6 +49,11 @@ function formatSynced(iso: string | null): string {
   }).format(new Date(iso));
 }
 
+type PendingAction = {
+  type: 'kick' | 'block' | 'remove';
+  team: TeamAdmin;
+};
+
 export function LobbyDetailPage() {
   const { gameId, lobbyId } = useParams();
   const [lobby, setLobby] = useState<LobbyDetail | null>(null);
@@ -33,6 +61,7 @@ export function LobbyDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
+  const [pending, setPending] = useState<PendingAction | null>(null);
 
   const load = useCallback(async () => {
     if (!lobbyId) {
@@ -106,6 +135,7 @@ export function LobbyDetailPage() {
     try {
       await action();
       await load();
+      setPending(null);
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Operacja nie powiodła się.');
     } finally {
@@ -114,22 +144,20 @@ export function LobbyDetailPage() {
   }
 
   if (!gameId || !lobbyId) {
-    return <p className={styles.muted}>Brak identyfikatora lobby.</p>;
+    return <p className="text-forest-muted">Brak identyfikatora lobby.</p>;
   }
 
   if (loading && !lobby) {
-    return <p className={styles.muted}>Wczytywanie lobby…</p>;
+    return <p className="text-forest-muted">Wczytywanie lobby…</p>;
   }
 
   if (!lobby) {
     return (
-      <div className={styles.page}>
-        <p className={styles.error} role="alert">
-          {error ?? 'Nie znaleziono lobby.'}
-        </p>
-        <Link to={`/games/${gameId}/lobbies`}>
-          <Button variant="secondary">Wróć do listy lobby</Button>
-        </Link>
+      <div className="flex flex-col gap-6">
+        <Alert variant="destructive">{error ?? 'Nie znaleziono lobby.'}</Alert>
+        <Button asChild variant="secondary">
+          <Link to={`/games/${gameId}/lobbies`}>Wróć do listy lobby</Link>
+        </Button>
       </div>
     );
   }
@@ -140,176 +168,278 @@ export function LobbyDetailPage() {
     lobby.status === 'active' || lobby.status === 'finished';
 
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
+    <div className="flex flex-col gap-8">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <h1>Lobby</h1>
-        <div className={styles.headerLinks}>
-          <Link to={`/games/${gameId}/lobbies`} className={styles.backLink}>
-            ← Lista lobby
-          </Link>
+        <Button asChild variant="secondary">
           <Link to={`/games/${gameId}/lobbies/${lobbyId}/queue`}>
-            <Button type="button" variant="secondary">
-              Kolejka zdjęć
-            </Button>
+            Kolejka zdjęć
           </Link>
-        </div>
+        </Button>
       </header>
 
-      {error ? (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      ) : null}
+      {error ? <Alert variant="destructive">{error}</Alert> : null}
 
-      <section className={styles.qrSection} aria-labelledby="join-heading">
-        <h2 id="join-heading" className={styles.sectionTitle}>
-          Kod dołączenia
-        </h2>
-        <div className={styles.qrBlock}>
-          <QRCode value={lobby.join_code} size={160} fgColor="#1d4a35" bgColor="#eee5d4" />
-          <p className={styles.joinCode}>{lobby.join_code}</p>
-        </div>
-        <p className={styles.muted}>
-          Status: {lobby.status} · {lobby.team_count} drużyn (
-          {lobby.active_team_count} aktywnych)
-        </p>
-      </section>
+      <Card aria-labelledby="join-heading">
+        <CardHeader>
+          <CardTitle id="join-heading">Kod dołączenia</CardTitle>
+          <CardDescription>
+            {lobbyStatusLabel(lobby.status)} · {lobby.team_count} drużyn (
+            {lobby.active_team_count} aktywnych)
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="items-center py-16">
+          <div className="flex flex-col items-center gap-6">
+            <QRCode
+              value={lobby.join_code}
+              size={160}
+              fgColor="#1d4a35"
+              bgColor="#eee5d4"
+            />
+            <p className="m-0 font-mono text-[length:var(--text-hero)] tracking-[0.2em] text-forest">
+              {lobby.join_code}
+            </p>
+          </div>
+        </CardContent>
+      </Card>
 
       {showRanking && rankedTeams.length > 0 ? (
-        <section className={styles.section} aria-labelledby="ranking-heading">
-          <h2 id="ranking-heading" className={styles.sectionTitle}>
-            Ranking
-          </h2>
-          <p className={styles.muted}>
-            Wynik z serwera; odświeża się przy zdarzeniach i co minutę.
-          </p>
-          <ol className={styles.rankList}>
-            {rankedTeams.map((team, index) => (
-              <li key={team.id} className={styles.rankRow}>
-                <span className={styles.rankPlace}>{index + 1}.</span>
-                <span className={styles.teamName}>{team.team_name}</span>
-                <span className={`${styles.mono} ${styles.rankScore}`}>
-                  {team.score} pkt
-                </span>
-                <span className={styles.muted}>
-                  krok {team.current_index} · {team.play_status}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <Card aria-labelledby="ranking-heading">
+          <CardHeader>
+            <CardTitle id="ranking-heading">Ranking</CardTitle>
+            <CardDescription>
+              Wynik z serwera; odświeża się przy zdarzeniach i co minutę.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ol className="m-0 flex list-none flex-col gap-2 p-0">
+              {rankedTeams.map((team, index) => (
+                <li
+                  key={team.id}
+                  className="flex flex-wrap items-center gap-3 rounded-lg border border-oat-line bg-oat px-4 py-3"
+                >
+                  <span className="font-mono tabular-nums">{index + 1}.</span>
+                  <span className="font-semibold">{team.team_name}</span>
+                  <span className="font-mono tabular-nums">
+                    {team.score} pkt
+                  </span>
+                  <span className="text-sm text-forest-muted">
+                    krok {team.current_index} · {playStatusLabel(team.play_status)}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </CardContent>
+        </Card>
       ) : null}
 
-      <section className={styles.section} aria-labelledby="teams-heading">
-        <h2 id="teams-heading" className={styles.sectionTitle}>
-          Drużyny
-        </h2>
-        {teams.length === 0 ? (
-          <p className={styles.muted}>
-            Brak drużyn — dołączą się z aplikacji mobilnej kodem lobby.
-          </p>
-        ) : (
-          <ul className={styles.teamList}>
-            {teams.map((team) => (
-              <li key={team.id} className={styles.teamRow}>
-                <div className={styles.teamMain}>
-                  <span className={styles.teamName}>{team.team_name}</span>
-                  <span className={styles.badge}>{team.origin}</span>
-                  <span className={styles.mono}>
-                    {team.points_to_visit} pkt · {team.play_status}
-                  </span>
-                </div>
-                <div className={styles.teamStats}>
-                  <span className={styles.mono}>wynik {team.score}</span>
-                  <span className={styles.mono}>krok {team.current_index}</span>
-                  <span className={styles.mono}>
-                    podpowiedzi {team.current_clues_used}
-                  </span>
-                  <span className={styles.muted}>
-                    sync {formatSynced(team.last_synced_at)}
-                  </span>
-                </div>
-                <div className={styles.teamActions}>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    disabled={team.status !== 'active' || actionBusy}
-                    onClick={() =>
-                      void runAction(async () => {
-                        await kickTeam(lobbyId, team.id);
-                      })
-                    }
-                  >
-                    Wyrzuć
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    disabled={team.status !== 'active' || actionBusy}
-                    onClick={() =>
-                      void runAction(async () => {
-                        await blockTeam(lobbyId, team.id);
-                      })
-                    }
-                  >
-                    Zablokuj
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    disabled={actionBusy}
-                    onClick={() =>
-                      void runAction(async () => {
-                        await removeTeam(lobbyId, team.id);
-                      })
-                    }
-                  >
-                    Usuń
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <Card aria-labelledby="teams-heading">
+        <CardHeader>
+          <CardTitle id="teams-heading">Drużyny</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {teams.length === 0 ? (
+            <p className="m-0 text-forest-muted">
+              Brak drużyn — dołączą się z aplikacji mobilnej kodem lobby.
+            </p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Drużyna</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Wynik</TableHead>
+                  <TableHead>Sync</TableHead>
+                  <TableHead>Akcje</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {teams.map((team) => (
+                  <TableRow key={team.id}>
+                    <TableCell>
+                      <div className="flex flex-col gap-1">
+                        <span className="font-semibold">{team.team_name}</span>
+                        <span className="flex flex-wrap gap-1">
+                          <Badge>{originLabel(team.origin)}</Badge>
+                          <span className="font-mono text-sm tabular-nums text-forest-muted">
+                            {team.points_to_visit} pkt
+                          </span>
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col gap-1 text-sm">
+                        <span>{teamStatusLabel(team.status)}</span>
+                        <span className="text-forest-muted">
+                          {playStatusLabel(team.play_status)}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="font-mono tabular-nums">
+                      {team.score} · krok {team.current_index} · podp.{' '}
+                      {team.current_clues_used}
+                    </TableCell>
+                    <TableCell className="text-sm text-forest-muted">
+                      {formatSynced(team.last_synced_at)}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          disabled={team.status !== 'active' || actionBusy}
+                          onClick={() => setPending({ type: 'kick', team })}
+                        >
+                          Wyrzuć
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          disabled={team.status !== 'active' || actionBusy}
+                          onClick={() => setPending({ type: 'block', team })}
+                        >
+                          Zablokuj
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          disabled={actionBusy}
+                          onClick={() => setPending({ type: 'remove', team })}
+                        >
+                          Usuń
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
 
-      <section className={styles.section}>
-        <div className={styles.lobbyActions}>
-          {canStart ? (
-            <Button
-              type="button"
-              variant="primary"
-              disabled={actionBusy}
-              onClick={() =>
-                void runAction(async () => {
-                  await startLobby(lobbyId);
-                })
-              }
-            >
-              Start lobby
-            </Button>
-          ) : null}
-          {canFinish ? (
-            <>
+      <Card>
+        <CardContent>
+          <div className="flex flex-col gap-3">
+            {canStart ? (
               <Button
                 type="button"
                 variant="primary"
                 disabled={actionBusy}
                 onClick={() =>
                   void runAction(async () => {
-                    await finishLobby(lobbyId);
+                    await startLobby(lobbyId);
                   })
                 }
               >
-                Zakończ lobby
+                Start lobby
               </Button>
-              <p className={styles.muted}>
-                Drużyny bez zasięgu nadal mogą później wypchnąć trasę.
-              </p>
-            </>
-          ) : null}
-        </div>
-      </section>
+            ) : null}
+            {canFinish ? (
+              <>
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={actionBusy}
+                  onClick={() =>
+                    void runAction(async () => {
+                      await finishLobby(lobbyId);
+                    })
+                  }
+                >
+                  Zakończ lobby
+                </Button>
+                <p className="m-0 text-sm text-forest-muted">
+                  Drużyny bez zasięgu nadal mogą później wypchnąć trasę.
+                </p>
+              </>
+            ) : null}
+          </div>
+        </CardContent>
+      </Card>
+
+      <ConfirmDialog
+        open={pending !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPending(null);
+          }
+        }}
+        title={pendingTitle(pending)}
+        description={pendingDescription(pending)}
+        confirmLabel={pendingConfirm(pending)}
+        busy={actionBusy}
+        onConfirm={() => {
+          if (!pending) {
+            return;
+          }
+          const { type, team } = pending;
+          void runAction(async () => {
+            if (type === 'kick') {
+              await kickTeam(lobbyId, team.id);
+            } else if (type === 'block') {
+              await blockTeam(lobbyId, team.id);
+            } else {
+              await removeTeam(lobbyId, team.id);
+            }
+          });
+        }}
+      />
     </div>
   );
 }
+
+function pendingTitle(pending: PendingAction | null): string {
+  if (!pending) {
+    return '';
+  }
+  switch (pending.type) {
+    case 'kick':
+      return `Wyrzucić drużynę ${pending.team.team_name}?`;
+    case 'block':
+      return `Zablokować drużynę ${pending.team.team_name}?`;
+    case 'remove':
+      return `Usunąć drużynę ${pending.team.team_name}?`;
+    default: {
+      const _exhaustive: never = pending.type;
+      return _exhaustive;
+    }
+  }
+}
+
+function pendingDescription(pending: PendingAction | null): string {
+  if (!pending) {
+    return '';
+  }
+  switch (pending.type) {
+    case 'kick':
+      return 'Drużyna zobaczy ekran wykluczenia i nie wróci do tej rundy.';
+    case 'block':
+      return 'Drużyna nie dołączy ponownie do tego lobby.';
+    case 'remove':
+      return 'Usunięcie nie działa, jeśli drużyna ma już zgłoszenia.';
+    default: {
+      const _exhaustive: never = pending.type;
+      return _exhaustive;
+    }
+  }
+}
+
+function pendingConfirm(pending: PendingAction | null): string {
+  if (!pending) {
+    return 'Potwierdź';
+  }
+  switch (pending.type) {
+    case 'kick':
+      return 'Wyrzuć';
+    case 'block':
+      return 'Zablokuj';
+    case 'remove':
+      return 'Usuń';
+    default: {
+      const _exhaustive: never = pending.type;
+      return _exhaustive;
+    }
+  }
+}
+

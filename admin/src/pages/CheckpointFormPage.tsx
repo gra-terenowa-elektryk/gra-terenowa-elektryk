@@ -11,10 +11,26 @@ import { HttpError } from '../api/client';
 import { Button } from '../components/Button';
 import { CheckpointMap } from '../components/CheckpointMap';
 import { CheckpointTasksPanel } from '../components/CheckpointTasksPanel';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { TextArea } from '../components/TextArea';
 import { TextField } from '../components/TextField';
 import { maskPreview } from '../utils/letterMask';
-import styles from './CheckpointFormPage.module.css';
+import { Alert } from '@/components/ui/alert';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { confirmByLabel, revealAsLabel } from '@/lib/labels';
 
 const DEFAULT_LAT = 52.2297;
 const DEFAULT_LNG = 21.0122;
@@ -42,6 +58,7 @@ export function CheckpointFormPage() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!gameId || isNew || !checkpointId) {
@@ -126,9 +143,6 @@ export function CheckpointFormPage() {
     if (!gameId || isNew || !checkpointId) {
       return;
     }
-    if (!window.confirm('Usunąć ten punkt?')) {
-      return;
-    }
     setDeleting(true);
     setSaveError(null);
     try {
@@ -140,184 +154,223 @@ export function CheckpointFormPage() {
       );
     } finally {
       setDeleting(false);
+      setDeleteOpen(false);
     }
   }
 
   if (!gameId) {
-    return <p className={styles.muted}>Brak identyfikatora gry.</p>;
+    return <p className="text-forest-muted">Brak identyfikatora gry.</p>;
   }
 
   if (loading) {
-    return <p className={styles.muted}>Wczytywanie formularza punktu…</p>;
+    return <p className="text-forest-muted">Wczytywanie formularza punktu…</p>;
   }
 
   if (loadError) {
     return (
-      <div className={styles.page}>
-        <p className={styles.error} role="alert">
-          {loadError}
-        </p>
-        <Link to={`/games/${gameId}/editor`}>
-          <Button variant="secondary">Wróć do kreatora</Button>
-        </Link>
+      <div className="flex flex-col gap-6">
+        <Alert variant="destructive">{loadError}</Alert>
+        <Button asChild variant="secondary">
+          <Link to={`/games/${gameId}/editor`}>Wróć do kreatora</Link>
+        </Button>
       </div>
     );
   }
 
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
+    <div className="flex flex-col gap-8">
+      <header className="flex flex-col gap-2">
         <h1>{isNew ? 'Nowy punkt' : 'Formularz punktu'}</h1>
-        <Link to={`/games/${gameId}/editor`} className={styles.backLink}>
-          ← Kreator gry
-        </Link>
       </header>
 
-      <form className={styles.layout} onSubmit={handleSave}>
-        <div className={styles.fields}>
-          <TextField
-            label="Nazwa miejsca"
-            name="place_name"
-            value={placeName}
-            onChange={(e) => setPlaceName(e.target.value)}
-            maxLength={160}
-            required
-            error={saveError ?? undefined}
-          />
-          <TextArea
-            label="Wskazówka (clue)"
-            name="clue_text"
-            value={clueText}
-            onChange={(e) => setClueText(e.target.value)}
-            rows={4}
-            required
-          />
-          <TextArea
-            label="Notatka (story)"
-            name="story_text"
-            value={storyText}
-            onChange={(e) => setStoryText(e.target.value)}
-            rows={3}
-          />
-          <TextArea
-            label="Treść podpowiedzi 3"
-            name="extra_clue_text"
-            value={extraClueText}
-            onChange={(e) => setExtraClueText(e.target.value)}
-            rows={2}
-          />
-          <TextField
-            label="Maska liter (puste = policz z nazwy)"
-            name="letter_mask"
-            value={letterMask}
-            onChange={(e) => setLetterMask(e.target.value)}
-            maxLength={200}
-          />
-          <p className={styles.maskPreview}>
-            Podgląd maski:{' '}
-            <span className={styles.mono}>{previewMask || '—'}</span>
-          </p>
-          <div className={styles.fieldBlock}>
-            <label className={styles.selectLabel} htmlFor="confirm_by">
-              Potwierdzenie (confirm_by)
-            </label>
-            <select
-              id="confirm_by"
-              className={styles.select}
-              value={confirmBy}
-              onChange={(e) =>
-                setConfirmBy(e.target.value as 'gps' | 'name' | 'either')
-              }
-            >
-              <option value="gps">gps</option>
-              <option value="name">name</option>
-              <option value="either">either</option>
-            </select>
-          </div>
-          <div className={styles.fieldBlock}>
-            <label className={styles.selectLabel} htmlFor="reveal_as">
-              Odsłonięcie (reveal_as)
-            </label>
-            <select
-              id="reveal_as"
-              className={styles.select}
-              value={revealAs}
-              onChange={(e) =>
-                setRevealAs(e.target.value as 'route' | 'name')
-              }
-            >
-              <option value="route">route</option>
-              <option value="name">name</option>
-            </select>
-          </div>
-          <div className={styles.coordsRow}>
-            <TextField
-              label="Szerokość (lat)"
-              name="lat"
-              type="number"
-              step="any"
-              className={styles.monoField}
-              value={String(lat)}
-              onChange={(e) => setLat(Number.parseFloat(e.target.value) || 0)}
+      <form
+        className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+        onSubmit={handleSave}
+      >
+        <Card>
+          <CardHeader>
+            <CardTitle>Treść punktu</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-col gap-6">
+              <TextField
+                label="Nazwa miejsca"
+                name="place_name"
+                value={placeName}
+                onChange={(e) => setPlaceName(e.target.value)}
+                maxLength={160}
+                required
+                error={saveError ?? undefined}
+              />
+              <TextArea
+                label="Wskazówka (clue)"
+                name="clue_text"
+                value={clueText}
+                onChange={(e) => setClueText(e.target.value)}
+                rows={4}
+                required
+              />
+              <TextArea
+                label="Notatka (story)"
+                name="story_text"
+                value={storyText}
+                onChange={(e) => setStoryText(e.target.value)}
+                rows={3}
+              />
+              <TextArea
+                label="Treść podpowiedzi 3"
+                name="extra_clue_text"
+                value={extraClueText}
+                onChange={(e) => setExtraClueText(e.target.value)}
+                rows={2}
+              />
+              <TextField
+                label="Maska liter (puste = policz z nazwy)"
+                name="letter_mask"
+                value={letterMask}
+                onChange={(e) => setLetterMask(e.target.value)}
+                maxLength={200}
+              />
+              <p className="m-0 text-sm text-forest-muted">
+                Podgląd maski:{' '}
+                <span className="font-mono text-forest">
+                  {previewMask || '—'}
+                </span>
+              </p>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="confirm_by">Potwierdzenie</Label>
+                <Select
+                  value={confirmBy}
+                  onValueChange={(value) =>
+                    setConfirmBy(value as 'gps' | 'name' | 'either')
+                  }
+                >
+                  <SelectTrigger id="confirm_by">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(['gps', 'name', 'either'] as const).map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {confirmByLabel(value)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="reveal_as">Odsłonięcie</Label>
+                <Select
+                  value={revealAs}
+                  onValueChange={(value) =>
+                    setRevealAs(value as 'route' | 'name')
+                  }
+                >
+                  <SelectTrigger id="reveal_as">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(['route', 'name'] as const).map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {revealAsLabel(value)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <TextField
+                  label="Szerokość (lat)"
+                  name="lat"
+                  type="number"
+                  step="any"
+                  className="font-mono"
+                  value={String(lat)}
+                  onChange={(e) =>
+                    setLat(Number.parseFloat(e.target.value) || 0)
+                  }
+                />
+                <TextField
+                  label="Długość (lng)"
+                  name="lng"
+                  type="number"
+                  step="any"
+                  className="font-mono"
+                  value={String(lng)}
+                  onChange={(e) =>
+                    setLng(Number.parseFloat(e.target.value) || 0)
+                  }
+                />
+                <TextField
+                  label="Promień (m)"
+                  name="radius_m"
+                  type="number"
+                  min={1}
+                  max={5000}
+                  className="font-mono"
+                  value={String(radiusM)}
+                  onChange={(e) =>
+                    setRadiusM(
+                      Math.min(
+                        5000,
+                        Math.max(1, Number.parseInt(e.target.value, 10) || 1),
+                      ),
+                    )
+                  }
+                />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" variant="primary" disabled={saving}>
+                  {saving ? 'Zapisywanie…' : 'Zapisz punkt'}
+                </Button>
+                {!isNew ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={deleting}
+                    onClick={() => setDeleteOpen(true)}
+                  >
+                    Usuń punkt
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Mapa</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <CheckpointMap
+              lat={lat}
+              lng={lng}
+              radiusM={radiusM}
+              onPositionChange={(nextLat, nextLng) => {
+                setLat(nextLat);
+                setLng(nextLng);
+              }}
             />
-            <TextField
-              label="Długość (lng)"
-              name="lng"
-              type="number"
-              step="any"
-              className={styles.monoField}
-              value={String(lng)}
-              onChange={(e) => setLng(Number.parseFloat(e.target.value) || 0)}
-            />
-            <TextField
-              label="Promień (m)"
-              name="radius_m"
-              type="number"
-              min={1}
-              max={5000}
-              className={styles.monoField}
-              value={String(radiusM)}
-              onChange={(e) =>
-                setRadiusM(Math.min(5000, Math.max(1, Number.parseInt(e.target.value, 10) || 1)))
-              }
-            />
-          </div>
-          <div className={styles.actions}>
-            <Button type="submit" variant="secondary" disabled={saving}>
-              {saving ? 'Zapisywanie…' : 'Zapisz punkt'}
-            </Button>
-            {!isNew ? (
-              <Button
-                type="button"
-                variant="destructive"
-                disabled={deleting}
-                onClick={() => void handleDelete()}
-              >
-                Usuń punkt
-              </Button>
-            ) : null}
-          </div>
-        </div>
-        <div className={styles.mapColumn}>
-          <CheckpointMap
-            lat={lat}
-            lng={lng}
-            radiusM={radiusM}
-            onPositionChange={(nextLat, nextLng) => {
-              setLat(nextLat);
-              setLng(nextLng);
-            }}
-          />
-        </div>
+          </CardContent>
+        </Card>
       </form>
 
       {!isNew && checkpointId ? (
         <CheckpointTasksPanel checkpointId={checkpointId} />
       ) : (
-        <p className={styles.muted}>
+        <p className="m-0 text-forest-muted">
           Zadania dodasz po pierwszym zapisaniu punktu.
         </p>
       )}
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="Usunąć ten punkt?"
+        description="Zadania punktu znikną razem z nim."
+        confirmLabel="Usuń punkt"
+        busy={deleting}
+        onConfirm={() => void handleDelete()}
+      />
     </div>
   );
 }

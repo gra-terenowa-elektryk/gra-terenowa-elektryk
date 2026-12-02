@@ -6,10 +6,26 @@ import { HttpError } from '../api/client';
 import type { GameListItem, GameStatus } from '../api/types';
 import { Button } from '../components/Button';
 import { TextField } from '../components/TextField';
-import styles from './GamesListPage.module.css';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { gameStatusLabel } from '@/lib/labels';
 
-const STATUS_OPTIONS: Array<{ value: '' | GameStatus; label: string }> = [
-  { value: '', label: 'Wszystkie statusy' },
+const STATUS_OPTIONS: Array<{ value: 'all' | GameStatus; label: string }> = [
+  { value: 'all', label: 'Wszystkie statusy' },
   { value: 'draft', label: 'Szkic' },
   { value: 'published', label: 'Opublikowana' },
 ];
@@ -38,8 +54,8 @@ export function GamesListPage() {
   const [creating, setCreating] = useState(false);
 
   const [filterQ, setFilterQ] = useState(qParam);
-  const [filterStatus, setFilterStatus] = useState<'' | GameStatus>(
-    statusParam === 'draft' || statusParam === 'published' ? statusParam : '',
+  const [filterStatus, setFilterStatus] = useState<'all' | GameStatus>(
+    statusParam === 'draft' || statusParam === 'published' ? statusParam : 'all',
   );
 
   const loadGames = useCallback(async () => {
@@ -70,7 +86,7 @@ export function GamesListPage() {
   function applyFilters(event: FormEvent) {
     event.preventDefault();
     const next = new URLSearchParams();
-    if (filterStatus) {
+    if (filterStatus !== 'all') {
       next.set('status', filterStatus);
     }
     if (filterQ.trim()) {
@@ -112,132 +128,142 @@ export function GamesListPage() {
   }
 
   return (
-    <div className={styles.page}>
-      <header className={styles.pageHeader}>
+    <div className="flex flex-col gap-8">
+      <header className="flex flex-col gap-2">
         <h1>Lista gier</h1>
-        <p className={styles.lead}>
+        <p className="m-0 text-forest-muted">
           Filtruj według statusu i tytułu. Pusty wynik zostaje na tej stronie.
         </p>
       </header>
 
-      <section className={styles.section} aria-labelledby="filter-heading">
-        <h2 id="filter-heading" className={styles.sectionTitle}>
-          Filtr
-        </h2>
-        <form className={styles.filterForm} onSubmit={applyFilters}>
-          <TextField
-            label="Szukaj w tytule"
-            name="q"
-            value={filterQ}
-            onChange={(e) => setFilterQ(e.target.value)}
-            autoComplete="off"
-          />
-          <div className={styles.fieldBlock}>
-            <label className={styles.selectLabel} htmlFor="status">
-              Status
-            </label>
-            <select
-              id="status"
-              name="status"
-              className={styles.select}
-              value={filterStatus}
-              onChange={(e) =>
-                setFilterStatus(e.target.value as '' | GameStatus)
-              }
-            >
-              {STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value || 'all'} value={opt.value}>
-                  {opt.label}
-                </option>
+      <Card aria-labelledby="filter-heading">
+        <CardHeader>
+          <CardTitle id="filter-heading">Filtr</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form className="flex max-w-lg flex-col gap-6" onSubmit={applyFilters}>
+            <TextField
+              label="Szukaj w tytule"
+              name="q"
+              value={filterQ}
+              onChange={(e) => setFilterQ(e.target.value)}
+              autoComplete="off"
+            />
+            <div className="flex flex-col gap-1">
+              <label className="text-sm font-medium text-forest" htmlFor="status">
+                Status
+              </label>
+              <Select
+                value={filterStatus}
+                onValueChange={(value) =>
+                  setFilterStatus(value as 'all' | GameStatus)
+                }
+              >
+                <SelectTrigger id="status">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {STATUS_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Button type="submit" variant="secondary">
+                Zastosuj filtr
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card aria-labelledby="new-game-heading">
+        <CardHeader>
+          <CardTitle id="new-game-heading">Nowa gra</CardTitle>
+          <CardDescription>
+            Tytuł wystarczy na start — resztę uzupełnisz w kreatorze.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form className="flex max-w-lg flex-col gap-6" onSubmit={handleCreate}>
+            <TextField
+              label="Tytuł"
+              name="title"
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              maxLength={120}
+              required
+              error={createError ?? undefined}
+            />
+            <TextField
+              label="Opis"
+              name="description"
+              value={newDescription}
+              onChange={(e) => setNewDescription(e.target.value)}
+              maxLength={4000}
+            />
+            <div>
+              <Button type="submit" variant="primary" disabled={creating}>
+                {creating ? 'Tworzenie…' : 'Utwórz i otwórz kreator'}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card aria-labelledby="games-heading">
+        <CardHeader>
+          <CardTitle id="games-heading">Gry</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {listError ? <Alert variant="destructive">{listError}</Alert> : null}
+          {loading ? (
+            <p className="m-0 text-forest-muted">Wczytywanie…</p>
+          ) : games.length === 0 ? (
+            <p className="m-0 text-forest-muted">
+              Brak gier dla wybranego filtra. Zmień filtr albo utwórz nową grę.
+            </p>
+          ) : (
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {games.map((game) => (
+                <li
+                  key={game.id}
+                  className="flex flex-wrap items-center gap-3 rounded-lg border border-oat-line bg-oat px-4 py-3"
+                >
+                  <div className="flex min-w-48 flex-1 flex-wrap items-center gap-2">
+                    <Link
+                      to={`/games/${game.id}/editor`}
+                      className="font-semibold text-forest no-underline hover:underline"
+                    >
+                      {game.title}
+                    </Link>
+                    <Badge>{gameStatusLabel(game.status)}</Badge>
+                  </div>
+                  <div className="flex flex-col gap-1 text-sm">
+                    <span className="font-mono tabular-nums">
+                      {game.checkpoint_count} punktów
+                    </span>
+                    <span className="text-forest-muted">
+                      {formatDate(game.updated_at)}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild variant="secondary">
+                      <Link to={`/games/${game.id}/editor`}>Kreator</Link>
+                    </Button>
+                    <Button asChild variant="ghost">
+                      <Link to={`/games/${game.id}/lobbies`}>Lobby</Link>
+                    </Button>
+                  </div>
+                </li>
               ))}
-            </select>
-          </div>
-          <div className={styles.filterActions}>
-            <Button type="submit" variant="secondary">
-              Zastosuj filtr
-            </Button>
-          </div>
-        </form>
-      </section>
-
-      <section className={styles.section} aria-labelledby="new-game-heading">
-        <h2 id="new-game-heading" className={styles.sectionTitle}>
-          Nowa gra
-        </h2>
-        <form className={styles.createForm} onSubmit={handleCreate}>
-          <TextField
-            label="Tytuł"
-            name="title"
-            value={newTitle}
-            onChange={(e) => setNewTitle(e.target.value)}
-            maxLength={120}
-            required
-            error={createError ?? undefined}
-          />
-          <TextField
-            label="Opis"
-            name="description"
-            value={newDescription}
-            onChange={(e) => setNewDescription(e.target.value)}
-            maxLength={4000}
-          />
-          <Button type="submit" variant="primary" disabled={creating}>
-            {creating ? 'Tworzenie…' : 'Utwórz i otwórz kreator'}
-          </Button>
-        </form>
-      </section>
-
-      <section className={styles.section} aria-labelledby="games-heading">
-        <h2 id="games-heading" className={styles.sectionTitle}>
-          Gry
-        </h2>
-        {listError ? (
-          <p className={styles.listError} role="alert">
-            {listError}
-          </p>
-        ) : null}
-        {loading ? (
-          <p className={styles.muted}>Wczytywanie…</p>
-        ) : games.length === 0 ? (
-          <p className={styles.muted}>
-            Brak gier dla wybranego filtra. Zmień filtr albo utwórz nową grę.
-          </p>
-        ) : (
-          <ul className={styles.gameList}>
-            {games.map((game) => (
-              <li key={game.id} className={styles.gameRow}>
-                <div className={styles.gameMain}>
-                  <Link
-                    to={`/games/${game.id}/editor`}
-                    className={styles.gameTitle}
-                  >
-                    {game.title}
-                  </Link>
-                  <span className={styles.statusBadge}>
-                    {game.status === 'draft' ? 'Szkic' : 'Opublikowana'}
-                  </span>
-                </div>
-                <div className={styles.gameMeta}>
-                  <span className={styles.mono}>
-                    {game.checkpoint_count} punktów
-                  </span>
-                  <span className={styles.muted}>
-                    {formatDate(game.updated_at)}
-                  </span>
-                </div>
-                <div className={styles.rowActions}>
-                  <Link to={`/games/${game.id}/editor`}>
-                    <Button variant="secondary">Kreator</Button>
-                  </Link>
-                  <Link to={`/games/${game.id}/lobbies`}>
-                    <Button variant="ghost">Lobby</Button>
-                  </Link>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+            </ul>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

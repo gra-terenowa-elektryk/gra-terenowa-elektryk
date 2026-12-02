@@ -4,20 +4,16 @@ import { createLobby, listGameLobbies } from '../api/lobbies';
 import { HttpError } from '../api/client';
 import type { LobbyListItem } from '../api/lobbies';
 import { Button } from '../components/Button';
-import styles from './GameLobbiesPage.module.css';
-
-function statusLabel(status: LobbyListItem['status']): string {
-  switch (status) {
-    case 'waiting':
-      return 'Oczekiwanie';
-    case 'active':
-      return 'Aktywne';
-    case 'finished':
-      return 'Zakończone';
-    default:
-      return status;
-  }
-}
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { lobbyStatusLabel } from '@/lib/labels';
 
 export function GameLobbiesPage() {
   const { gameId } = useParams();
@@ -66,59 +62,77 @@ export function GameLobbiesPage() {
   }
 
   if (!gameId) {
-    return <p className={styles.muted}>Brak identyfikatora gry.</p>;
+    return <p className="text-forest-muted">Brak identyfikatora gry.</p>;
   }
 
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
+    <div className="flex flex-col gap-8">
+      <header className="flex flex-col gap-2">
         <h1>Lobby gry</h1>
-        <Link to={`/games/${gameId}/editor`} className={styles.backLink}>
-          ← Kreator
-        </Link>
+        <p className="m-0 text-forest-muted">
+          Kod QR i lista drużyn są na ekranie konkretnego lobby.
+        </p>
       </header>
 
-      {error ? (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      ) : null}
+      {error ? <Alert variant="destructive">{error}</Alert> : null}
 
-      <Button
-        type="button"
-        variant="primary"
-        disabled={creating}
-        onClick={() => void handleCreate()}
-      >
-        {creating ? 'Tworzenie…' : 'Utwórz lobby'}
-      </Button>
+      <Card>
+        <CardHeader>
+          <CardTitle>Nowe lobby</CardTitle>
+          <CardDescription>
+            Gra musi być opublikowana, żeby utworzyć lobby.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button
+            type="button"
+            variant="primary"
+            disabled={creating}
+            onClick={() => void handleCreate()}
+          >
+            {creating ? 'Tworzenie…' : 'Utwórz lobby'}
+          </Button>
+        </CardContent>
+      </Card>
 
-      {loading ? (
-        <p className={styles.muted}>Wczytywanie…</p>
-      ) : lobbies.length === 0 ? (
-        <p className={styles.muted}>Brak lobby — utwórz pierwsze, gdy gra jest opublikowana.</p>
-      ) : (
-        <ul className={styles.list}>
-          {lobbies.map((lobby) => (
-            <li key={lobby.id} className={styles.row}>
-              <Link
-                to={`/games/${gameId}/lobbies/${lobby.id}`}
-                className={styles.code}
-              >
-                {lobby.join_code}
-              </Link>
-              <span>{statusLabel(lobby.status)}</span>
-              <span className={styles.meta}>
-                {lobby.team_count} drużyn ·{' '}
-                {new Intl.DateTimeFormat('pl-PL', {
-                  dateStyle: 'short',
-                  timeStyle: 'short',
-                }).format(new Date(lobby.created_at))}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <Card aria-labelledby="lobbies-heading">
+        <CardHeader>
+          <CardTitle id="lobbies-heading">Lobby</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <p className="m-0 text-forest-muted">Wczytywanie…</p>
+          ) : lobbies.length === 0 ? (
+            <p className="m-0 text-forest-muted">
+              Brak lobby — utwórz pierwsze, gdy gra jest opublikowana.
+            </p>
+          ) : (
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {lobbies.map((lobby) => (
+                <li
+                  key={lobby.id}
+                  className="flex flex-wrap items-center gap-3 rounded-lg border border-oat-line bg-oat px-4 py-3"
+                >
+                  <Link
+                    to={`/games/${gameId}/lobbies/${lobby.id}`}
+                    className="font-mono text-xl font-semibold tracking-[0.2em] no-underline hover:underline"
+                  >
+                    {lobby.join_code}
+                  </Link>
+                  <Badge>{lobbyStatusLabel(lobby.status)}</Badge>
+                  <span className="text-sm text-forest-muted">
+                    {lobby.team_count} drużyn ·{' '}
+                    {new Intl.DateTimeFormat('pl-PL', {
+                      dateStyle: 'short',
+                      timeStyle: 'short',
+                    }).format(new Date(lobby.created_at))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

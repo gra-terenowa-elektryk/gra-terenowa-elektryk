@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
   acceptSubmission,
   listPendingPhotoSubmissions,
@@ -9,9 +9,17 @@ import {
 } from '../api/submissions';
 import { HttpError } from '../api/client';
 import { Button } from '../components/Button';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { TextField } from '../components/TextField';
 import { connectAdminLobbySocket } from '../realtime/socket';
-import styles from './PhotoQueuePage.module.css';
+import { Alert } from '@/components/ui/alert';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 
 export function PhotoQueuePage() {
   const { gameId, lobbyId } = useParams();
@@ -21,6 +29,7 @@ export function PhotoQueuePage() {
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pointsById, setPointsById] = useState<Record<string, string>>({});
+  const [rejectTarget, setRejectTarget] = useState<SubmissionAdmin | null>(null);
 
   const load = useCallback(async () => {
     if (!lobbyId) {
@@ -69,13 +78,15 @@ export function PhotoQueuePage() {
     });
     try {
       const raw = pointsById[row.id];
-      const points = raw !== undefined && raw !== '' ? Number.parseInt(raw, 10) : undefined;
+      const points =
+        raw !== undefined && raw !== '' ? Number.parseInt(raw, 10) : undefined;
       await acceptSubmission(row.id, {
         points_awarded: points,
       });
       setRows((current) => current.filter((r) => r.id !== row.id));
     } catch (err) {
-      const message = err instanceof HttpError ? err.message : 'Akceptacja nie powiodła się.';
+      const message =
+        err instanceof HttpError ? err.message : 'Akceptacja nie powiodła się.';
       if (err instanceof HttpError && err.code === 'submission_not_pending') {
         await load();
       }
@@ -95,8 +106,10 @@ export function PhotoQueuePage() {
     try {
       await rejectSubmission(row.id);
       setRows((current) => current.filter((r) => r.id !== row.id));
+      setRejectTarget(null);
     } catch (err) {
-      const message = err instanceof HttpError ? err.message : 'Odrzucenie nie powiodło się.';
+      const message =
+        err instanceof HttpError ? err.message : 'Odrzucenie nie powiodło się.';
       if (err instanceof HttpError && err.code === 'submission_not_pending') {
         await load();
       }
@@ -107,91 +120,118 @@ export function PhotoQueuePage() {
   }
 
   if (!gameId || !lobbyId) {
-    return <p className={styles.muted}>Brak identyfikatora lobby.</p>;
+    return <p className="text-forest-muted">Brak identyfikatora lobby.</p>;
   }
 
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
+    <div className="flex flex-col gap-8">
+      <header className="flex flex-col gap-2">
         <h1>Kolejka zdjęć</h1>
-        <Link
-          to={`/games/${gameId}/lobbies/${lobbyId}`}
-          className={styles.backLink}
-        >
-          ← Lobby
-        </Link>
+        <p className="m-0 text-forest-muted">
+          Akceptacja jest jedyną główną akcją. Odrzucenie wymaga potwierdzenia.
+        </p>
       </header>
 
-      {listError ? (
-        <p className={styles.error} role="alert">
-          {listError}
-        </p>
-      ) : null}
+      {listError ? <Alert variant="destructive">{listError}</Alert> : null}
 
-      {loading ? (
-        <p className={styles.muted}>Wczytywanie…</p>
-      ) : rows.length === 0 ? (
-        <p className={styles.muted}>Brak oczekujących zdjęć.</p>
-      ) : (
-        <ul className={styles.list}>
-          {rows.map((row) => (
-            <li key={row.id} className={styles.row}>
-              {row.photo_url ? (
-                <img
-                  className={styles.thumb}
-                  src={uploadImageUrl(row.photo_url)}
-                  alt={`Zdjęcie od ${row.team_name}`}
-                  width={96}
-                  height={96}
-                />
-              ) : null}
-              <div className={styles.body}>
-                <p className={styles.title}>
-                  {row.team_name} · {row.checkpoint_name}
-                </p>
-                <p className={styles.muted}>{row.task_prompt}</p>
-                <TextField
-                  label="Punkty (puste = task_base)"
-                  name={`points-${row.id}`}
-                  type="number"
-                  min={0}
-                  className={styles.pointsField}
-                  value={pointsById[row.id] ?? ''}
-                  onChange={(e) =>
-                    setPointsById((prev) => ({
-                      ...prev,
-                      [row.id]: e.target.value,
-                    }))
-                  }
-                />
-                {rowErrors[row.id] ? (
-                  <p className={styles.rowError} role="alert">
-                    {rowErrors[row.id]}
-                  </p>
-                ) : null}
-              </div>
-              <div className={styles.actions}>
-                <Button
-                  type="button"
-                  variant="primary"
-                  disabled={busyId === row.id}
-                  onClick={() => void handleAccept(row)}
+      <Card>
+        <CardHeader>
+          <CardTitle>Oczekujące</CardTitle>
+          <CardDescription>Zdjęcia zadań do ręcznej oceny.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <p className="m-0 text-forest-muted">Wczytywanie…</p>
+          ) : rows.length === 0 ? (
+            <p className="m-0 text-forest-muted">Brak oczekujących zdjęć.</p>
+          ) : (
+            <ul className="m-0 flex list-none flex-col gap-3 p-0">
+              {rows.map((row) => (
+                <li
+                  key={row.id}
+                  className="flex flex-wrap gap-4 rounded-lg border border-oat-line bg-oat p-4"
                 >
-                  Akceptuj
-                </Button>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  disabled={busyId === row.id}
-                  onClick={() => void handleReject(row)}
-                >
-                  Odrzuć
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+                  {row.photo_url ? (
+                    <img
+                      className="size-24 rounded-md object-cover"
+                      src={uploadImageUrl(row.photo_url)}
+                      alt={`Zdjęcie od ${row.team_name}`}
+                      width={96}
+                      height={96}
+                    />
+                  ) : null}
+                  <div className="flex min-w-48 flex-1 flex-col gap-2">
+                    <p className="m-0 font-semibold">
+                      {row.team_name} · {row.checkpoint_name}
+                    </p>
+                    <p className="m-0 text-sm text-forest-muted">
+                      {row.task_prompt}
+                    </p>
+                    <TextField
+                      label="Punkty (puste = task_base)"
+                      name={`points-${row.id}`}
+                      type="number"
+                      min={0}
+                      value={pointsById[row.id] ?? ''}
+                      onChange={(e) =>
+                        setPointsById((prev) => ({
+                          ...prev,
+                          [row.id]: e.target.value,
+                        }))
+                      }
+                    />
+                    {rowErrors[row.id] ? (
+                      <p className="m-0 text-sm text-tomato" role="alert">
+                        {rowErrors[row.id]}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap items-start gap-2">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      disabled={busyId === row.id}
+                      onClick={() => void handleAccept(row)}
+                    >
+                      Akceptuj
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={busyId === row.id}
+                      onClick={() => setRejectTarget(row)}
+                    >
+                      Odrzuć
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <ConfirmDialog
+        open={rejectTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRejectTarget(null);
+          }
+        }}
+        title={
+          rejectTarget
+            ? `Odrzucić zdjęcie drużyny ${rejectTarget.team_name}?`
+            : 'Odrzucić zdjęcie?'
+        }
+        description="Drużyna zobaczy odrzucenie przy synchronizacji skrzynki."
+        confirmLabel="Odrzuć"
+        busy={busyId !== null}
+        onConfirm={() => {
+          if (rejectTarget) {
+            void handleReject(rejectTarget);
+          }
+        }}
+      />
     </div>
   );
 }

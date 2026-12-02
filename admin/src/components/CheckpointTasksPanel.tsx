@@ -10,6 +10,7 @@ import {
 import { HttpError } from '../api/client';
 import type { CheckpointTask } from '../api/types';
 import { Button } from './Button';
+import { ConfirmDialog } from './ConfirmDialog';
 import { TextArea } from './TextArea';
 import { TextField } from './TextField';
 import {
@@ -18,7 +19,20 @@ import {
   taskTypeLabel,
   type TaskType,
 } from '../utils/taskTypes';
-import styles from './CheckpointTasksPanel.module.css';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 type CheckpointTasksPanelProps = {
   checkpointId: string;
@@ -73,6 +87,7 @@ export function CheckpointTasksPanel({ checkpointId }: CheckpointTasksPanelProps
   const [photoHint, setPhotoHint] = useState('');
   const [gpsAuto, setGpsAuto] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -225,12 +240,10 @@ export function CheckpointTasksPanel({ checkpointId }: CheckpointTasksPanelProps
   }
 
   async function handleDelete(taskId: string) {
-    if (!window.confirm('Usunąć to zadanie?')) {
-      return;
-    }
     setError(null);
     try {
       await deleteCheckpointTask(checkpointId, taskId);
+      setDeleteId(null);
       await load();
     } catch (err) {
       setError(
@@ -266,271 +279,292 @@ export function CheckpointTasksPanel({ checkpointId }: CheckpointTasksPanelProps
   }
 
   return (
-    <section className={styles.panel} aria-labelledby="tasks-heading">
-      <div className={styles.headerRow}>
-        <h2 id="tasks-heading" className={styles.title}>
-          Zadania punktu
-        </h2>
+    <Card aria-labelledby="tasks-heading">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
+        <CardTitle id="tasks-heading">Zadania punktu</CardTitle>
         <Button type="button" variant="secondary" onClick={openNew}>
           Dodaj zadanie
         </Button>
-      </div>
+      </CardHeader>
+      <CardContent>
+        {error ? (
+          <p className="m-0 text-sm text-tomato" role="alert">
+            {error}
+          </p>
+        ) : null}
 
-      {error ? (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      ) : null}
+        {loading ? <p className="m-0 text-forest-muted">Wczytywanie zadań…</p> : null}
 
-      {loading ? <p className={styles.muted}>Wczytywanie zadań…</p> : null}
+        {!loading && tasks.length === 0 && editingId === null ? (
+          <p className="m-0 text-forest-muted">
+            Brak zadań — dodaj co najmniej jedno przed publikacją.
+          </p>
+        ) : null}
 
-      {!loading && tasks.length === 0 && editingId === null ? (
-        <p className={styles.muted}>Brak zadań — dodaj co najmniej jedno przed publikacją.</p>
-      ) : null}
-
-      <ol className={styles.list}>
-        {tasks.map((task, index) => (
-          <li key={task.id} className={styles.row}>
-            <span className={styles.order}>{task.order}.</span>
-            <div className={styles.rowBody}>
-              <p className={styles.prompt}>{task.prompt}</p>
-              <p className={styles.meta}>
-                {taskTypeLabel(task.task_type)} · {configSummary(task)}
-              </p>
-            </div>
-            <div className={styles.rowActions}>
-              <Button type="button" variant="ghost" onClick={() => openEdit(task)}>
-                Edytuj
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={index === 0}
-                onClick={() => void moveTask(index, -1)}
-                aria-label="Przesuń w górę"
-              >
-                ↑
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={index === tasks.length - 1}
-                onClick={() => void moveTask(index, 1)}
-                aria-label="Przesuń w dół"
-              >
-                ↓
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={() => void handleDelete(task.id)}
-              >
-                Usuń
-              </Button>
-            </div>
-          </li>
-        ))}
-      </ol>
-
-      {editingId !== null ? (
-        <form className={styles.editor} onSubmit={handleSubmit}>
-          <h3 className={styles.editorTitle}>
-            {editingId === 'new' ? 'Nowe zadanie' : 'Edycja zadania'}
-          </h3>
-          <div className={styles.fieldBlock}>
-            <label className={styles.label} htmlFor="task_type">
-              Typ
-            </label>
-            <select
-              id="task_type"
-              className={styles.select}
-              value={taskType}
-              onChange={(e) => onTypeChange(e.target.value as TaskType)}
+        <ol className="m-0 flex list-none flex-col gap-2 p-0">
+          {tasks.map((task, index) => (
+            <li
+              key={task.id}
+              className="flex flex-wrap items-start gap-3 rounded-lg border border-oat-line bg-oat px-4 py-3"
             >
-              {TASK_TYPE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <TextArea
-            label="Treść pytania (prompt)"
-            name="prompt"
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            rows={3}
-            required
-          />
-
-          {taskType === 'text_input' ? (
-            <>
-              <TextArea
-                label="Poprawne odpowiedzi (jedna na linię)"
-                name="accepted_answers"
-                value={answersText}
-                onChange={(e) => setAnswersText(e.target.value)}
-                rows={3}
-              />
-              <label className={styles.check}>
-                <input
-                  type="checkbox"
-                  checked={caseSensitive}
-                  onChange={(e) => setCaseSensitive(e.target.checked)}
-                />
-                Uwzględniaj wielkość liter
-              </label>
-              <label className={styles.check}>
-                <input
-                  type="checkbox"
-                  checked={trim}
-                  onChange={(e) => setTrim(e.target.checked)}
-                />
-                Obcinaj białe znaki (trim)
-              </label>
-            </>
-          ) : null}
-
-          {(taskType === 'single_choice' || taskType === 'multi_choice') &&
-            options.map((opt, i) => (
-              <div key={opt.id} className={styles.optionRow}>
-                <TextField
-                  label={`Id opcji ${i + 1}`}
-                  name={`opt-id-${i}`}
-                  value={opt.id}
-                  onChange={(e) => {
-                    const next = [...options];
-                    next[i] = { ...next[i], id: e.target.value };
-                    setOptions(next);
-                  }}
-                />
-                <TextField
-                  label={`Etykieta ${i + 1}`}
-                  name={`opt-label-${i}`}
-                  value={opt.label}
-                  onChange={(e) => {
-                    const next = [...options];
-                    next[i] = { ...next[i], label: e.target.value };
-                    setOptions(next);
-                  }}
-                />
+              <span className="font-mono text-forest-muted">{task.order}.</span>
+              <div className="min-w-48 flex-1">
+                <p className="m-0 font-medium">{task.prompt}</p>
+                <p className="m-0 text-sm text-forest-muted">
+                  {taskTypeLabel(task.task_type)} · {configSummary(task)}
+                </p>
               </div>
-            ))}
+              <div className="flex flex-wrap gap-1">
+                <Button type="button" variant="ghost" onClick={() => openEdit(task)}>
+                  Edytuj
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={index === 0}
+                  onClick={() => void moveTask(index, -1)}
+                  aria-label="Przesuń w górę"
+                >
+                  ↑
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={index === tasks.length - 1}
+                  onClick={() => void moveTask(index, 1)}
+                  aria-label="Przesuń w dół"
+                >
+                  ↓
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setDeleteId(task.id)}
+                >
+                  Usuń
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ol>
 
-          {taskType === 'single_choice' ? (
-            <TextField
-              label="Poprawne id opcji"
-              name="correct_option_id"
-              value={correctSingle}
-              onChange={(e) => setCorrectSingle(e.target.value)}
+        {editingId !== null ? (
+          <form className="flex flex-col gap-6 border-t border-oat-line pt-6" onSubmit={handleSubmit}>
+            <h3 className="m-0 text-base font-semibold">
+              {editingId === 'new' ? 'Nowe zadanie' : 'Edycja zadania'}
+            </h3>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="task_type">Typ</Label>
+              <Select
+                value={taskType}
+                onValueChange={(value) => onTypeChange(value as TaskType)}
+              >
+                <SelectTrigger id="task_type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {TASK_TYPE_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <TextArea
+              label="Treść pytania (prompt)"
+              name="prompt"
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              rows={3}
+              required
             />
-          ) : null}
 
-          {taskType === 'multi_choice' ? (
-            <TextField
-              label="Poprawne id (po przecinku)"
-              name="correct_option_ids"
-              value={correctMulti.join(', ')}
-              onChange={(e) =>
-                setCorrectMulti(
-                  e.target.value
-                    .split(',')
-                    .map((s) => s.trim())
-                    .filter(Boolean),
-                )
-              }
-            />
-          ) : null}
+            {taskType === 'text_input' ? (
+              <>
+                <TextArea
+                  label="Poprawne odpowiedzi (jedna na linię)"
+                  name="accepted_answers"
+                  value={answersText}
+                  onChange={(e) => setAnswersText(e.target.value)}
+                  rows={3}
+                />
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={caseSensitive}
+                    onChange={(e) => setCaseSensitive(e.target.checked)}
+                  />
+                  Uwzględniaj wielkość liter
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={trim}
+                    onChange={(e) => setTrim(e.target.checked)}
+                  />
+                  Obcinaj białe znaki (trim)
+                </label>
+              </>
+            ) : null}
 
-          {taskType === 'matching'
-            ? pairs.map((pair, i) => (
-                <div key={pair.id} className={styles.optionRow}>
+            {(taskType === 'single_choice' || taskType === 'multi_choice') &&
+              options.map((opt, i) => (
+                <div key={opt.id} className="grid gap-4 sm:grid-cols-2">
                   <TextField
-                    label={`Para ${i + 1} id`}
-                    name={`pair-id-${i}`}
-                    value={pair.id}
+                    label={`Id opcji ${i + 1}`}
+                    name={`opt-id-${i}`}
+                    value={opt.id}
                     onChange={(e) => {
-                      const next = [...pairs];
+                      const next = [...options];
                       next[i] = { ...next[i], id: e.target.value };
-                      setPairs(next);
+                      setOptions(next);
                     }}
                   />
                   <TextField
-                    label="Lewo"
-                    name={`pair-left-${i}`}
-                    value={pair.left}
+                    label={`Etykieta ${i + 1}`}
+                    name={`opt-label-${i}`}
+                    value={opt.label}
                     onChange={(e) => {
-                      const next = [...pairs];
-                      next[i] = { ...next[i], left: e.target.value };
-                      setPairs(next);
-                    }}
-                  />
-                  <TextField
-                    label="Prawo"
-                    name={`pair-right-${i}`}
-                    value={pair.right}
-                    onChange={(e) => {
-                      const next = [...pairs];
-                      next[i] = { ...next[i], right: e.target.value };
-                      setPairs(next);
+                      const next = [...options];
+                      next[i] = { ...next[i], label: e.target.value };
+                      setOptions(next);
                     }}
                   />
                 </div>
-              ))
-            : null}
+              ))}
 
-          {taskType === 'photo_upload' ? (
-            <>
-              <label className={styles.check}>
-                <input
-                  type="checkbox"
-                  checked={photoApproval}
-                  onChange={(e) => setPhotoApproval(e.target.checked)}
-                />
-                Wymaga akceptacji admina
-              </label>
-              <label className={styles.check}>
-                <input
-                  type="checkbox"
-                  checked={photoGallery}
-                  onChange={(e) => setPhotoGallery(e.target.checked)}
-                />
-                Zezwalaj na galerię
-              </label>
+            {taskType === 'single_choice' ? (
               <TextField
-                label="Podpowiedź (hint)"
-                name="hint"
-                value={photoHint}
-                onChange={(e) => setPhotoHint(e.target.value)}
+                label="Poprawne id opcji"
+                name="correct_option_id"
+                value={correctSingle}
+                onChange={(e) => setCorrectSingle(e.target.value)}
               />
-            </>
-          ) : null}
+            ) : null}
 
-          {taskType === 'gps_only' ? (
-            <label className={styles.check}>
-              <input
-                type="checkbox"
-                checked={gpsAuto}
-                onChange={(e) => setGpsAuto(e.target.checked)}
+            {taskType === 'multi_choice' ? (
+              <TextField
+                label="Poprawne id (po przecinku)"
+                name="correct_option_ids"
+                value={correctMulti.join(', ')}
+                onChange={(e) =>
+                  setCorrectMulti(
+                    e.target.value
+                      .split(',')
+                      .map((s) => s.trim())
+                      .filter(Boolean),
+                  )
+                }
               />
-              Zalicz automatycznie po wejściu w promień
-            </label>
-          ) : null}
+            ) : null}
 
-          <div className={styles.editorActions}>
-            <Button type="submit" variant="secondary" disabled={saving}>
-              {saving ? 'Zapisywanie…' : 'Zapisz zadanie'}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setEditingId(null)}
-            >
-              Anuluj
-            </Button>
-          </div>
-        </form>
-      ) : null}
-    </section>
+            {taskType === 'matching'
+              ? pairs.map((pair, i) => (
+                  <div key={pair.id} className="grid gap-4 sm:grid-cols-3">
+                    <TextField
+                      label={`Para ${i + 1} id`}
+                      name={`pair-id-${i}`}
+                      value={pair.id}
+                      onChange={(e) => {
+                        const next = [...pairs];
+                        next[i] = { ...next[i], id: e.target.value };
+                        setPairs(next);
+                      }}
+                    />
+                    <TextField
+                      label="Lewo"
+                      name={`pair-left-${i}`}
+                      value={pair.left}
+                      onChange={(e) => {
+                        const next = [...pairs];
+                        next[i] = { ...next[i], left: e.target.value };
+                        setPairs(next);
+                      }}
+                    />
+                    <TextField
+                      label="Prawo"
+                      name={`pair-right-${i}`}
+                      value={pair.right}
+                      onChange={(e) => {
+                        const next = [...pairs];
+                        next[i] = { ...next[i], right: e.target.value };
+                        setPairs(next);
+                      }}
+                    />
+                  </div>
+                ))
+              : null}
+
+            {taskType === 'photo_upload' ? (
+              <>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={photoApproval}
+                    onChange={(e) => setPhotoApproval(e.target.checked)}
+                  />
+                  Wymaga akceptacji admina
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={photoGallery}
+                    onChange={(e) => setPhotoGallery(e.target.checked)}
+                  />
+                  Zezwalaj na galerię
+                </label>
+                <TextField
+                  label="Podpowiedź (hint)"
+                  name="hint"
+                  value={photoHint}
+                  onChange={(e) => setPhotoHint(e.target.value)}
+                />
+              </>
+            ) : null}
+
+            {taskType === 'gps_only' ? (
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={gpsAuto}
+                  onChange={(e) => setGpsAuto(e.target.checked)}
+                />
+                Zalicz automatycznie po wejściu w promień
+              </label>
+            ) : null}
+
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" variant="secondary" disabled={saving}>
+                {saving ? 'Zapisywanie…' : 'Zapisz zadanie'}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setEditingId(null)}
+              >
+                Anuluj
+              </Button>
+            </div>
+          </form>
+        ) : null}
+      </CardContent>
+      <ConfirmDialog
+        open={deleteId !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteId(null);
+          }
+        }}
+        title="Usunąć to zadanie?"
+        description="Opublikowana gra nie pozwoli usunąć ostatniego zadania."
+        confirmLabel="Usuń"
+        onConfirm={() => {
+          if (deleteId) {
+            void handleDelete(deleteId);
+          }
+        }}
+      />
+    </Card>
   );
 }

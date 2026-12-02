@@ -18,6 +18,6 @@ export interface TeamJoin {
      */
   team_name: string;
   origin: TeamJoinOrigin;
-  /** @minimum 1 */
-  points_to_visit: number;
+  /** Opcjonalne; gdy brak — serwer ustawia na liczbę punktów gry. */
+  points_to_visit?: number | null;
 }

@@ -30,7 +30,6 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
   const [joinCode, setJoinCode] = useState('');
   const [teamName, setTeamName] = useState('');
   const [origin, setOrigin] = useState<JoinBody['origin']>('resident');
-  const [points, setPoints] = useState('5');
   const [loading, setLoading] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -40,7 +39,6 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
     setFormError(null);
     setFieldErrors({});
     const parsedCode = parseJoinCode(joinCode) ?? joinCode.trim().toUpperCase();
-    const pointsNum = Number.parseInt(points, 10);
     if (!isJoinCode(parsedCode)) {
       setFieldErrors((e) => ({ ...e, join_code: 'Podaj 6-znakowy kod lobby.' }));
       return;
@@ -49,21 +47,12 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
       setFieldErrors((e) => ({ ...e, team_name: 'Nazwa: min. 2 znaki.' }));
       return;
     }
-    if (!Number.isFinite(pointsNum) || pointsNum < 1) {
-      setFieldErrors((e) => ({
-        ...e,
-        points_to_visit: 'Liczba punktów musi być ≥ 1.',
-      }));
-      return;
-    }
-
     setLoading(true);
     try {
       const res = await joinTeam({
         join_code: parsedCode,
         team_name: teamName.trim(),
         origin,
-        points_to_visit: pointsNum,
       });
       await saveAccessToken(res.data.access_token);
       onJoined(res.data.access_token);
@@ -74,15 +63,12 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
           code === 'lobby_not_found' ||
           code === 'lobby_not_joinable' ||
           code === 'team_name_taken' ||
-          code === 'team_name_not_allowed' ||
-          code === 'points_to_visit_out_of_range'
+          code === 'team_name_not_allowed'
         ) {
           const field =
-            code === 'points_to_visit_out_of_range'
-              ? 'points_to_visit'
-              : code === 'team_name_taken' || code === 'team_name_not_allowed'
-                ? 'team_name'
-                : 'join_code';
+            code === 'team_name_taken' || code === 'team_name_not_allowed'
+              ? 'team_name'
+              : 'join_code';
           setFieldErrors({ [field]: err.message });
         } else {
           setFormError(err.message);
@@ -167,14 +153,6 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
                 accessibilityState={{ selected: origin === 'visitor' }}
               />
             </View>
-            <TextField
-              label="Liczba punktów do odwiedzenia"
-              keyboardType="number-pad"
-              value={points}
-              onChangeText={setPoints}
-              error={fieldErrors.points_to_visit}
-              style={styles.monoInput}
-            />
           </Card>
         </ScrollView>
         <View

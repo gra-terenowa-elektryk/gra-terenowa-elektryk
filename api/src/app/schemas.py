@@ -254,7 +254,11 @@ class TeamJoin(BaseModel):
     join_code: str = Field(min_length=6, max_length=6)
     team_name: str = Field(min_length=2, max_length=24)
     origin: Literal["resident", "visitor"]
-    points_to_visit: int = Field(ge=1)
+    points_to_visit: int | None = Field(
+        default=None,
+        ge=1,
+        description="Opcjonalne; gdy brak — serwer ustawia na liczbę punktów gry.",
+    )
 
 
 class TeamPublic(BaseModel):

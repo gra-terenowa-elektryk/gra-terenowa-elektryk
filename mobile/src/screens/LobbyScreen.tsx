@@ -21,7 +21,6 @@ import {
 import { Card } from '../components/Card';
 import { Chip } from '../components/Chip';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { TextField } from '../components/TextField';
 import { saveGamePack } from '../storage/auth';
 import { connectTeamSocket } from '../realtime/teamSocket';
 import type { ExclusionReason } from './ExcludedScreen';
@@ -30,7 +29,7 @@ import {
   originLabel,
   playStatusLabel,
 } from '../theme/labels';
-import { colors, fonts, space, typography } from '../theme/tokens';
+import { colors, fonts, space, tabularNums, typography } from '../theme/tokens';
 
 type LobbyScreenProps = {
   token: string;
@@ -45,7 +44,6 @@ export function LobbyScreen({ token, onPlayReady, onExcluded }: LobbyScreenProps
   const [session, setSession] = useState<TeamSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [points, setPoints] = useState('');
   const [origin, setOrigin] = useState<'resident' | 'visitor'>('resident');
   const [saving, setSaving] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -54,7 +52,6 @@ export function LobbyScreen({ token, onPlayReady, onExcluded }: LobbyScreenProps
     try {
       const data = await getSession(token);
       setSession(data);
-      setPoints(String(data.team.points_to_visit));
       setOrigin(data.team.origin);
       setError(null);
       if (data.team.play_status === 'playing') {
@@ -108,16 +105,10 @@ export function LobbyScreen({ token, onPlayReady, onExcluded }: LobbyScreenProps
     if (!session) {
       return;
     }
-    const pointsNum = Number.parseInt(points, 10);
-    if (!Number.isFinite(pointsNum) || pointsNum < 1) {
-      setError('Niepoprawna liczba punktów.');
-      return;
-    }
     setSaving(true);
     try {
       await patchRegistration(token, {
         origin,
-        points_to_visit: pointsNum,
       });
       await load();
     } catch (err) {
@@ -197,8 +188,8 @@ export function LobbyScreen({ token, onPlayReady, onExcluded }: LobbyScreenProps
           <Card>
             <Text style={styles.cardTitle}>Czekamy na organizatora</Text>
             <Text style={styles.body}>
-              Lobby jeszcze nie wystartowało. Możesz zmienić pochodzenie i liczbę
-              punktów, dopóki gra nie ruszy.
+              Lobby jeszcze nie wystartowało. Możesz zmienić pochodzenie, dopóki
+              gra nie ruszy. Liczbę punktów ustala organizator (serwer).
             </Text>
           </Card>
         ) : null}
@@ -223,15 +214,14 @@ export function LobbyScreen({ token, onPlayReady, onExcluded }: LobbyScreenProps
                 accessibilityState={{ selected: origin === 'visitor' }}
               />
             </View>
-            <TextField
-              label={`Punkty do odwiedzenia (max ${session.checkpoint_count})`}
-              keyboardType="number-pad"
-              value={points}
-              onChangeText={setPoints}
-              style={styles.mono}
-            />
+            <Text style={styles.pointsLine}>
+              Punktów do odwiedzenia:{' '}
+              <Text style={styles.pointsValue}>
+                {session.team.points_to_visit}
+              </Text>
+            </Text>
             <PrimaryButton
-              label="Zapisz ustawienia"
+              label="Zapisz pochodzenie"
               variant="secondary"
               loading={saving}
               onPress={() => void saveRegistration()}
@@ -331,8 +321,15 @@ const styles = StyleSheet.create({
   originBtn: {
     flex: 1,
   },
-  mono: {
+  pointsLine: {
+    fontSize: typography.label,
+    fontFamily: fonts.sans,
+    color: colors.forestMuted,
+  },
+  pointsValue: {
     fontFamily: fonts.mono,
+    color: colors.forest,
+    ...tabularNums,
   },
   hint: {
     color: colors.forestMuted,

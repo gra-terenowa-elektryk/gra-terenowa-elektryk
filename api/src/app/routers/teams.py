@@ -118,7 +118,22 @@ async def join_team(body: TeamJoin) -> TeamSessionCreatedResponse:
 
     game = await Game.get(id=lobby.game_id)
     checkpoint_count = await Checkpoint.filter(game_id=game.id).count()
-    if body.points_to_visit > checkpoint_count:
+    if checkpoint_count < 1:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "error": {
+                    "code": "game_not_playable",
+                    "message": "Gra nie ma punktów — dołączenie niemożliwe.",
+                }
+            },
+        )
+    points_to_visit = (
+        body.points_to_visit
+        if body.points_to_visit is not None
+        else checkpoint_count
+    )
+    if points_to_visit < 1 or points_to_visit > checkpoint_count:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={
@@ -160,7 +175,7 @@ async def join_team(body: TeamJoin) -> TeamSessionCreatedResponse:
         lobby_id=lobby.id,
         team_name=body.team_name.strip(),
         origin=body.origin,
-        points_to_visit=body.points_to_visit,
+        points_to_visit=points_to_visit,
         access_token_hash=hash_access_token(access_token),
     )
     await on_team_joined(team, lobby)

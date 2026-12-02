@@ -106,12 +106,12 @@ def test_create_lobby_and_join_team(client):
             "join_code": join_code,
             "team_name": "Alfa",
             "origin": "resident",
-            "points_to_visit": 1,
         },
     )
     assert join.status_code == 201
     body = join.json()["data"]
     assert body["team"]["team_name"] == "Alfa"
+    assert body["team"]["points_to_visit"] == 1
     assert body["access_token"]
 
     session = client.get(

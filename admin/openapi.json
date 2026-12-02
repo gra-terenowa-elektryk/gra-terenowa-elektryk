@@ -4521,17 +4521,24 @@
             "title": "Origin"
           },
           "points_to_visit": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Points To Visit"
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points To Visit",
+            "description": "Opcjonalne; gdy brak — serwer ustawia na liczbę punktów gry."
           }
         },
         "type": "object",
         "required": [
           "join_code",
           "team_name",
-          "origin",
-          "points_to_visit"
+          "origin"
         ],
         "title": "TeamJoin"
       },

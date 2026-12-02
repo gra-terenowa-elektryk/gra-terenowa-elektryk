@@ -20,6 +20,8 @@ export class ApiError extends Error {
   }
 }
 
+const FETCH_TIMEOUT_MS = 12_000;
+
 export async function apiFetch<T>(
   path: string,
   init?: RequestInit & { token?: string | null },
@@ -32,10 +34,32 @@ export async function apiFetch<T>(
     headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(`${API_PREFIX}${path}`, {
-    ...init,
-    headers,
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  let response: Response;
+  try {
+    response = await fetch(`${API_PREFIX}${path}`, {
+      ...init,
+      headers,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    clearTimeout(timeout);
+    const aborted =
+      err instanceof Error &&
+      (err.name === 'AbortError' || err.message.includes('aborted'));
+    if (aborted) {
+      throw new ApiError(0, {
+        error: {
+          code: 'timeout',
+          message: 'Brak odpowiedzi serwera — sprawdź sieć lub adres API.',
+        },
+      });
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeout);
+  }
 
   if (!response.ok) {
     let body: ApiErrorBody;

@@ -3,7 +3,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApiError } from './src/api/client';
-import { getSession } from './src/api/teams';
+import { fetchGamePack, getSession } from './src/api/teams';
 import { parseGamePack } from './src/game/types';
 import { useAppFonts } from './src/theme/useAppFonts';
 import { JoinScreen } from './src/screens/JoinScreen';
@@ -18,17 +18,29 @@ import {
   clearTeamLocalData,
   loadAccessToken,
   loadGamePack,
+  saveGamePack,
 } from './src/storage/auth';
 import { colors } from './src/theme/tokens';
+import { withTimeout } from './src/utils/withTimeout';
 
 type AppPhase = 'boot' | 'join' | 'lobby' | 'play' | 'excluded';
 
 export default function App() {
-  const fontsLoaded = useAppFonts();
+  const { ready: fontsReady } = useAppFonts();
+  const [uiReady, setUiReady] = useState(false);
   const [phase, setPhase] = useState<AppPhase>('boot');
   const [token, setToken] = useState<string | null>(null);
   const [exclusionReason, setExclusionReason] =
     useState<ExclusionReason>('kick');
+
+  useEffect(() => {
+    if (fontsReady) {
+      setUiReady(true);
+      return;
+    }
+    const fallback = setTimeout(() => setUiReady(true), 2500);
+    return () => clearTimeout(fallback);
+  }, [fontsReady]);
 
   const abandonSession = useCallback(async () => {
     await clearTeamLocalData();
@@ -36,9 +48,46 @@ export default function App() {
     setPhase('join');
   }, []);
 
+  const handleExcluded = useCallback((reason: ExclusionReason) => {
+    void clearTeamLocalData();
+    setToken(null);
+    setExclusionReason(reason);
+    setPhase('excluded');
+  }, []);
+
+  const enterPlay = useCallback(
+    async (accessToken: string) => {
+      const cached = await loadGamePack();
+      if (!parseGamePack(cached)) {
+        try {
+          const fresh = await fetchGamePack(accessToken);
+          await saveGamePack(fresh);
+        } catch (err) {
+          if (
+            err instanceof ApiError &&
+            (err.status === 401 || err.status === 403)
+          ) {
+            handleExcluded('kick');
+            return;
+          }
+          setToken(accessToken);
+          setPhase('lobby');
+          return;
+        }
+      }
+      setToken(accessToken);
+      setPhase('play');
+    },
+    [handleExcluded],
+  );
+
   const boot = useCallback(async () => {
     try {
-      const stored = await loadAccessToken();
+      const stored = await withTimeout(
+        loadAccessToken(),
+        5000,
+        'Timeout SecureStore.',
+      );
       if (!stored) {
         setPhase('join');
         return;
@@ -64,12 +113,17 @@ export default function App() {
       const playing =
         session !== null && session.team.play_status === 'playing';
 
-      if (playing && pack) {
+      if (pack && (playing || session === null)) {
         setPhase('play');
         return;
       }
 
-      if (!playing && pack) {
+      if (playing && !pack) {
+        await enterPlay(stored);
+        return;
+      }
+
+      if (session !== null && !playing && pack) {
         await clearGamePack();
       }
       setPhase('lobby');
@@ -78,26 +132,19 @@ export default function App() {
       setToken(null);
       setPhase('join');
     }
-  }, []);
+  }, [enterPlay]);
 
   useEffect(() => {
-    if (!fontsLoaded) {
+    if (!uiReady) {
       return;
     }
     void boot();
-  }, [boot, fontsLoaded]);
-
-  const handleExcluded = useCallback((reason: ExclusionReason) => {
-    void clearTeamLocalData();
-    setToken(null);
-    setExclusionReason(reason);
-    setPhase('excluded');
-  }, []);
+  }, [boot, uiReady]);
 
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      {!fontsLoaded || phase === 'boot' ? (
+      {!uiReady || phase === 'boot' ? (
         <View
           style={{
             flex: 1,
@@ -108,7 +155,7 @@ export default function App() {
           <ActivityIndicator color={colors.forest} size="large" />
         </View>
       ) : null}
-      {fontsLoaded && phase === 'join' ? (
+      {uiReady && phase === 'join' ? (
         <JoinScreen
           onJoined={(accessToken) => {
             setToken(accessToken);
@@ -116,18 +163,18 @@ export default function App() {
           }}
         />
       ) : null}
-      {fontsLoaded && phase === 'lobby' && token ? (
+      {uiReady && phase === 'lobby' && token ? (
         <LobbyScreen
           token={token}
-          onPlayReady={() => setPhase('play')}
+          onPlayReady={() => void enterPlay(token)}
           onExcluded={handleExcluded}
           onAbandonSession={() => void abandonSession()}
         />
       ) : null}
-      {fontsLoaded && phase === 'play' && token ? (
+      {uiReady && phase === 'play' && token ? (
         <PlayScreen token={token} onExcluded={handleExcluded} />
       ) : null}
-      {fontsLoaded && phase === 'excluded' ? (
+      {uiReady && phase === 'excluded' ? (
         <ExcludedScreen
           reason={exclusionReason}
           onLeave={() => void abandonSession()}

@@ -89,8 +89,21 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
   }, [token]);
 
   const reload = useCallback(async () => {
-    const raw = await loadGamePack();
-    const parsed = parseGamePack(raw);
+    let raw = await loadGamePack();
+    let parsed = parseGamePack(raw);
+    if (!parsed) {
+      try {
+        const fresh = await fetchGamePack(token);
+        await saveGamePack(fresh);
+        raw = fresh;
+        parsed = parseGamePack(fresh);
+      } catch (err) {
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+          onExcluded('kick');
+          return;
+        }
+      }
+    }
     if (!parsed) {
       setPack(null);
       setLocalSteps({});
@@ -118,7 +131,7 @@ export function PlayScreen({ token, onExcluded }: PlayScreenProps) {
     setLocalScore(mergedScore);
     setPendingOutbox(hasPendingOutbox(outbox));
     void loadLeaderboard();
-  }, [loadLeaderboard]);
+  }, [loadLeaderboard, onExcluded, token]);
 
   useEffect(() => {
     void reload();

@@ -68,6 +68,10 @@ export function LobbyScreen({
         onExcluded('kick');
         return;
       }
+      if (err instanceof ApiError && err.code === 'timeout') {
+        setError(err.message);
+        return;
+      }
       setError(err instanceof ApiError ? err.message : 'Błąd sesji.');
     } finally {
       setLoading(false);
@@ -76,10 +80,17 @@ export function LobbyScreen({
 
   useEffect(() => {
     void load();
+    const stale = setTimeout(() => {
+      setLoading(false);
+      setError((prev) => prev ?? 'Nie udało się wczytać sesji — sprawdź sieć.');
+    }, 15_000);
     const id = setInterval(() => {
       void load();
     }, POLL_MS);
-    return () => clearInterval(id);
+    return () => {
+      clearTimeout(stale);
+      clearInterval(id);
+    };
   }, [load]);
 
   useEffect(() => {

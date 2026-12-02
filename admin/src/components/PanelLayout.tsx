@@ -25,7 +25,20 @@ export function PanelLayout({ children }: PanelLayoutProps) {
       <main id="main-content" tabIndex={-1} className="mx-auto min-w-0 w-full max-w-[1280px] flex-1 p-[var(--padding-page)]">
         {children ?? <Outlet />}
       </main>
-      <footer className="border-t border-oat-line px-[var(--padding-page)] py-4 text-sm text-forest-muted">Przygotuj trasę → opublikuj grę → otwórz lobby → zaproś drużyny</footer>
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-oat-line px-[var(--padding-page)] py-3 text-sm text-forest-muted">
+        <div className="flex items-center gap-3">
+          <img
+            src="/erasmus-school-logo.jpg"
+            alt="Logo Zespołu Szkół Zawodowych im. Marii Skłodowskiej-Curie w Płocku"
+            className="h-12 w-12 shrink-0 rounded-lg bg-white p-0.5 object-contain"
+            loading="lazy"
+          />
+          <span className="max-w-xs text-xs">
+            Projekt realizowany w ramach programu Erasmus+.
+          </span>
+        </div>
+        <span>Przygotuj trasę → opublikuj grę → otwórz lobby → zaproś drużyny</span>
+      </footer>
     </div>
   );
 }

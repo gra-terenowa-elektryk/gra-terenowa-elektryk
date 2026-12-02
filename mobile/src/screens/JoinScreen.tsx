@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -129,6 +130,18 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
             Wpisz kod od organizatora albo zeskanuj QR. Po pobraniu trasy możesz
             grać także bez internetu.
           </Text>
+          <View style={styles.partnerMark}>
+            <Image
+              source={require('../../assets/erasmus-school-logo.jpg')}
+              style={styles.partnerLogo}
+              resizeMode="contain"
+              accessible
+              accessibilityLabel="Logo szkoły partnerskiej w programie Erasmus+"
+            />
+            <Text style={styles.partnerCaption}>
+              Projekt realizowany w ramach programu Erasmus+.
+            </Text>
+          </View>
           <Card>
             <TextField
               label="Kod lobby"
@@ -233,6 +246,29 @@ const styles = StyleSheet.create({
   },
   lead: {
     fontSize: typography.body,
+    fontFamily: fonts.sans,
+    color: colors.forestMuted,
+  },
+  partnerMark: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[150],
+    alignSelf: 'flex-start',
+    maxWidth: 520,
+    padding: space[100],
+    borderRadius: 12,
+    backgroundColor: colors.oatRaised,
+  },
+  partnerLogo: {
+    width: 88,
+    height: 88,
+    borderRadius: 8,
+    backgroundColor: '#fff',
+  },
+  partnerCaption: {
+    flexShrink: 1,
+    maxWidth: 280,
+    fontSize: typography.label,
     fontFamily: fonts.sans,
     color: colors.forestMuted,
   },

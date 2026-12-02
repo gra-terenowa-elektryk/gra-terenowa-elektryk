@@ -3,7 +3,7 @@ from tortoise.models import Model
 
 
 class Game(Model):
-    id = fields.UUIDField(pk=True)
+    id = fields.UUIDField(primary_key=True)
     title = fields.CharField(max_length=120)
     description = fields.TextField(default="")
     welcome_text = fields.TextField(default="")
@@ -17,7 +17,7 @@ class Game(Model):
 
 
 class Lobby(Model):
-    id = fields.UUIDField(pk=True)
+    id = fields.UUIDField(primary_key=True)
     game = fields.ForeignKeyField("models.Game", related_name="lobbies")
     join_code = fields.CharField(max_length=6)
     status = fields.CharField(max_length=16, default="waiting")
@@ -29,7 +29,7 @@ class Lobby(Model):
 
 
 class Team(Model):
-    id = fields.UUIDField(pk=True)
+    id = fields.UUIDField(primary_key=True)
     lobby = fields.ForeignKeyField("models.Lobby", related_name="teams")
     team_name = fields.CharField(max_length=24)
     origin = fields.CharField(max_length=16, default="resident")
@@ -48,7 +48,7 @@ class Team(Model):
 
 
 class TeamStep(Model):
-    id = fields.UUIDField(pk=True)
+    id = fields.UUIDField(primary_key=True)
     team = fields.ForeignKeyField("models.Team", related_name="steps")
     checkpoint_id = fields.UUIDField()
     position = fields.IntField()
@@ -61,7 +61,7 @@ class TeamStep(Model):
 
 
 class UploadedFile(Model):
-    id = fields.UUIDField(pk=True)
+    id = fields.UUIDField(primary_key=True)
     content_type = fields.CharField(max_length=128)
     storage_name = fields.CharField(max_length=256)
     byte_size = fields.IntField(default=0)
@@ -69,7 +69,7 @@ class UploadedFile(Model):
 
 
 class Submission(Model):
-    id = fields.UUIDField(pk=True)
+    id = fields.UUIDField(primary_key=True)
     team = fields.ForeignKeyField("models.Team", related_name="submissions")
     checkpoint_id = fields.UUIDField()
     task_id = fields.UUIDField(null=True)
@@ -93,7 +93,7 @@ class Submission(Model):
 
 
 class Checkpoint(Model):
-    id = fields.UUIDField(pk=True)
+    id = fields.UUIDField(primary_key=True)
     game = fields.ForeignKeyField("models.Game", related_name="checkpoints")
     sort_order = fields.IntField()
     place_name = fields.CharField(max_length=160)
@@ -113,7 +113,7 @@ class Checkpoint(Model):
 
 
 class CheckpointTask(Model):
-    id = fields.UUIDField(pk=True)
+    id = fields.UUIDField(primary_key=True)
     checkpoint = fields.ForeignKeyField(
         "models.Checkpoint",
         related_name="tasks",

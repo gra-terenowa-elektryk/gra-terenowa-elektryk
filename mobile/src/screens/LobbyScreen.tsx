@@ -35,11 +35,17 @@ type LobbyScreenProps = {
   token: string;
   onPlayReady: () => void;
   onExcluded: (reason: ExclusionReason) => void;
+  onAbandonSession: () => void;
 };
 
 const POLL_MS = 5000;
 
-export function LobbyScreen({ token, onPlayReady, onExcluded }: LobbyScreenProps) {
+export function LobbyScreen({
+  token,
+  onPlayReady,
+  onExcluded,
+  onAbandonSession,
+}: LobbyScreenProps) {
   const insets = useSafeAreaInsets();
   const [session, setSession] = useState<TeamSession | null>(null);
   const [loading, setLoading] = useState(true);
@@ -153,6 +159,11 @@ export function LobbyScreen({ token, onPlayReady, onExcluded }: LobbyScreenProps
     return (
       <View style={styles.centered}>
         <Text style={styles.error}>{error ?? 'Brak sesji.'}</Text>
+        <PrimaryButton
+          label="Wróć do dołączenia"
+          variant="secondary"
+          onPress={onAbandonSession}
+        />
       </View>
     );
   }
@@ -287,6 +298,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.oat,
     padding: space[300],
+    gap: space[200],
   },
   title: {
     fontSize: typography.title,

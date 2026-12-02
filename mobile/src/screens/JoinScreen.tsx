@@ -16,7 +16,7 @@ import { joinTeam, type JoinBody } from '../api/teams';
 import { Card } from '../components/Card';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { TextField } from '../components/TextField';
-import { saveAccessToken } from '../storage/auth';
+import { clearTeamLocalData, saveAccessToken } from '../storage/auth';
 import { colors, fonts, space, typography } from '../theme/tokens';
 import { isJoinCode, parseJoinCode } from '../utils/parseJoinCode';
 import { QrScanScreen } from './QrScanScreen';
@@ -49,6 +49,7 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
     }
     setLoading(true);
     try {
+      await clearTeamLocalData();
       const res = await joinTeam({
         join_code: parsedCode,
         team_name: teamName.trim(),

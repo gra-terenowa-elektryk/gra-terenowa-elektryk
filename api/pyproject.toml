@@ -25,3 +25,6 @@ packages = ["src/app"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.tortoise]
+tortoise_orm = "app.config.TORTOISE_ORM"

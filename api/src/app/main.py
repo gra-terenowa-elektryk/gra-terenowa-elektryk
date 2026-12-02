@@ -1,22 +1,28 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from tortoise.contrib.fastapi import register_tortoise
+from tortoise.contrib.fastapi import RegisterTortoise, tortoise_exception_handlers
 
-from app.config import DATABASE_URL, UPLOAD_DIR
+from app.config import TORTOISE_ORM, UPLOAD_DIR
+from app.tortoise_migrate import apply_pending_migrations
 from app.routers import checkpoints, games, lobbies, submissions, tasks, teams, uploads, ws
 
-app = FastAPI(title="Gra terenowa")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    async with RegisterTortoise(app, config=TORTOISE_ORM):
+        await apply_pending_migrations(TORTOISE_ORM)
+        yield
+
+
+app = FastAPI(title="Gra terenowa", lifespan=lifespan)
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-register_tortoise(
-    app,
-    db_url=DATABASE_URL,
-    modules={"models": ["app.models"]},
-    generate_schemas=True,
-    add_exception_handlers=True,
-)
+for exc_cls, handler in tortoise_exception_handlers().items():
+    app.add_exception_handler(exc_cls, handler)
 
 app.add_middleware(
     CORSMiddleware,

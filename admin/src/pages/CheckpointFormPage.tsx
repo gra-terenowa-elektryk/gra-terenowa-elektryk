@@ -37,8 +37,9 @@ import {
 } from '@/lib/checkpointCopy';
 import { confirmByLabel, revealAsLabel } from '@/lib/labels';
 
-const DEFAULT_LAT = 52.2297;
-const DEFAULT_LNG = 21.0122;
+/** Środek mapy dla nowego punktu (Płock). */
+const DEFAULT_LAT = 52.5464;
+const DEFAULT_LNG = 19.7055;
 const DEFAULT_RADIUS = 50;
 
 export function CheckpointFormPage() {

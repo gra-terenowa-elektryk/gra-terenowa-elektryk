@@ -8,6 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { buttonVariants } from '@/components/ui/button';
 import type { ReactNode } from 'react';
 
 type ConfirmDialogProps = {
@@ -19,6 +20,7 @@ type ConfirmDialogProps = {
   onConfirm: () => void;
   busy?: boolean;
   error?: string | null;
+  tone?: 'danger' | 'primary';
   children?: ReactNode;
 };
 
@@ -31,6 +33,7 @@ export function ConfirmDialog({
   onConfirm,
   busy,
   error,
+  tone = 'danger',
   children,
 }: ConfirmDialogProps) {
   return (
@@ -46,6 +49,7 @@ export function ConfirmDialog({
           <AlertDialogCancel disabled={busy}>Anuluj</AlertDialogCancel>
           <AlertDialogAction
             disabled={busy}
+            className={tone === 'primary' ? buttonVariants({ variant: 'default' }) : undefined}
             onClick={(event) => {
               event.preventDefault();
               onConfirm();

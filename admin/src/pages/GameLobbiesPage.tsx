@@ -4,6 +4,7 @@ import { createLobby, listGameLobbies } from '../api/lobbies';
 import { HttpError } from '../api/client';
 import type { LobbyListItem } from '../api/lobbies';
 import { Button } from '../components/Button';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -22,6 +23,7 @@ export function GameLobbiesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!gameId) {
@@ -59,6 +61,7 @@ export function GameLobbiesPage() {
       );
     } finally {
       setCreating(false);
+      setCreateOpen(false);
     }
   }
 
@@ -89,7 +92,7 @@ export function GameLobbiesPage() {
             type="button"
             variant="primary"
             disabled={creating}
-            onClick={() => void handleCreate()}
+            onClick={() => { setError(null); setCreateOpen(true); }}
           >
             {creating ? 'Tworzenie…' : 'Utwórz lobby'}
           </Button>
@@ -134,6 +137,17 @@ export function GameLobbiesPage() {
           )}
         </CardContent>
       </Card>
+      <ConfirmDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        title="Utworzyć lobby?"
+        description="Drużyny dołączą kodem z ekranu lobby. Gra musi być opublikowana."
+        confirmLabel="Utwórz lobby"
+        tone="primary"
+        busy={creating}
+        error={error}
+        onConfirm={() => void handleCreate()}
+      />
     </div>
   );
 }

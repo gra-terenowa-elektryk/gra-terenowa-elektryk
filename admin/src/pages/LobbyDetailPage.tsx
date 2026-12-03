@@ -65,6 +65,7 @@ export function LobbyDetailPage() {
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [ranking, setRanking] = useState<LeaderboardEntry[]>([]);
   const [finishOpen, setFinishOpen] = useState(false);
+  const [startOpen, setStartOpen] = useState(false);
   const [reportBusy, setReportBusy] = useState(false);
   const [copyStatus, setCopyStatus] = useState('');
 
@@ -145,6 +146,7 @@ export function LobbyDetailPage() {
       await load();
       setPending(null);
       setFinishOpen(false);
+      setStartOpen(false);
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Operacja nie powiodła się.');
     } finally {
@@ -302,7 +304,7 @@ export function LobbyDetailPage() {
                           type="button"
                           variant="ghost"
                           disabled={team.status !== 'active' || actionBusy}
-                          onClick={() => setPending({ type: 'kick', team })}
+                          onClick={() => { setError(null); setPending({ type: 'kick', team }); }}
                         >
                           Wyrzuć
                         </Button>
@@ -310,7 +312,7 @@ export function LobbyDetailPage() {
                           type="button"
                           variant="ghost"
                           disabled={team.status !== 'active' || actionBusy}
-                          onClick={() => setPending({ type: 'block', team })}
+                          onClick={() => { setError(null); setPending({ type: 'block', team }); }}
                         >
                           Zablokuj
                         </Button>
@@ -318,7 +320,7 @@ export function LobbyDetailPage() {
                           type="button"
                           variant="ghost"
                           disabled={actionBusy}
-                          onClick={() => setPending({ type: 'remove', team })}
+                          onClick={() => { setError(null); setPending({ type: 'remove', team }); }}
                         >
                           Usuń
                         </Button>
@@ -341,11 +343,10 @@ export function LobbyDetailPage() {
                 type="button"
                 variant="primary"
                 disabled={actionBusy}
-                onClick={() =>
-                  void runAction(async () => {
-                    await startLobby(lobbyId);
-                  })
-                }
+                onClick={() => {
+                  setError(null);
+                  setStartOpen(true);
+                }}
               >
                 Start lobby
               </Button>
@@ -356,7 +357,7 @@ export function LobbyDetailPage() {
                   type="button"
                   variant="primary"
                   disabled={actionBusy}
-                  onClick={() => setFinishOpen(true)}
+                  onClick={() => { setError(null); setFinishOpen(true); }}
                 >
                   Zakończ lobby
                 </Button>
@@ -397,6 +398,7 @@ export function LobbyDetailPage() {
           });
         }}
       />
+      <ConfirmDialog open={startOpen} onOpenChange={setStartOpen} title="Uruchomić lobby?" description="Drużyny będą mogły rozpocząć trasę. Treść gry zostanie zablokowana na czas aktywnego lobby." confirmLabel="Start lobby" tone="primary" busy={actionBusy} error={error} onConfirm={() => void runAction(async () => { await startLobby(lobbyId); })} />
       <ConfirmDialog open={finishOpen} onOpenChange={setFinishOpen} title="Zakończyć lobby?" description="Nowe drużyny nie będą mogły dołączyć ani rozpocząć trasy. Drużyny grające offline nadal będą mogły przesłać swoje wyniki." confirmLabel="Zakończ lobby" busy={actionBusy} error={error} onConfirm={() => void runAction(async () => { await finishLobby(lobbyId); })} />
     </div>
   );

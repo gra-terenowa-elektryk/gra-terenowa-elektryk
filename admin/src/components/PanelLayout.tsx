@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, Outlet } from 'react-router-dom';
 import { GameBreadcrumbs } from '@/components/GameBreadcrumbs';
 import { setAdminToken } from '@/api/auth';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Button } from './Button';
 
 type PanelLayoutProps = {
@@ -9,6 +10,7 @@ type PanelLayoutProps = {
 };
 
 export function PanelLayout({ children }: PanelLayoutProps) {
+  const [logoutOpen, setLogoutOpen] = useState(false);
   return (
     <div className="flex min-h-svh flex-col bg-oat">
       <a href="#main-content" className="skip-link">Przejdź do treści</a>
@@ -20,7 +22,7 @@ export function PanelLayout({ children }: PanelLayoutProps) {
           <span className="block text-lg">Gra terenowa</span><span className="block text-sm font-normal text-forest-muted">Panel organizatora</span>
         </Link>
         <div className="order-3 col-span-2 min-w-0 md:order-2"><GameBreadcrumbs /></div>
-        <Button className="order-2 md:order-3" variant="ghost" onClick={() => setAdminToken('')}>Wyloguj</Button>
+        <Button className="order-2 md:order-3" variant="ghost" onClick={() => setLogoutOpen(true)}>Wyloguj</Button>
       </header>
       <main id="main-content" tabIndex={-1} className="mx-auto min-w-0 w-full max-w-[1280px] flex-1 p-[var(--padding-page)]">
         {children ?? <Outlet />}
@@ -39,6 +41,14 @@ export function PanelLayout({ children }: PanelLayoutProps) {
         </div>
         <span>Przygotuj trasę → opublikuj grę → otwórz lobby → zaproś drużyny</span>
       </footer>
+      <ConfirmDialog
+        open={logoutOpen}
+        onOpenChange={setLogoutOpen}
+        title="Wylogować się?"
+        description="Przy następnym wejściu panel zapyta o token organizatora."
+        confirmLabel="Wyloguj"
+        onConfirm={() => setAdminToken('')}
+      />
     </div>
   );
 }

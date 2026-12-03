@@ -36,7 +36,7 @@ import {
   CHECKPOINT_FIELDS,
 } from '@/lib/checkpointCopy';
 import { confirmByLabel, revealAsLabel } from '@/lib/labels';
-import { useUnsavedChanges } from '@/lib/useUnsavedChanges';
+import { UnsavedChangesDialog } from '@/lib/useUnsavedChanges';
 
 /** Środek mapy dla nowego punktu (Płock). */
 const DEFAULT_LAT = 52.5464;
@@ -66,6 +66,7 @@ export function CheckpointFormPage() {
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [saveOpen, setSaveOpen] = useState(false);
   const [locked, setLocked] = useState(false);
   const [archived, setArchived] = useState(false);
   const [savedMessage, setSavedMessage] = useState('');
@@ -73,7 +74,6 @@ export function CheckpointFormPage() {
   const [baseline, setBaseline] = useState<string | null>(isNew ? JSON.stringify(['', '', '', '', '', 'gps', 'route', String(DEFAULT_LAT), String(DEFAULT_LNG), String(DEFAULT_RADIUS)]) : null);
   const currentSnapshot = JSON.stringify([placeName, clueText, storyText, extraClueText, letterMask, confirmBy, revealAs, lat, lng, radiusM]);
   const dirty = baseline !== null && baseline !== currentSnapshot;
-  useUnsavedChanges((dirty || taskEditorOpen) && !saving && !deleting);
 
   const load = useCallback(async () => {
     if (!gameId || isNew || !checkpointId) {
@@ -111,12 +111,22 @@ export function CheckpointFormPage() {
   const mapLat = lat.trim() && Number.isFinite(Number(lat)) ? Math.max(-90, Math.min(90, Number(lat))) : DEFAULT_LAT;
   const mapLng = lng.trim() && Number.isFinite(Number(lng)) ? Math.max(-180, Math.min(180, Number(lng))) : DEFAULT_LNG;
 
-  async function handleSave(event: FormEvent) {
+  function requestSave(event: FormEvent) {
     event.preventDefault();
+    if (saving || deleting || locked) return;
+    setSaveError(null);
+    setSaveOpen(true);
+  }
+
+  async function handleSave() {
     if (!gameId) {
+      setSaveOpen(false);
       return;
     }
-    if (saving || deleting || locked) return;
+    if (saving || deleting || locked) {
+      setSaveOpen(false);
+      return;
+    }
     setSaveError(null);
     setSaving(true);
 
@@ -158,6 +168,7 @@ export function CheckpointFormPage() {
       }
     } finally {
       setSaving(false);
+      setSaveOpen(false);
     }
   }
 
@@ -169,6 +180,7 @@ export function CheckpointFormPage() {
     setSaveError(null);
     try {
       await deleteCheckpoint(gameId, checkpointId);
+      setDeleteOpen(false);
       navigate(`/games/${gameId}/editor`);
     } catch (err) {
       setSaveError(
@@ -177,7 +189,6 @@ export function CheckpointFormPage() {
       if (err instanceof HttpError && (err.code === 'lobby_active' || err.code === 'game_archived')) { setLocked(true); setArchived(err.code === 'game_archived'); }
     } finally {
       setDeleting(false);
-      setDeleteOpen(false);
     }
   }
 
@@ -210,7 +221,7 @@ export function CheckpointFormPage() {
       {locked ? <Alert>{archived ? 'Treść tego punktu jest zachowana dla historii rozgrywki i nie może być zmieniona.' : 'Gra ma aktywne lobby — edycja punktu jest zablokowana.'} <Link to={`/games/${gameId}/editor`}>Wróć do kreatora, aby utworzyć kopię gry.</Link></Alert> : null}
 
       <form
-        onSubmit={handleSave}
+        onSubmit={requestSave}
       >
         <fieldset disabled={saving || deleting || locked} className="m-0 grid min-w-0 gap-8 border-0 p-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card>
@@ -369,7 +380,7 @@ export function CheckpointFormPage() {
                     type="button"
                     variant="ghost"
                     disabled={deleting}
-                    onClick={() => setDeleteOpen(true)}
+                    onClick={() => { setSaveError(null); setDeleteOpen(true); }}
                   >
                     Usuń punkt
                   </Button>
@@ -407,6 +418,17 @@ export function CheckpointFormPage() {
       )}
 
       <ConfirmDialog
+        open={saveOpen}
+        onOpenChange={setSaveOpen}
+        title="Zapisać punkt?"
+        description="Zapiszesz nazwę, wskazówki, współrzędne i promień tego punktu."
+        confirmLabel="Zapisz punkt"
+        tone="primary"
+        busy={saving}
+        error={saveError}
+        onConfirm={() => void handleSave()}
+      />
+      <ConfirmDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         title="Usunąć ten punkt?"
@@ -416,6 +438,7 @@ export function CheckpointFormPage() {
         error={saveError}
         onConfirm={() => void handleDelete()}
       />
+      <UnsavedChangesDialog dirty={(dirty || taskEditorOpen) && !saving && !deleting} />
     </div>
   );
 }

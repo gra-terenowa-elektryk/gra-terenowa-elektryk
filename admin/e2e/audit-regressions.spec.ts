@@ -1,7 +1,11 @@
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
 const api = 'http://127.0.0.1:8765/api/v1';
 const headers = { Authorization: 'Bearer dev' };
+
+function confirm(page: Page, name: string) {
+  return page.getByRole('alertdialog').getByRole('button', { name, exact: true }).click();
+}
 
 async function makeGame(request: APIRequestContext, title = `Audyt ${crypto.randomUUID()}`) {
   const response = await request.post(`${api}/games`, { headers, data: { title } });
@@ -44,15 +48,18 @@ test('zapis opisu nie usuwa niezapisanej punktacji, zapis punktacji nie usuwa op
   await page.getByLabel('Punkty za zadanie', { exact: true }).fill('17');
   await page.getByLabel('Tytuł', { exact: true }).fill('Zapisana metryka');
   await page.getByRole('button', { name: 'Zapisz opis i zasady' }).click();
+  await confirm(page, 'Zapisz opis i zasady');
   await expect(page.getByText('Zapisano opis i zasady gry.')).toBeVisible();
   await expect(page.getByLabel('Punkty za zadanie', { exact: true })).toHaveValue('17');
   await page.getByLabel('Opis', { exact: true }).fill('Jeszcze niezapisany opis');
   await page.getByRole('button', { name: 'Zapisz punktację' }).click();
+  await confirm(page, 'Zapisz punktację');
   await expect(page.getByText('Zapisano punktację.')).toBeVisible();
   await expect(page.getByLabel('Opis', { exact: true })).toHaveValue('Jeszcze niezapisany opis');
   await expect(page.getByRole('button', { name: 'Opublikuj grę' })).toBeDisabled();
-  page.once('dialog', dialog => dialog.dismiss());
   await page.getByRole('link', { name: 'Gra terenowa Panel organizatora' }).click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Anuluj', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Kreator gry', exact: true })).toBeVisible();
 });
 
@@ -104,6 +111,7 @@ test('autor dodaje trzecią odpowiedź i zaznacza poprawne opcje bez wpisywania 
   await page.getByLabel('Odpowiedź 3', { exact: true }).fill('Warszawa');
   await page.getByLabel('Poprawna odpowiedź', { exact: true }).nth(2).check();
   await page.getByRole('button', { name: 'Zapisz zadanie' }).click();
+  await confirm(page, 'Zapisz zadanie');
   await expect(page.getByRole('button', { name: 'Zapisz zadanie' })).toBeHidden();
   await expect(page.getByText('Wybierz dwa miasta', { exact: true })).toBeVisible();
   const result = await (await request.get(`${api}/checkpoints/${checkpoint.id}/tasks`, { headers })).json();
@@ -124,6 +132,7 @@ test('autor dodaje trzecią parę i zapisuje dopasowania', async ({ page, reques
     await page.getByLabel(`Para ${index}: dopasowanie`, { exact: true }).fill(`Rzeka ${index}`);
   }
   await page.getByRole('button', { name: 'Zapisz zadanie' }).click();
+  await confirm(page, 'Zapisz zadanie');
   await expect(page.getByRole('button', { name: 'Zapisz zadanie' })).toBeHidden();
   await expect(page.getByText('3 par', { exact: false })).toBeVisible();
   const result = await (await request.get(`${api}/checkpoints/${checkpoint.id}/tasks`, { headers })).json();
@@ -158,6 +167,7 @@ test('kopia opublikowanej gry jest niezależnym szkicem i nie przenosi uczestnik
   await expect(page.getByRole('button', { name: 'Utwórz kopię gry', exact: true })).toBeDisabled();
   await page.getByLabel('Opis', { exact: true }).fill(source.description);
   await page.getByRole('button', { name: 'Utwórz kopię gry', exact: true }).click();
+  await confirm(page, 'Utwórz kopię gry');
   await expect(page).not.toHaveURL(new RegExp(`/games/${game.id}/editor$`));
   await expect(page.getByRole('heading', { name: 'Kreator gry', exact: true })).toBeVisible();
   const copiedId = new URL(page.url()).pathname.split('/')[2];
@@ -184,13 +194,15 @@ test('historyczna gra wyjaśnia blokadę i pozwala odrzucić lokalne zmiany prze
   await page.goto(`/games/${game.id}/editor`);
   await page.getByLabel('Tytuł', { exact: true }).fill('Zmiana starej gry');
   await page.getByRole('button', { name: 'Zapisz opis i zasady' }).click();
+  await confirm(page, 'Zapisz opis i zasady');
   await expect(page.getByRole('alert').filter({ hasText: 'Ta gra ma historię rozgrywki.' })).toBeVisible();
   await expect(page.getByLabel('Tytuł', { exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Zapisz punktację', exact: true })).toBeDisabled();
-  page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Odrzuć niezapisane zmiany' }).click();
+  await confirm(page, 'Odrzuć niezapisane zmiany');
   await expect(page.getByRole('button', { name: 'Utwórz kopię gry', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Utwórz kopię gry', exact: true }).click();
+  await confirm(page, 'Utwórz kopię gry');
   await expect(page).not.toHaveURL(new RegExp(`/games/${game.id}/editor$`));
   await expect(page.getByLabel('Tytuł', { exact: true })).toBeEnabled();
 });
@@ -207,6 +219,7 @@ test('błąd moderacji jest widoczny wewnątrz otwartego dialogu', async ({ page
 test('wylogowanie wymaga ponownego tokenu i nie zapisuje go w localStorage', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Wyloguj', exact: true }).click();
+  await confirm(page, 'Wyloguj');
   await expect(page.getByLabel('Token organizatora')).toBeVisible();
   await page.getByLabel('Token organizatora').fill('dev');
   await page.getByRole('button', { name: 'Otwórz panel', exact: true }).click();

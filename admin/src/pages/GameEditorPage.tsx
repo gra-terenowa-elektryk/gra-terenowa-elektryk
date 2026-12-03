@@ -26,7 +26,7 @@ import {
 } from '@/components/ui/card';
 import { SCORING_FIELDS } from '@/lib/checkpointCopy';
 import { gameStatusLabel } from '@/lib/labels';
-import { useUnsavedChanges } from '@/lib/useUnsavedChanges';
+import { UnsavedChangesDialog } from '@/lib/useUnsavedChanges';
 
 export function GameEditorPage() {
   const { gameId } = useParams();
@@ -52,12 +52,16 @@ export function GameEditorPage() {
   const [publishMessage, setPublishMessage] = useState<string | null>(null);
   const [publishDetails, setPublishDetails] = useState<ApiErrorDetail[]>([]);
   const [revertOpen, setRevertOpen] = useState(false);
+  const [metaConfirmOpen, setMetaConfirmOpen] = useState(false);
+  const [scoringConfirmOpen, setScoringConfirmOpen] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const [duplicateOpen, setDuplicateOpen] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(false);
   const [duplicateBusy, setDuplicateBusy] = useState(false);
   const [duplicateError, setDuplicateError] = useState<string | null>(null);
   const [archived, setArchived] = useState(false);
   const metadataDirty = Boolean(game && (title !== game.title || description !== game.description || welcomeText !== game.welcome_text || rulesText !== game.rules_text));
   const scoringDirty = Boolean(game && scoring && SCORING_FIELDS.some(({ key }) => scoring[key] !== game.scoring[key]));
-  useUnsavedChanges(metadataDirty || scoringDirty);
 
   const load = useCallback(async () => {
     if (!gameId) {
@@ -86,9 +90,15 @@ export function GameEditorPage() {
     void load();
   }, [load]);
 
-  async function saveMetadata(event: FormEvent) {
+  function requestMetadataSave(event: FormEvent) {
     event.preventDefault();
+    setMetaError(null);
+    setMetaConfirmOpen(true);
+  }
+
+  async function saveMetadata() {
     if (!gameId) {
+      setMetaConfirmOpen(false);
       return;
     }
     setMetaError(null);
@@ -112,12 +122,19 @@ export function GameEditorPage() {
       );
     } finally {
       setMetaSaving(false);
+      setMetaConfirmOpen(false);
     }
   }
 
-  async function saveScoring(event: FormEvent) {
+  function requestScoringSave(event: FormEvent) {
     event.preventDefault();
+    setScoringError(null);
+    setScoringConfirmOpen(true);
+  }
+
+  async function saveScoring() {
     if (!gameId || !scoring) {
+      setScoringConfirmOpen(false);
       return;
     }
     setScoringError(null);
@@ -138,6 +155,7 @@ export function GameEditorPage() {
       );
     } finally {
       setScoringSaving(false);
+      setScoringConfirmOpen(false);
     }
   }
 
@@ -147,7 +165,7 @@ export function GameEditorPage() {
   }
 
   function discardChanges() {
-    if (!game || !window.confirm('Odrzucić niezapisane zmiany i przywrócić wersję zapisaną na serwerze?')) return;
+    if (!game) return;
     setTitle(game.title);
     setDescription(game.description);
     setWelcomeText(game.welcome_text);
@@ -155,10 +173,14 @@ export function GameEditorPage() {
     setScoring({ ...game.scoring });
     setMetaError(null);
     setScoringError(null);
+    setDiscardOpen(false);
   }
 
   async function handleDuplicate() {
-    if (!gameId || duplicateBusy || metadataDirty || scoringDirty) return;
+    if (!gameId || duplicateBusy || metadataDirty || scoringDirty) {
+      setDuplicateOpen(false);
+      return;
+    }
     setDuplicateBusy(true);
     setDuplicateError(null);
     try {
@@ -169,11 +191,13 @@ export function GameEditorPage() {
       setDuplicateError(err instanceof Error ? err.message : 'Nie udało się utworzyć kopii gry.');
     } finally {
       setDuplicateBusy(false);
+      setDuplicateOpen(false);
     }
   }
 
   async function handlePublish() {
     if (!gameId) {
+      setPublishOpen(false);
       return;
     }
     setPublishBusy(true);
@@ -198,6 +222,7 @@ export function GameEditorPage() {
       }
     } finally {
       setPublishBusy(false);
+      setPublishOpen(false);
     }
   }
 
@@ -257,7 +282,7 @@ export function GameEditorPage() {
       </header>
       {savedMessage ? <p className="m-0" role="status">{savedMessage}</p> : null}
       {archived ? <Alert>Ta gra ma historię rozgrywki. Jej treść i punktacja pozostają tylko do odczytu. Aby przygotować kolejne wydarzenie, utwórz kopię gry.</Alert> : null}
-      {metadataDirty || scoringDirty ? <div className="flex flex-wrap items-center gap-3 border-l-2 border-tomato pl-3"><p className="m-0" role="status">Masz niezapisane zmiany. Zapisz je lub odrzuć przed utworzeniem kopii i wyjściem z kreatora.</p><Button variant="ghost" onClick={discardChanges}>Odrzuć niezapisane zmiany</Button></div> : null}
+      {metadataDirty || scoringDirty ? <div className="flex flex-wrap items-center gap-3 border-l-2 border-tomato pl-3"><p className="m-0" role="status">Masz niezapisane zmiany. Zapisz je lub odrzuć przed utworzeniem kopii i wyjściem z kreatora.</p><Button variant="ghost" onClick={() => setDiscardOpen(true)}>Odrzuć niezapisane zmiany</Button></div> : null}
 
       <Card aria-labelledby="duplicate-heading">
         <CardHeader>
@@ -266,7 +291,7 @@ export function GameEditorPage() {
         </CardHeader>
         <CardContent>
           {duplicateError ? <Alert variant="destructive">{duplicateError}</Alert> : null}
-          <div><Button type="button" variant="secondary" disabled={duplicateBusy || metadataDirty || scoringDirty || metaSaving || scoringSaving || publishBusy} onClick={() => void handleDuplicate()}>{duplicateBusy ? 'Tworzenie kopii…' : 'Utwórz kopię gry'}</Button></div>
+          <div><Button type="button" variant="secondary" disabled={duplicateBusy || metadataDirty || scoringDirty || metaSaving || scoringSaving || publishBusy} onClick={() => { setDuplicateError(null); setDuplicateOpen(true); }}>{duplicateBusy ? 'Tworzenie kopii…' : 'Utwórz kopię gry'}</Button></div>
         </CardContent>
       </Card>
 
@@ -275,7 +300,7 @@ export function GameEditorPage() {
           <CardTitle id="metryka-heading">Opis i zasady</CardTitle>
         </CardHeader>
         <CardContent>
-          <form className="flex max-w-2xl flex-col gap-6" onSubmit={saveMetadata}>
+          <form className="flex max-w-2xl flex-col gap-6" onSubmit={requestMetadataSave}>
             <fieldset disabled={archived || metaSaving || duplicateBusy} className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0">
             <TextField
               label="Tytuł"
@@ -331,7 +356,7 @@ export function GameEditorPage() {
               {archived ? 'Punktacja pozostaje zachowana dla historii wyników. Zmiany wprowadzisz w kopii gry.' : 'Pola punktacji są tylko do odczytu — aktywne lobby blokuje zmiany.'}
             </p>
           ) : null}
-          <form className="flex max-w-lg flex-col gap-6" onSubmit={saveScoring}>
+          <form className="flex max-w-lg flex-col gap-6" onSubmit={requestScoringSave}>
             {scoring
               ? SCORING_FIELDS.map(({ key, label, hint }, index) => (
                   <TextField
@@ -450,7 +475,7 @@ export function GameEditorPage() {
                 type="button"
                 variant="primary"
                 disabled={publishBusy || metadataDirty || scoringDirty || metaSaving || scoringSaving}
-                onClick={() => void handlePublish()}
+                onClick={() => { setPublishMessage(null); setPublishDetails([]); setPublishOpen(true); }}
               >
                 {publishBusy ? 'Publikowanie…' : 'Opublikuj grę'}
               </Button>
@@ -477,6 +502,58 @@ export function GameEditorPage() {
       </Card>
 
       <ConfirmDialog
+        open={metaConfirmOpen}
+        onOpenChange={setMetaConfirmOpen}
+        title="Zapisać opis i zasady?"
+        description="Zapiszesz tytuł, opis, tekst powitalny i zasady. Niezapisana punktacja zostanie bez zmian."
+        confirmLabel="Zapisz opis i zasady"
+        tone="primary"
+        busy={metaSaving}
+        error={metaError}
+        onConfirm={() => void saveMetadata()}
+      />
+      <ConfirmDialog
+        open={scoringConfirmOpen}
+        onOpenChange={setScoringConfirmOpen}
+        title="Zapisać punktację?"
+        description="Zapiszesz wartości punktacji. Niezapisany opis i zasady zostaną bez zmian."
+        confirmLabel="Zapisz punktację"
+        tone="primary"
+        busy={scoringSaving}
+        error={scoringError}
+        onConfirm={() => void saveScoring()}
+      />
+      <ConfirmDialog
+        open={discardOpen}
+        onOpenChange={setDiscardOpen}
+        title="Odrzucić niezapisane zmiany?"
+        description="Opis, zasady i punktacja wrócą do ostatniej wersji zapisanej na serwerze."
+        confirmLabel="Odrzuć niezapisane zmiany"
+        onConfirm={discardChanges}
+      />
+      <ConfirmDialog
+        open={duplicateOpen}
+        onOpenChange={setDuplicateOpen}
+        title="Utworzyć kopię gry?"
+        description="Nowy szkic dostanie własne punkty i zadania. Lobby, drużyny i wyniki zostaną przy oryginalnej grze."
+        confirmLabel="Utwórz kopię gry"
+        tone="primary"
+        busy={duplicateBusy}
+        error={duplicateError}
+        onConfirm={() => void handleDuplicate()}
+      />
+      <ConfirmDialog
+        open={publishOpen}
+        onOpenChange={setPublishOpen}
+        title="Opublikować grę?"
+        description="Po publikacji będzie można zakładać lobby dla drużyn."
+        confirmLabel="Opublikuj grę"
+        tone="primary"
+        busy={publishBusy}
+        error={publishDetails.length > 0 ? null : publishMessage}
+        onConfirm={() => void handlePublish()}
+      />
+      <ConfirmDialog
         open={revertOpen}
         onOpenChange={setRevertOpen}
         title="Cofnąć grę do szkicu?"
@@ -486,6 +563,7 @@ export function GameEditorPage() {
         error={publishMessage}
         onConfirm={() => void handleRevert()}
       />
+      <UnsavedChangesDialog dirty={metadataDirty || scoringDirty} />
     </div>
   );
 }

@@ -30,6 +30,7 @@ export function PhotoQueuePage() {
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pointsById, setPointsById] = useState<Record<string, string>>({});
+  const [acceptTarget, setAcceptTarget] = useState<SubmissionAdmin | null>(null);
   const [rejectTarget, setRejectTarget] = useState<SubmissionAdmin | null>(null);
   const [reviewNote, setReviewNote] = useState('');
 
@@ -72,6 +73,22 @@ export function PhotoQueuePage() {
     }, () => void load());
   }, [lobbyId, load]);
 
+  function requestAccept(row: SubmissionAdmin) {
+    if (busyId) return;
+    const raw = pointsById[row.id]?.trim();
+    const points = raw ? Number(raw) : undefined;
+    if (points !== undefined && (!Number.isSafeInteger(points) || points < 0)) {
+      setRowErrors(previous => ({ ...previous, [row.id]: 'Wpisz nieujemną całkowitą liczbę punktów.' }));
+      return;
+    }
+    setRowErrors((prev) => {
+      const next = { ...prev };
+      delete next[row.id];
+      return next;
+    });
+    setAcceptTarget(row);
+  }
+
   async function handleAccept(row: SubmissionAdmin) {
     if (busyId) return;
     const raw = pointsById[row.id]?.trim();
@@ -91,6 +108,7 @@ export function PhotoQueuePage() {
         points_awarded: points,
       });
       setRows((current) => current.filter((r) => r.id !== row.id));
+      setAcceptTarget(null);
     } catch (err) {
       const message =
         err instanceof HttpError ? err.message : 'Akceptacja nie powiodła się.';
@@ -194,7 +212,7 @@ export function PhotoQueuePage() {
                       type="button"
                       variant="primary"
                       disabled={busyId !== null}
-                      onClick={() => void handleAccept(row)}
+                      onClick={() => requestAccept(row)}
                     >
                       Akceptuj
                     </Button>
@@ -214,6 +232,21 @@ export function PhotoQueuePage() {
         </CardContent>
       </Card>
 
+      <ConfirmDialog
+        open={acceptTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setAcceptTarget(null);
+        }}
+        title={acceptTarget ? `Zaakceptować zdjęcie drużyny ${acceptTarget.team_name}?` : 'Zaakceptować zdjęcie?'}
+        description="Zdjęcie zniknie z kolejki, a drużyna dostanie punkty."
+        confirmLabel="Akceptuj"
+        tone="primary"
+        busy={busyId !== null}
+        error={acceptTarget ? rowErrors[acceptTarget.id] : null}
+        onConfirm={() => {
+          if (acceptTarget) void handleAccept(acceptTarget);
+        }}
+      />
       <ConfirmDialog
         open={rejectTarget !== null}
         onOpenChange={(open) => {

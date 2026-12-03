@@ -89,6 +89,7 @@ export function CheckpointTasksPanel({ checkpointId, onEditingChange }: Checkpoi
   const [gpsAuto, setGpsAuto] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [saveOpen, setSaveOpen] = useState(false);
   const [mutating, setMutating] = useState(false);
   const [locked, setLocked] = useState(false);
   useEffect(() => { onEditingChange?.(editingId !== null); }, [editingId, onEditingChange]);
@@ -219,7 +220,7 @@ export function CheckpointTasksPanel({ checkpointId, onEditingChange }: Checkpoi
     }
   }
 
-  async function handleSubmit(event: FormEvent) {
+  function requestSubmit(event: FormEvent) {
     event.preventDefault();
     if (saving || mutating || locked) return;
     if (!prompt.trim()) { setError('Wpisz treść zadania.'); return; }
@@ -227,6 +228,15 @@ export function CheckpointTasksPanel({ checkpointId, onEditingChange }: Checkpoi
     if ((taskType === 'single_choice' || taskType === 'multi_choice') && options.some(option => !option.label.trim())) { setError('Uzupełnij treść wszystkich opcji odpowiedzi.'); return; }
     if (taskType === 'multi_choice' && correctMulti.length === 0) { setError('Zaznacz co najmniej jedną poprawną odpowiedź.'); return; }
     if (taskType === 'matching' && pairs.some(pair => !pair.left.trim() || !pair.right.trim())) { setError('Uzupełnij obie strony każdej pary.'); return; }
+    setError(null);
+    setSaveOpen(true);
+  }
+
+  async function handleSubmit() {
+    if (saving || mutating || locked) {
+      setSaveOpen(false);
+      return;
+    }
     setSaving(true);
     setError(null);
     const body = {
@@ -249,6 +259,7 @@ export function CheckpointTasksPanel({ checkpointId, onEditingChange }: Checkpoi
       );
     } finally {
       setSaving(false);
+      setSaveOpen(false);
     }
   }
 
@@ -356,7 +367,7 @@ export function CheckpointTasksPanel({ checkpointId, onEditingChange }: Checkpoi
                 <Button
                   type="button"
                   variant="ghost"
-                  onClick={() => setDeleteId(task.id)}
+                  onClick={() => { setError(null); setDeleteId(task.id); }}
                   disabled={saving || mutating || locked}
                 >
                   Usuń
@@ -367,7 +378,7 @@ export function CheckpointTasksPanel({ checkpointId, onEditingChange }: Checkpoi
         </ol>
 
         {editingId !== null ? (
-          <form className="flex flex-col gap-6 border-t border-oat-line pt-6" onSubmit={handleSubmit}>
+          <form className="flex flex-col gap-6 border-t border-oat-line pt-6" onSubmit={requestSubmit}>
             <fieldset disabled={saving || mutating || locked} className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0">
             <h3 className="m-0 text-base font-semibold">
               {editingId === 'new' ? 'Nowe zadanie' : 'Edycja zadania'}
@@ -535,6 +546,17 @@ export function CheckpointTasksPanel({ checkpointId, onEditingChange }: Checkpoi
           </form>
         ) : null}
       </CardContent>
+      <ConfirmDialog
+        open={saveOpen}
+        onOpenChange={setSaveOpen}
+        title="Zapisać zadanie?"
+        description="Zadanie zostanie zapisane na tym punkcie."
+        confirmLabel="Zapisz zadanie"
+        tone="primary"
+        busy={saving}
+        error={error}
+        onConfirm={() => void handleSubmit()}
+      />
       <ConfirmDialog
         open={deleteId !== null}
         onOpenChange={(open) => {

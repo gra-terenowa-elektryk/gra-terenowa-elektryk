@@ -5,6 +5,7 @@ import { createGame, listGames } from '../api/games';
 import { HttpError } from '../api/client';
 import type { GameListItem, GameStatus } from '../api/types';
 import { Button } from '../components/Button';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { TextField } from '../components/TextField';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -57,6 +58,7 @@ export function GamesListPage() {
   const [newDescription, setNewDescription] = useState('');
   const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const [filterQ, setFilterQ] = useState(qParam);
   const [filterStatus, setFilterStatus] = useState<'all' | GameStatus>(
@@ -118,14 +120,25 @@ export function GamesListPage() {
     setSearchParams(next, { replace: true });
   }
 
-  async function handleCreate(event: FormEvent) {
+  function requestCreate(event: FormEvent) {
     event.preventDefault();
-    setCreateError(null);
     const title = newTitle.trim();
     if (!title) {
       setCreateError('Tytuł jest wymagany.');
       return;
     }
+    setCreateError(null);
+    setCreateOpen(true);
+  }
+
+  async function handleCreate() {
+    const title = newTitle.trim();
+    if (!title) {
+      setCreateError('Tytuł jest wymagany.');
+      setCreateOpen(false);
+      return;
+    }
+    setCreateError(null);
     setCreating(true);
     try {
       const game = await createGame({
@@ -147,6 +160,7 @@ export function GamesListPage() {
       }
     } finally {
       setCreating(false);
+      setCreateOpen(false);
     }
   }
 
@@ -219,7 +233,7 @@ export function GamesListPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form className="flex max-w-lg flex-col gap-6" onSubmit={handleCreate}>
+          <form className="flex max-w-lg flex-col gap-6" onSubmit={requestCreate}>
             <TextField
               label="Tytuł"
               name="title"
@@ -303,6 +317,17 @@ export function GamesListPage() {
           {listError ? <Button variant="secondary" onClick={() => void loadGames()}>Spróbuj ponownie</Button> : null}
         </CardContent>
       </Card>
+      <ConfirmDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        title="Utworzyć grę?"
+        description="Powstanie szkic i otworzy się kreator trasy."
+        confirmLabel="Utwórz i otwórz kreator"
+        tone="primary"
+        busy={creating}
+        error={createError}
+        onConfirm={() => void handleCreate()}
+      />
     </div>
   );
 }

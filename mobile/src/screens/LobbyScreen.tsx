@@ -19,6 +19,7 @@ import {
 } from '../api/teams';
 import { Card } from '../components/Card';
 import { Chip } from '../components/Chip';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { saveGamePack } from '../storage/auth';
 import { connectTeamSocket } from '../realtime/teamSocket';
@@ -63,6 +64,7 @@ export function LobbyScreen({
   const loadingRef = useRef(false);
   const teamIdRef = useRef<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (loadingRef.current) return;
@@ -236,26 +238,45 @@ export function LobbyScreen({
           </Text>
         ) : null}
       </ScrollView>
-      {canStart ? (
-        <View
-          style={[
-            styles.ctaBar,
-            { paddingBottom: Math.max(insets.bottom, space[200]) },
-          ]}
-        >
-          {error ? (
-            <Text style={styles.error} accessibilityLiveRegion="polite">
-              {error}
-            </Text>
-          ) : null}
+      <View
+        style={[
+          styles.ctaBar,
+          { paddingBottom: Math.max(insets.bottom, space[200]) },
+        ]}
+      >
+        {canStart && error ? (
+          <Text style={styles.error} accessibilityLiveRegion="polite">
+            {error}
+          </Text>
+        ) : null}
+        {canStart ? (
           <PrimaryButton
             label="Rozpocznij grę"
             leadingIcon="play-circle"
             loading={starting}
             onPress={() => void handleStart()}
           />
-        </View>
-      ) : null}
+        ) : null}
+        <PrimaryButton
+          label="Wyjdź z lobby"
+          leadingIcon="door-open"
+          variant={canStart ? 'ghost' : 'secondary'}
+          disabled={starting}
+          onPress={() => setLeaveOpen(true)}
+        />
+      </View>
+      <ConfirmDialog
+        visible={leaveOpen}
+        title="Wyjść z lobby?"
+        description="Wrócisz do dołączania. Wejście ponownie tym samym kodem zależy od ustawień lobby."
+        confirmLabel="Wyjdź"
+        busy={starting}
+        onCancel={() => setLeaveOpen(false)}
+        onConfirm={() => {
+          setLeaveOpen(false);
+          onAbandonSession();
+        }}
+      />
     </SafeAreaView>
   );
 }

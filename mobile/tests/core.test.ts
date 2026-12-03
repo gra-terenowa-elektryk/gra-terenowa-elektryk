@@ -136,7 +136,7 @@ test('lokalny wynik zawiera kary i nie jest podnoszony przez Math.max', () => {
     ],
     {},
   );
-  assert.equal(result.score, 2);
+  assert.equal(result.score, -3);
   assert.equal(result.steps.point.revealLetterMask, 'R_t_sz');
   assert.equal(result.steps.point.revealLat, 52.546);
 });
@@ -390,5 +390,5 @@ test('gość może pominąć trudne zadanie z karą i przeczytać historię', ()
     {},
   );
   assert.equal(result.steps.point.storyUnlocked, true);
-  assert.equal(result.score, 1);
+  assert.equal(result.score, -4);
 });

@@ -63,8 +63,7 @@ export function projectProgress(
         (entry.status === 'pending' || entry.status === 'uploading') && !row;
       switch (entry.kind) {
         case 'discovery':
-          state.discoveryConfirmed = true;
-          if (queued) score += Number(pack.data.scoring.discovery_base ?? 0);
+          if (accepted(status) || queued) state.discoveryConfirmed = true;
           break;
         case 'clue':
           state.cluesUsed = Math.max(state.cluesUsed, entry.clueIndex ?? 0);
@@ -79,11 +78,16 @@ export function projectProgress(
           break;
         case 'task':
           if (entry.taskId) {
-            if (entry.photoUri && !accepted(status))
+            if (accepted(status)) {
+              state.completedTaskIds.push(entry.taskId);
+            } else if (
+              (status === 'pending' || (!status && entry.photoUri)) &&
+              entry.photoUri
+            ) {
               state.pendingPhotoTaskIds.push(entry.taskId);
-            else state.completedTaskIds.push(entry.taskId);
-            if (queued && !entry.photoUri)
-              score += Number(pack.data.scoring.task_base ?? 0);
+            } else if (queued && !entry.photoUri) {
+              state.completedTaskIds.push(entry.taskId);
+            }
           }
           break;
         default: {

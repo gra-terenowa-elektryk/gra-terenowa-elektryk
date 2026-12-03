@@ -226,7 +226,7 @@ test('trasa offline, odświeżenie strony i trwały oficjalny wynik', async ({
     .getByRole('textbox', { name: 'Odpowiedź', exact: true })
     .fill('Płock');
   await page
-    .getByRole('button', { name: 'Sprawdź odpowiedź', exact: true })
+    .getByRole('button', { name: 'Potwierdź odpowiedź', exact: true })
     .click();
   const chooserPromise = page.waitForEvent('filechooser');
   await page

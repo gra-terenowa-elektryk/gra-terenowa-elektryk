@@ -221,7 +221,7 @@ def main():
                     for option in config["options"]:
                         if option["id"] in correct:
                             android.tap(option["label"])
-                android.tap("Sprawdź odpowiedź")
+                android.tap("Potwierdź odpowiedź")
                 android.wait_absent(task["prompt"])
                 state["answered"].append(task["prompt"])
                 save()
@@ -231,7 +231,7 @@ def main():
                     android.screenshot("offline-answer")
                     android.run("shell", "am", "force-stop", PACKAGE)
                     android.run("shell", "am", "start", "-n", PACKAGE + "/.MainActivity")
-                    android.wait("Sprawdź odpowiedź")
+                    android.wait("Potwierdź odpowiedź")
                     assert android.find(task["prompt"]) is None, "Restart zgubił odpowiedź zapisaną offline"
                     android.screenshot("offline-restart")
                     android.run("shell", "svc", "wifi", "enable")

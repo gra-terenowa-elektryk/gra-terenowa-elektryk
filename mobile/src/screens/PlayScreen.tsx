@@ -15,8 +15,11 @@ import {
 } from '../api/teams';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { deviceCoords } from '../game/deviceCoords';
-import { evaluateDiscoveryLocal } from '../game/geo';
-import { gradeTaskLocal } from '../game/gradeTask';
+import { feedbackFromFlush } from '../game/submissionFeedback';
+import {
+  validateDiscoveryInput,
+  validateTaskInput,
+} from '../game/validateTaskInput';
 import { loadStepLocalState, saveStepLocalState } from '../game/localPlay';
 import { navigationTarget } from '../game/navigationTarget';
 import { projectProgress } from '../game/progress';
@@ -42,6 +45,7 @@ import { FinishLocalView } from './play/FinishLocalView';
 import { FinishOfficialView } from './play/FinishOfficialView';
 import { PlayLoading } from './play/PlayLoading';
 import { hasSeenPlayIntro, markPlayIntroSeen, PlayOnboarding } from './play/PlayOnboarding';
+import { PlayResultDialog } from './play/PlayResultDialog';
 import { PlayShell } from './play/PlayShell';
 import type { StickyCta } from './play/playTypes';
 import { ScoreBar } from './play/ScoreBar';
@@ -84,6 +88,10 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
     cost: number;
   } | null>(null);
   const [skipDialogOpen, setSkipDialogOpen] = useState(false);
+  const [resultDialog, setResultDialog] = useState<{
+    title: string;
+    description: string;
+  } | null>(null);
   const skipStepRef = useRef<GamePackStep | null>(null);
   const actionLock = useRef(false);
   const syncLock = useRef(false);
@@ -284,6 +292,28 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
       capturedAt: new Date().toISOString(),
       status: 'pending',
     });
+    return clientId;
+  }
+
+  async function sendQueuedAndShowFeedback(
+    clientId: string,
+    kind: OutboxEntry['kind'],
+    hasMoreSteps: boolean,
+  ) {
+    if (!isOnline) {
+      setMessage('Odpowiedź zapisana. Wyślesz ją po połączeniu z internetem.');
+      return;
+    }
+    const result = await flushOutbox(token);
+    if (result.refreshedPack) await refreshOnline();
+    const match = result.processed.find(
+      (item) => item.clientSubmissionId === clientId,
+    );
+    if (match)
+      setResultDialog(
+        feedbackFromFlush(kind, match, match.story_unlocked, hasMoreSteps),
+      );
+    else if (result.errors.length) setMessage(result.errors.join(' '));
   }
 
   async function handleDiscover(step: GamePackStep) {
@@ -293,48 +323,40 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
         step.confirm_by === 'gps' ||
         (step.confirm_by === 'either' && !placeName.trim());
       const coords = needsGps ? await deviceCoords() : null;
-      if (needsGps && !coords)
-        throw new Error(
-          'Brak lokalizacji. Włącz GPS lub wpisz nazwę, jeśli dopuszcza ją ten punkt.',
-        );
+      const inputError = validateDiscoveryInput(
+        step,
+        placeName,
+        needsGps,
+        Boolean(coords),
+      );
+      if (inputError) throw new Error(inputError);
       const lat = coords?.lat ?? 0,
         lng = coords?.lng ?? 0;
-      if (
-        !evaluateDiscoveryLocal(
-          step.confirm_by,
-          placeName,
-          step.place_name,
-          lat,
-          lng,
-          step.lat,
-          step.lng,
-          step.radius_m,
-        )
-      )
-        throw new Error(
-          'To jeszcze nie to miejsce. Sprawdź wskazówkę i spróbuj ponownie.',
-        );
-      await queue({
+      const clientId = await queue({
         kind: 'discovery',
         checkpointId: step.checkpoint_id,
         clientLat: lat,
         clientLng: lng,
         placeName: placeName.trim() || undefined,
       });
+      const hasMoreSteps = Boolean(
+        pack && pack.data.steps.length > step.position + 1,
+      );
+      await sendQueuedAndShowFeedback(clientId, 'discovery', hasMoreSteps);
     });
   }
 
   async function handleClue(step: GamePackStep, index: 1 | 2 | 3) {
     if (!local || local.cluesUsed + 1 !== index) return;
-    await runAction(() =>
-      queue({
+    await runAction(async () => {
+      await queue({
         kind: 'clue',
         checkpointId: step.checkpoint_id,
         clientLat: 0,
         clientLng: 0,
         clueIndex: index,
-      }),
-    );
+      });
+    });
   }
 
   async function handlePhoto(
@@ -406,21 +428,14 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
       }));
       const lat = coords?.lat ?? 0,
         lng = coords?.lng ?? 0;
-      if (
-        !gradeTaskLocal(
-          task,
-          taskAnswer,
-          options,
-          matches,
-          lat,
-          lng,
-          step.lat,
-          step.lng,
-          step.radius_m,
-        )
-      )
-        throw new Error('Odpowiedź nie jest poprawna. Spróbuj jeszcze raz.');
-      await queue({
+      const inputError = validateTaskInput(
+        task,
+        taskAnswer,
+        options,
+        matches,
+      );
+      if (inputError) throw new Error(inputError);
+      const clientId = await queue({
         kind: 'task',
         checkpointId: step.checkpoint_id,
         taskId: task.id,
@@ -434,6 +449,10 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
           : undefined,
         matches: task.task_type === 'matching' ? matches : undefined,
       });
+      const hasMoreSteps = Boolean(
+        pack && pack.data.steps.length > step.position + 1,
+      );
+      await sendQueuedAndShowFeedback(clientId, 'task', hasMoreSteps);
       setTaskAnswer('');
       setSelectedOption(null);
       setSelectedMulti([]);
@@ -451,14 +470,14 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
     if (!step) return;
     skipStepRef.current = null;
     setSkipDialogOpen(false);
-    void runAction(() =>
-      queue({
+    void runAction(async () => {
+      await queue({
         kind: 'skip',
         checkpointId: step.checkpoint_id,
         clientLat: 0,
         clientLng: 0,
-      }),
-    );
+      });
+    });
   }
 
   async function nextStep() {
@@ -597,7 +616,7 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
           ? 'Zrób zdjęcie'
           : activeTask.task_type === 'gps_only'
             ? 'Lokalizuj'
-            : 'Sprawdź odpowiedź',
+            : 'Potwierdź odpowiedź',
       onPress: () => {
         void (activeTask.task_type === 'photo_upload'
           ? handlePhoto(currentStep, activeTask, false)
@@ -744,6 +763,12 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
         setSkipDialogOpen(false);
       }}
       onConfirm={confirmSkipNow}
+    />
+    <PlayResultDialog
+      visible={resultDialog !== null}
+      title={resultDialog?.title ?? ''}
+      description={resultDialog?.description ?? ''}
+      onClose={() => setResultDialog(null)}
     />
   </>
   );

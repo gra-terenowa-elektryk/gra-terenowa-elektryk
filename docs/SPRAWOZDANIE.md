@@ -4,7 +4,7 @@ Ten dokument pomaga zebrać dowody z rzeczywistego wydarzenia. Nie poświadcza r
 
 ## Co aplikacja potrafi wykazać
 
-W panelu otwórz lobby i wybierz **Pobierz raport CSV**. Odpowiada mu chroniony endpoint `GET /api/v1/lobbies/{id}/report.csv`; JSON jest pod `/report`. Plik ma dwie części: podsumowanie lobby (czas eksportu UTC, tytuł, status, skrócona metryka aktywności) oraz tabelę **Drużyny** — po jednym wierszu na każdą zarejestrowaną drużynę (nazwa, pochodzenie, status, wynik, postęp, próby zadań itd.).
+W panelu otwórz lobby i wybierz **Pobierz raport CSV**. Odpowiada mu chroniony endpoint `GET /api/v1/lobbies/{id}/report.csv`; JSON jest pod `/report`. Plik ma trzy części: podsumowanie lobby, tabelę **Drużyny** (wynik i postęp każdej drużyny) oraz **Odpowiedzi drużyn** — wysłane odkrycia, zadania i podpowiedzi z treścią odpowiedzi (tekst, wybory, dopasowania; przy zdjęciu wpis `[zdjęcie]` bez pliku).
 
 Eksport nie zawiera tokenów, zdjęć ani współrzędnych. Udostępniaj plik tylko uprawnionym odbiorcom. Liczba drużyn **nie oznacza** liczby osób. Liczba prób odpowiedzi **nie oznacza** liczby unikalnych zadań. Raport pokazuje stan serwera: po późnej synchronizacji offline lub ocenie zdjęć trzeba pobrać go ponownie. Zamknięcie lobby nie oznacza ukończenia przez wszystkie drużyny.
 

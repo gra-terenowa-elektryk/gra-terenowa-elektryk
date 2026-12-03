@@ -11,6 +11,7 @@ from tortoise.transactions import in_transaction
 
 from app.deps import require_admin
 from app.models import Checkpoint, Game, Lobby, Submission, Team, TeamStep
+from app.services.report_submissions import build_submission_report_rows
 from app.services.report_teams import build_team_report_rows
 
 router = APIRouter(prefix="/lobbies", tags=["reports"])
@@ -20,8 +21,6 @@ class ReportTeams(BaseModel):
     registered: int
     active: int
     finished: int
-    resident: int
-    visitor: int
 
 
 class ReportActivity(BaseModel):
@@ -35,10 +34,22 @@ class ReportActivity(BaseModel):
     pending_photos: int
 
 
+class ReportSubmissionDetail(BaseModel):
+    team_id: UUID
+    team_name: str
+    kind: str
+    checkpoint_name: str
+    task_prompt: str
+    answer: str
+    verification_status: str
+    points_awarded: int
+    submitted_at: datetime
+    review_note: str
+
+
 class ReportTeamDetail(BaseModel):
     team_id: UUID
     team_name: str
-    origin: str
     status: str
     play_status: str
     score: int
@@ -68,6 +79,7 @@ class LobbyReport(BaseModel):
     activity: ReportActivity
     note: str
     team_details: list[ReportTeamDetail]
+    submission_details: list[ReportSubmissionDetail]
 
 
 async def build_report(lobby_id: UUID) -> LobbyReport:
@@ -82,7 +94,6 @@ async def build_report(lobby_id: UUID) -> LobbyReport:
                 "id": team.id,
                 "status": team.status,
                 "play_status": team.play_status,
-                "origin": team.origin,
             }
             for team in team_rows
         ]
@@ -101,8 +112,6 @@ async def build_report(lobby_id: UUID) -> LobbyReport:
             teams=ReportTeams(
                 registered=len(teams), active=sum(t["status"] == "active" for t in teams),
                 finished=sum(t["status"] == "active" and t["play_status"] == "finished" for t in teams),
-                resident=sum(t["origin"] == "resident" for t in teams),
-                visitor=sum(t["origin"] == "visitor" for t in teams),
             ),
             activity=ReportActivity(
                 discovered_steps=sum(s["discovery_confirmed"] for s in steps),
@@ -120,6 +129,10 @@ async def build_report(lobby_id: UUID) -> LobbyReport:
             team_details=[
                 ReportTeamDetail.model_validate(row)
                 for row in await build_team_report_rows(team_rows)
+            ],
+            submission_details=[
+                ReportSubmissionDetail.model_validate(row)
+                for row in await build_submission_report_rows(team_rows)
             ],
         )
 
@@ -151,7 +164,6 @@ async def download_report(lobby_id: UUID, _: None = Depends(require_admin)) -> R
         ("Punkty na trasie gry", report.checkpoint_count),
         ("Zarejestrowane drużyny", report.teams.registered), ("Aktywne drużyny", report.teams.active),
         ("Drużyny z oficjalnie zakończoną grą", report.teams.finished),
-        ("Drużyny mieszkańców", report.teams.resident), ("Drużyny gości", report.teams.visitor),
         ("Potwierdzone odkrycia", report.activity.discovered_steps),
         ("Zamknięte kroki trasy", report.activity.closed_steps),
         ("Pominięte zestawy zadań", report.activity.skipped_steps),
@@ -166,7 +178,6 @@ async def download_report(lobby_id: UUID, _: None = Depends(require_admin)) -> R
     writer.writerow(["Drużyny"])
     team_headers = [
         "Nazwa drużyny",
-        "Pochodzenie",
         "Status drużyny",
         "Postęp gry",
         "Wynik",
@@ -189,7 +200,6 @@ async def download_report(lobby_id: UUID, _: None = Depends(require_admin)) -> R
         writer.writerow(
             [
                 _spreadsheet_safe(team.team_name),
-                _spreadsheet_safe(team.origin),
                 _spreadsheet_safe(team.status),
                 _spreadsheet_safe(team.play_status),
                 team.score,
@@ -206,6 +216,36 @@ async def download_report(lobby_id: UUID, _: None = Depends(require_admin)) -> R
                 team.rejected_tasks,
                 team.pending_photos,
                 team.team_id,
+            ]
+        )
+    writer.writerow([])
+    writer.writerow(["Odpowiedzi drużyn"])
+    answer_headers = [
+        "Nazwa drużyny",
+        "Rodzaj",
+        "Punkt",
+        "Zadanie",
+        "Odpowiedź",
+        "Status weryfikacji",
+        "Punkty",
+        "Wysłano (UTC)",
+        "Uwaga organizatora",
+        "Identyfikator drużyny",
+    ]
+    writer.writerow(answer_headers)
+    for entry in report.submission_details:
+        writer.writerow(
+            [
+                _spreadsheet_safe(entry.team_name),
+                _spreadsheet_safe(entry.kind),
+                _spreadsheet_safe(entry.checkpoint_name),
+                _spreadsheet_safe(entry.task_prompt),
+                _spreadsheet_safe(entry.answer),
+                _spreadsheet_safe(entry.verification_status),
+                entry.points_awarded,
+                entry.submitted_at.isoformat(),
+                _spreadsheet_safe(entry.review_note),
+                entry.team_id,
             ]
         )
     return Response(content=("\ufeff" + output.getvalue()).encode("utf-8"),

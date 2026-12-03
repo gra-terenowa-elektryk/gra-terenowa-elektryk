@@ -6,14 +6,6 @@ from app.models import Submission, Team, TeamStep
 from app.services.team_finish import count_closed_steps
 
 
-def _origin_label(origin: str) -> str:
-    if origin == "resident":
-        return "Mieszkaniec"
-    if origin == "visitor":
-        return "Gość"
-    return origin
-
-
 def _team_status_label(status: str) -> str:
     if status == "active":
         return "Aktywna"
@@ -102,7 +94,6 @@ async def build_team_report_rows(teams: list[Team]) -> list[dict]:
             {
                 "team_id": team.id,
                 "team_name": team.team_name,
-                "origin": _origin_label(team.origin),
                 "status": _team_status_label(team.status),
                 "play_status": _play_status_label(team.play_status),
                 "score": team.score,

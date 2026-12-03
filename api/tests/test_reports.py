@@ -28,12 +28,12 @@ def test_report_counts_registered_teams_without_disclosing_names_or_tokens(clien
     response = client.get(f"/api/v1/lobbies/{lobby['id']}/report", headers=ADMIN_HEADERS)
     assert response.status_code == 200
     report = response.json()
-    assert report["teams"] == {"registered": 1, "active": 1, "finished": 0, "resident": 0, "visitor": 1}
+    assert report["teams"] == {"registered": 1, "active": 1, "finished": 0}
     assert report["activity"]["task_submissions"] == 0
     assert report["checkpoint_count"] == 1
     assert len(report["team_details"]) == 1
     assert report["team_details"][0]["team_name"] == "Prywatna nazwa"
-    assert report["team_details"][0]["origin"] == "Gość"
+    assert "origin" not in report["team_details"][0]
     assert session["access_token"] not in response.text
     assert client.get(f"/api/v1/lobbies/{lobby['id']}/report", headers={
         "Authorization": f"Bearer {session['access_token']}"
@@ -83,8 +83,8 @@ def test_csv_contains_row_for_each_team(client):
     assert "Drużyny" in text
     assert "Alfa" in text
     assert "Beta" in text
-    assert "Mieszkaniec" in text
-    assert "Gość" in text
+    assert "Pochodzenie" not in text
+    assert "Drużyny mieszkańców" not in text
 
 
 def test_report_counts_real_completed_activity(client):
@@ -105,3 +105,47 @@ def test_report_counts_real_completed_activity(client):
     assert report["teams"]["finished"] == 1
     assert report["activity"] == {"discovered_steps": 1, "closed_steps": 1, "skipped_steps": 0,
         "clues_used": 0, "task_submissions": 1, "accepted_tasks": 1, "rejected_tasks": 0, "pending_photos": 0}
+    assert len(report["submission_details"]) == 2
+    answers = {row["kind"]: row["answer"] for row in report["submission_details"]}
+    assert answers["Zadanie"] == "test"
+
+
+def test_csv_contains_submission_answers(client):
+    lobby = _lobby(client)
+    joined = client.post(
+        "/api/v1/teams/join",
+        json={
+            "join_code": lobby["join_code"],
+            "team_name": "Odpowiedzi CSV",
+            "origin": "resident",
+        },
+    ).json()["data"]
+    team_headers = {"Authorization": f"Bearer {joined['access_token']}"}
+    assert client.post(
+        f"/api/v1/lobbies/{lobby['id']}/start",
+        headers=ADMIN_HEADERS,
+    ).status_code == 200
+    step = client.post("/api/v1/teams/start", headers=team_headers).json()["data"]["steps"][0]
+    base = {
+        "captured_at": datetime.now(timezone.utc).isoformat(),
+        "client_lat": 52,
+        "client_lng": 21,
+    }
+    assert client.post(
+        f"/api/v1/teams/checkpoints/{step['checkpoint_id']}/discover",
+        headers=team_headers,
+        json={**base, "client_submission_id": str(uuid4())},
+    ).status_code == 200
+    assert client.post(
+        f"/api/v1/teams/checkpoints/{step['checkpoint_id']}/tasks/{step['tasks'][0]['id']}/submissions",
+        headers=team_headers,
+        json={**base, "client_submission_id": str(uuid4()), "answer_text": "odpowiedź testowa"},
+    ).status_code == 200
+    response = client.get(
+        f"/api/v1/lobbies/{lobby['id']}/report.csv",
+        headers=ADMIN_HEADERS,
+    )
+    text = response.content.decode("utf-8-sig")
+    assert "Odpowiedzi drużyn" in text
+    assert "odpowiedź testowa" in text
+    assert "Odpowiedzi CSV" in text

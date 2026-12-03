@@ -11,4 +11,5 @@ export interface CheckpointTaskUpdate {
   task_type?: string | null;
   task_config?: CheckpointTaskUpdateTaskConfig;
   order?: number | null;
+  fork_if_played?: boolean;
 }

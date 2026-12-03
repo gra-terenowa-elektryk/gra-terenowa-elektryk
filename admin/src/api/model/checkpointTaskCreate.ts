@@ -19,4 +19,5 @@ export interface CheckpointTaskCreate {
   task_type: string;
   task_config: CheckpointTaskCreateTaskConfig;
   order?: number | null;
+  fork_if_played?: boolean;
 }

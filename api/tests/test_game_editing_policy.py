@@ -1,5 +1,6 @@
 """Edycja gry przed pierwszym zapisem trasy drużyny."""
 
+from mutation_helpers import checkpoint_mutation_body
 from test_game_flow import ADMIN_HEADERS, _add_checkpoint_and_task, _create_draft_game
 
 _CHECKPOINT = {
@@ -46,7 +47,7 @@ def test_add_checkpoint_while_lobby_active_before_any_route(client):
         json=_CHECKPOINT,
     )
     assert response.status_code == 201, response.text
-    assert response.json()["place_name"] == "Drugie miejsce"
+    assert checkpoint_mutation_body(response.json())["place_name"] == "Drugie miejsce"
 
 
 def test_revert_to_draft_with_waiting_lobby_before_any_route(client):

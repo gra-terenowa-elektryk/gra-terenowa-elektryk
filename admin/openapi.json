@@ -53,7 +53,8 @@
                 {
                   "enum": [
                     "draft",
-                    "published"
+                    "published",
+                    "archived"
                   ],
                   "type": "string"
                 },
@@ -258,7 +259,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GameSchema"
+                  "$ref": "#/components/schemas/GameMutationResponse"
                 }
               }
             }
@@ -506,7 +507,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CheckpointSchema"
+                  "$ref": "#/components/schemas/CheckpointMutationResponse"
                 }
               }
             }
@@ -630,7 +631,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CheckpointSchema"
+                  "$ref": "#/components/schemas/CheckpointMutationResponse"
                 }
               }
             }
@@ -678,11 +679,31 @@
               "format": "uuid",
               "title": "Checkpoint Id"
             }
+          },
+          {
+            "name": "fork_if_played",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Fork If Played"
+            }
           }
         ],
         "responses": {
+          "200": {
+            "description": "Punkt usunięty po forku.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckpointDeleteResponse"
+                }
+              }
+            }
+          },
           "204": {
-            "description": "Successful Response"
+            "description": "Punkt usunięty bez forku."
           },
           "422": {
             "description": "Validation Error",
@@ -783,7 +804,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CheckpointTaskSchema"
+                  "$ref": "#/components/schemas/CheckpointTaskMutationResponse"
                 }
               }
             }
@@ -851,7 +872,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CheckpointTaskSchema"
+                  "$ref": "#/components/schemas/CheckpointTaskMutationResponse"
                 }
               }
             }
@@ -899,11 +920,31 @@
               "format": "uuid",
               "title": "Task Id"
             }
+          },
+          {
+            "name": "fork_if_played",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Fork If Played"
+            }
           }
         ],
         "responses": {
+          "200": {
+            "description": "Zadanie usunięte po forku.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckpointTaskDeleteResponse"
+                }
+              }
+            }
+          },
           "204": {
-            "description": "Successful Response"
+            "description": "Zadanie usunięte bez forku."
           },
           "422": {
             "description": "Validation Error",
@@ -958,7 +999,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CheckpointTaskListResponse"
+                  "$ref": "#/components/schemas/CheckpointTaskListMutationResponse"
                 }
               }
             }
@@ -2721,6 +2762,11 @@
               }
             ],
             "title": "Sort Order"
+          },
+          "fork_if_played": {
+            "type": "boolean",
+            "title": "Fork If Played",
+            "default": false
           }
         },
         "type": "object",
@@ -2732,6 +2778,25 @@
           "radius_m"
         ],
         "title": "CheckpointCreate"
+      },
+      "CheckpointDeleteResponse": {
+        "properties": {
+          "game_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Game Id"
+          },
+          "forked": {
+            "type": "boolean",
+            "title": "Forked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "game_id",
+          "forked"
+        ],
+        "title": "CheckpointDeleteResponse"
       },
       "CheckpointListResponse": {
         "properties": {
@@ -2748,6 +2813,29 @@
           "data"
         ],
         "title": "CheckpointListResponse"
+      },
+      "CheckpointMutationResponse": {
+        "properties": {
+          "game_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Game Id"
+          },
+          "forked": {
+            "type": "boolean",
+            "title": "Forked"
+          },
+          "checkpoint": {
+            "$ref": "#/components/schemas/CheckpointSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "game_id",
+          "forked",
+          "checkpoint"
+        ],
+        "title": "CheckpointMutationResponse"
       },
       "CheckpointSchema": {
         "properties": {
@@ -2877,6 +2965,11 @@
               }
             ],
             "title": "Order"
+          },
+          "fork_if_played": {
+            "type": "boolean",
+            "title": "Fork If Played",
+            "default": false
           }
         },
         "type": "object",
@@ -2886,6 +2979,64 @@
           "task_config"
         ],
         "title": "CheckpointTaskCreate"
+      },
+      "CheckpointTaskDeleteResponse": {
+        "properties": {
+          "game_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Game Id"
+          },
+          "forked": {
+            "type": "boolean",
+            "title": "Forked"
+          },
+          "checkpoint_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Checkpoint Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "game_id",
+          "forked",
+          "checkpoint_id"
+        ],
+        "title": "CheckpointTaskDeleteResponse"
+      },
+      "CheckpointTaskListMutationResponse": {
+        "properties": {
+          "game_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Game Id"
+          },
+          "forked": {
+            "type": "boolean",
+            "title": "Forked"
+          },
+          "checkpoint_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Checkpoint Id"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/CheckpointTaskSchema"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "game_id",
+          "forked",
+          "checkpoint_id",
+          "data"
+        ],
+        "title": "CheckpointTaskListMutationResponse"
       },
       "CheckpointTaskListResponse": {
         "properties": {
@@ -2902,6 +3053,35 @@
           "data"
         ],
         "title": "CheckpointTaskListResponse"
+      },
+      "CheckpointTaskMutationResponse": {
+        "properties": {
+          "game_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Game Id"
+          },
+          "forked": {
+            "type": "boolean",
+            "title": "Forked"
+          },
+          "checkpoint_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Checkpoint Id"
+          },
+          "task": {
+            "$ref": "#/components/schemas/CheckpointTaskSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "game_id",
+          "forked",
+          "checkpoint_id",
+          "task"
+        ],
+        "title": "CheckpointTaskMutationResponse"
       },
       "CheckpointTaskSchema": {
         "properties": {
@@ -3001,6 +3181,11 @@
               }
             ],
             "title": "Order"
+          },
+          "fork_if_played": {
+            "type": "boolean",
+            "title": "Fork If Played",
+            "default": false
           }
         },
         "type": "object",
@@ -3151,6 +3336,11 @@
               }
             ],
             "title": "Sort Order"
+          },
+          "fork_if_played": {
+            "type": "boolean",
+            "title": "Fork If Played",
+            "default": false
           }
         },
         "type": "object",
@@ -3490,7 +3680,8 @@
             "type": "string",
             "enum": [
               "draft",
-              "published"
+              "published",
+              "archived"
             ],
             "title": "Status"
           },
@@ -3524,6 +3715,11 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Scoring"
+          },
+          "has_play_history": {
+            "type": "boolean",
+            "title": "Has Play History",
+            "default": false
           },
           "checkpoints": {
             "items": {
@@ -3564,7 +3760,8 @@
             "type": "string",
             "enum": [
               "draft",
-              "published"
+              "published",
+              "archived"
             ],
             "title": "Status"
           },
@@ -3613,6 +3810,29 @@
           "meta"
         ],
         "title": "GameListResponse"
+      },
+      "GameMutationResponse": {
+        "properties": {
+          "game_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Game Id"
+          },
+          "forked": {
+            "type": "boolean",
+            "title": "Forked"
+          },
+          "game": {
+            "$ref": "#/components/schemas/GameSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "game_id",
+          "forked",
+          "game"
+        ],
+        "title": "GameMutationResponse"
       },
       "GamePackData": {
         "properties": {
@@ -3855,7 +4075,8 @@
             "type": "string",
             "enum": [
               "draft",
-              "published"
+              "published",
+              "archived"
             ],
             "title": "Status"
           },
@@ -3889,6 +4110,11 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Scoring"
+          },
+          "has_play_history": {
+            "type": "boolean",
+            "title": "Has Play History",
+            "default": false
           }
         },
         "type": "object",
@@ -3966,6 +4192,11 @@
                 "type": "null"
               }
             ]
+          },
+          "fork_if_played": {
+            "type": "boolean",
+            "title": "Fork If Played",
+            "default": false
           }
         },
         "type": "object",
@@ -5083,6 +5314,11 @@
             "type": "array",
             "minItems": 1,
             "title": "Task Ids"
+          },
+          "fork_if_played": {
+            "type": "boolean",
+            "title": "Fork If Played",
+            "default": false
           }
         },
         "type": "object",

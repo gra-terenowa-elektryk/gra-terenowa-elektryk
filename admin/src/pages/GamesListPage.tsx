@@ -29,6 +29,7 @@ const STATUS_OPTIONS: Array<{ value: 'all' | GameStatus; label: string }> = [
   { value: 'all', label: 'Wszystkie statusy' },
   { value: 'draft', label: 'Szkic' },
   { value: 'published', label: 'Opublikowana' },
+  { value: 'archived', label: 'Archiwum' },
 ];
 
 function formatDate(iso: string): string {
@@ -43,7 +44,10 @@ export function GamesListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const statusRaw = searchParams.get('status');
-  const statusParam = statusRaw === 'draft' || statusRaw === 'published' ? statusRaw : null;
+  const statusParam =
+    statusRaw === 'draft' || statusRaw === 'published' || statusRaw === 'archived'
+      ? statusRaw
+      : null;
   const qParam = searchParams.get('q') ?? '';
   const pageParam = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1);
   const [totalPages, setTotalPages] = useState(0);
@@ -62,7 +66,9 @@ export function GamesListPage() {
 
   const [filterQ, setFilterQ] = useState(qParam);
   const [filterStatus, setFilterStatus] = useState<'all' | GameStatus>(
-    statusParam === 'draft' || statusParam === 'published' ? statusParam : 'all',
+    statusParam === 'draft' || statusParam === 'published' || statusParam === 'archived'
+      ? statusParam
+      : 'all',
   );
 
   const loadGames = useCallback(async () => {

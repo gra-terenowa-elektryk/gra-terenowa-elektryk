@@ -11,4 +11,5 @@ export type GameListItemStatus = typeof GameListItemStatus[keyof typeof GameList
 export const GameListItemStatus = {
   draft: 'draft',
   published: 'published',
+  archived: 'archived',
 } as const;

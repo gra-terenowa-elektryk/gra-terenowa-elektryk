@@ -11,4 +11,5 @@ export type ListGamesApiV1GamesGetStatus = typeof ListGamesApiV1GamesGetStatus[k
 export const ListGamesApiV1GamesGetStatus = {
   draft: 'draft',
   published: 'published',
+  archived: 'archived',
 } as const;

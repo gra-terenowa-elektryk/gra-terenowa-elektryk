@@ -33,9 +33,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { FORK_EDIT_DESCRIPTION, FORK_EDIT_TITLE } from '@/lib/forkCopy';
 
 type CheckpointTasksPanelProps = {
   checkpointId: string;
+  hasPlayHistory?: boolean;
+  gameArchived?: boolean;
+  onForkNavigate?: (gameId: string, checkpointId: string) => void;
   onEditingChange?: (editing: boolean) => void;
 };
 
@@ -68,7 +72,13 @@ function configSummary(task: CheckpointTask): string {
 type OptionRow = { id: string; label: string };
 type PairRow = { id: string; left: string; right: string };
 
-export function CheckpointTasksPanel({ checkpointId, onEditingChange }: CheckpointTasksPanelProps) {
+export function CheckpointTasksPanel({
+  checkpointId,
+  hasPlayHistory = false,
+  gameArchived = false,
+  onForkNavigate,
+  onEditingChange,
+}: CheckpointTasksPanelProps) {
   const [tasks, setTasks] = useState<CheckpointTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -90,8 +100,11 @@ export function CheckpointTasksPanel({ checkpointId, onEditingChange }: Checkpoi
   const [saving, setSaving] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [saveOpen, setSaveOpen] = useState(false);
+  const [forkOpen, setForkOpen] = useState(false);
+  const [forkAction, setForkAction] = useState<'save' | 'delete' | 'reorder' | null>(null);
+  const [pendingReorderIds, setPendingReorderIds] = useState<string[] | null>(null);
   const [mutating, setMutating] = useState(false);
-  const [locked, setLocked] = useState(false);
+  const locked = gameArchived;
   useEffect(() => { onEditingChange?.(editingId !== null); }, [editingId, onEditingChange]);
 
   const load = useCallback(async () => {
@@ -232,9 +245,20 @@ export function CheckpointTasksPanel({ checkpointId, onEditingChange }: Checkpoi
     setSaveOpen(true);
   }
 
-  async function handleSubmit() {
+  function proceedAfterSaveConfirm() {
+    setSaveOpen(false);
+    if (hasPlayHistory) {
+      setForkAction('save');
+      setForkOpen(true);
+      return;
+    }
+    void handleSubmit(false);
+  }
+
+  async function handleSubmit(forkIfPlayed: boolean) {
     if (saving || mutating || locked) {
       setSaveOpen(false);
+      setForkOpen(false);
       return;
     }
     setSaving(true);
@@ -243,40 +267,67 @@ export function CheckpointTasksPanel({ checkpointId, onEditingChange }: Checkpoi
       prompt: prompt.trim(),
       task_type: taskType,
       task_config: buildConfig(),
+      fork_if_played: forkIfPlayed,
     };
     try {
       if (editingId === 'new') {
-        await createCheckpointTask(checkpointId, body);
+        const created = await createCheckpointTask(checkpointId, body);
+        if (created.forked) {
+          onForkNavigate?.(created.gameId, created.checkpointId);
+          return;
+        }
       } else if (editingId) {
-        await updateCheckpointTask(checkpointId, editingId, body);
+        const updated = await updateCheckpointTask(checkpointId, editingId, body);
+        if (updated.forked) {
+          onForkNavigate?.(updated.gameId, updated.checkpointId);
+          return;
+        }
       }
       setEditingId(null);
       await load();
     } catch (err) {
-      if (err instanceof HttpError && (err.code === 'lobby_active' || err.code === 'game_archived')) setLocked(true);
       setError(
         err instanceof HttpError ? [err.message, ...(err.details?.map(detail => detail.message) ?? [])].join(' ') : 'Nie udało się zapisać zadania.',
       );
     } finally {
       setSaving(false);
       setSaveOpen(false);
+      setForkOpen(false);
+      setForkAction(null);
     }
   }
 
-  async function handleDelete(taskId: string) {
+  function proceedAfterDeleteConfirm() {
+    if (!deleteId) return;
+    if (hasPlayHistory) {
+      setForkAction('delete');
+      setForkOpen(true);
+      return;
+    }
+    void handleDelete(deleteId, false);
+  }
+
+  async function handleDelete(taskId: string, forkIfPlayed: boolean) {
     if (mutating || saving || locked) return;
     setMutating(true);
     setError(null);
     try {
-      await deleteCheckpointTask(checkpointId, taskId);
+      const result = await deleteCheckpointTask(checkpointId, taskId, forkIfPlayed);
       setDeleteId(null);
+      if (result.forked && 'gameId' in result) {
+        onForkNavigate?.(result.gameId, result.checkpointId);
+        return;
+      }
       await load();
     } catch (err) {
-      if (err instanceof HttpError && (err.code === 'lobby_active' || err.code === 'game_archived')) setLocked(true);
       setError(
         err instanceof HttpError ? err.message : 'Nie udało się usunąć zadania.',
       );
-    } finally { setMutating(false); }
+    } finally {
+      setMutating(false);
+      setForkOpen(false);
+      setForkAction(null);
+    }
   }
 
   async function moveTask(index: number, direction: -1 | 1) {
@@ -290,16 +341,48 @@ export function CheckpointTasksPanel({ checkpointId, onEditingChange }: Checkpoi
     const swap = next[target];
     next[target] = next[index];
     next[index] = swap;
+    if (hasPlayHistory) {
+      setPendingReorderIds(next);
+      setForkAction('reorder');
+      setForkOpen(true);
+      return;
+    }
+    await applyReorder(next, false);
+  }
+
+  async function applyReorder(next: string[], forkIfPlayed: boolean) {
     setMutating(true);
     try {
-      const reordered = await reorderCheckpointTasks(checkpointId, next);
-      setTasks(reordered);
+      const reordered = await reorderCheckpointTasks(checkpointId, next, forkIfPlayed);
+      if (reordered.forked) {
+        onForkNavigate?.(reordered.gameId, reordered.checkpointId);
+        return;
+      }
+      setTasks(reordered.tasks);
     } catch (err) {
-      if (err instanceof HttpError && (err.code === 'lobby_active' || err.code === 'game_archived')) setLocked(true);
       setError(
         err instanceof HttpError ? err.message : 'Nie udało się zmienić kolejności.',
       );
-    } finally { setMutating(false); }
+    } finally {
+      setMutating(false);
+      setForkOpen(false);
+      setForkAction(null);
+      setPendingReorderIds(null);
+    }
+  }
+
+  function confirmForkAction() {
+    if (forkAction === 'save') {
+      void handleSubmit(true);
+      return;
+    }
+    if (forkAction === 'delete' && deleteId) {
+      void handleDelete(deleteId, true);
+      return;
+    }
+    if (forkAction === 'reorder' && pendingReorderIds) {
+      void applyReorder(pendingReorderIds, true);
+    }
   }
 
   function onTypeChange(type: TaskType) {
@@ -555,7 +638,7 @@ export function CheckpointTasksPanel({ checkpointId, onEditingChange }: Checkpoi
         tone="primary"
         busy={saving}
         error={error}
-        onConfirm={() => void handleSubmit()}
+        onConfirm={proceedAfterSaveConfirm}
       />
       <ConfirmDialog
         open={deleteId !== null}
@@ -569,11 +652,18 @@ export function CheckpointTasksPanel({ checkpointId, onEditingChange }: Checkpoi
         confirmLabel="Usuń"
         busy={mutating}
         error={error}
-        onConfirm={() => {
-          if (deleteId) {
-            void handleDelete(deleteId);
-          }
-        }}
+        onConfirm={proceedAfterDeleteConfirm}
+      />
+      <ConfirmDialog
+        open={forkOpen}
+        onOpenChange={setForkOpen}
+        title={FORK_EDIT_TITLE}
+        description={FORK_EDIT_DESCRIPTION}
+        confirmLabel="Kontynuuj w kopii"
+        tone="primary"
+        busy={saving || mutating}
+        error={error}
+        onConfirm={confirmForkAction}
       />
     </Card>
   );

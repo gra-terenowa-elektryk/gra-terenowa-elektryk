@@ -1,5 +1,7 @@
 """Integracja: publikacja gry, lobby i dołączenie drużyny."""
 
+from mutation_helpers import checkpoint_mutation_body
+
 ADMIN_HEADERS = {"Authorization": "Bearer dev"}
 
 _CHECKPOINT = {
@@ -34,7 +36,7 @@ def _add_checkpoint_and_task(client, game_id: str) -> None:
         json=_CHECKPOINT,
     )
     assert cp.status_code == 201
-    checkpoint_id = cp.json()["id"]
+    checkpoint_id = checkpoint_mutation_body(cp.json())["id"]
 
     task = client.post(
         f"/api/v1/checkpoints/{checkpoint_id}/tasks",
@@ -133,7 +135,7 @@ def test_organizer_sets_route_length(client):
     )
     assert second.status_code == 201
     task = client.post(
-        f"/api/v1/checkpoints/{second.json()['id']}/tasks",
+        f"/api/v1/checkpoints/{checkpoint_mutation_body(second.json())['id']}/tasks",
         headers=ADMIN_HEADERS,
         json=_TEXT_TASK,
     )

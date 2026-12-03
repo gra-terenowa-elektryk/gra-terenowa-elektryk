@@ -8,4 +8,5 @@
 export interface TaskOrderUpdate {
   /** @minItems 1 */
   task_ids: string[];
+  fork_if_played?: boolean;
 }

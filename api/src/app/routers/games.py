@@ -13,14 +13,16 @@ from app.schemas import (
     GameDetailSchema,
     GameListItem,
     GameListResponse,
+    GameMutationResponse,
     GameSchema,
     GameUpdate,
     PaginationMeta,
 )
+from app.services.content_edit import resolve_edit_context
 from app.services.game_detail import checkpoint_count, game_to_detail
 from app.services.game_duplicate import duplicate_game
 from app.services.publish import validate_game_publishable
-from app.services.lobby_guard import raise_if_game_archived
+from app.services.lobby_guard import game_has_started_route, raise_if_game_archived
 from app.services.transactions import AtomicRoute
 
 router = APIRouter(prefix="/games", tags=["games"], route_class=AtomicRoute)
@@ -37,21 +39,23 @@ def _game_to_list_item(game: Game, cp_count: int) -> GameListItem:
     )
 
 
-def _game_to_detail(game: Game, cp_count: int) -> GameSchema:
+async def _game_to_detail(game: Game, cp_count: int) -> GameSchema:
     base = _game_to_list_item(game, cp_count)
+    has_history = await game_has_started_route(game.id)
     return GameSchema(
         **base.model_dump(),
         description=game.description,
         welcome_text=game.welcome_text,
         rules_text=game.rules_text,
         scoring=game.scoring,
+        has_play_history=has_history,
     )
 
 
 @router.get("", response_model=GameListResponse)
 async def list_games(
     _: None = Depends(require_admin),
-    status: Literal["draft", "published"] | None = None,
+    status: Literal["draft", "published", "archived"] | None = None,
     q: str | None = None,
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1, le=100),
@@ -59,6 +63,8 @@ async def list_games(
     filters = Q()
     if status:
         filters &= Q(status=status)
+    else:
+        filters &= Q(status__in=["draft", "published"])
     if q:
         filters &= Q(title__icontains=q.strip())
 
@@ -102,7 +108,7 @@ async def create_game(
         scoring=scoring,
     )
     response.headers["Location"] = f"/api/v1/games/{game.id}"
-    return _game_to_detail(game, 0)
+    return await _game_to_detail(game, 0)
 
 
 @router.get("/{game_id}", response_model=GameDetailSchema)
@@ -124,12 +130,12 @@ async def get_game(
     return await game_to_detail(game)
 
 
-@router.patch("/{game_id}", response_model=GameSchema)
+@router.patch("/{game_id}", response_model=GameMutationResponse)
 async def update_game(
     game_id: UUID,
     body: GameUpdate,
     _: None = Depends(require_admin),
-) -> GameSchema:
+) -> GameMutationResponse:
     game = await Game.get_or_none(id=game_id)
     if game is None:
         raise HTTPException(
@@ -142,22 +148,27 @@ async def update_game(
             },
         )
 
-    await raise_if_game_archived(game_id)
+    ctx = await resolve_edit_context(game, fork_if_played=body.fork_if_played)
+    target = ctx.game
     if body.scoring is not None:
-        game.scoring = body.scoring.model_dump()
+        target.scoring = body.scoring.model_dump()
 
     if body.title is not None:
-        game.title = body.title.strip()
+        target.title = body.title.strip()
     if body.description is not None:
-        game.description = body.description
+        target.description = body.description
     if body.welcome_text is not None:
-        game.welcome_text = body.welcome_text
+        target.welcome_text = body.welcome_text
     if body.rules_text is not None:
-        game.rules_text = body.rules_text
+        target.rules_text = body.rules_text
 
-    await game.save()
-    count = await checkpoint_count(game)
-    return _game_to_detail(game, count)
+    await target.save()
+    count = await checkpoint_count(target)
+    return GameMutationResponse(
+        game_id=target.id,
+        forked=ctx.forked,
+        game=await _game_to_detail(target, count),
+    )
 
 
 @router.post("/{game_id}/publish", response_model=GameSchema)
@@ -179,14 +190,25 @@ async def publish_game(
 
     if game.status == "published":
         count = await checkpoint_count(game)
-        return _game_to_detail(game, count)
+        return await _game_to_detail(game, count)
+
+    if game.status == "archived":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": {
+                    "code": "game_archived",
+                    "message": "Gry z archiwum nie można ponownie opublikować.",
+                }
+            },
+        )
 
     await raise_if_game_archived(game_id)
     await validate_game_publishable(game)
     game.status = "published"
     await game.save(update_fields=["status", "updated_at"])
     count = await checkpoint_count(game)
-    return _game_to_detail(game, count)
+    return await _game_to_detail(game, count)
 
 
 @router.post("/{game_id}/revert-to-draft", response_model=GameSchema)
@@ -206,15 +228,26 @@ async def revert_game_to_draft(
             },
         )
 
+    if game.status == "archived":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": {
+                    "code": "game_archived",
+                    "message": "Gry z archiwum nie można cofnąć do szkicu.",
+                }
+            },
+        )
+
     await raise_if_game_archived(game_id)
     if game.status == "draft":
         count = await checkpoint_count(game)
-        return _game_to_detail(game, count)
+        return await _game_to_detail(game, count)
 
     game.status = "draft"
     await game.save(update_fields=["status", "updated_at"])
     count = await checkpoint_count(game)
-    return _game_to_detail(game, count)
+    return await _game_to_detail(game, count)
 
 
 @router.post(
@@ -235,4 +268,4 @@ async def copy_game(
         )
     duplicate = await duplicate_game(source)
     response.headers["Location"] = f"/api/v1/games/{duplicate.id}"
-    return _game_to_detail(duplicate, await checkpoint_count(duplicate))
+    return await _game_to_detail(duplicate, await checkpoint_count(duplicate))

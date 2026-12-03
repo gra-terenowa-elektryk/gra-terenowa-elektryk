@@ -1,9 +1,11 @@
-export function gameStatusLabel(status: 'draft' | 'published'): string {
+export function gameStatusLabel(status: 'draft' | 'published' | 'archived'): string {
   switch (status) {
     case 'draft':
       return 'Szkic';
     case 'published':
       return 'Opublikowana';
+    case 'archived':
+      return 'Archiwum';
     default: {
       const _exhaustive: never = status;
       return _exhaustive;

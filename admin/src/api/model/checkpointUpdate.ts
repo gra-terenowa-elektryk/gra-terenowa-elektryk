@@ -19,4 +19,5 @@ export interface CheckpointUpdate {
   lng?: number | null;
   radius_m?: number | null;
   sort_order?: number | null;
+  fork_if_played?: boolean;
 }

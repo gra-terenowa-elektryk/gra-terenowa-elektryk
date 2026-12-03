@@ -16,6 +16,7 @@ from app.services import file_store
 from app.services.geo import distance_m
 from app.services.task_config import validate_task_config
 from app.services.team_play import evaluate_discovery, grade_task
+from mutation_helpers import checkpoint_mutation_body, task_mutation_body
 
 ADMIN = {"Authorization": "Bearer dev"}
 TEXT_TASK = {"prompt": "Hasło", "task_type": "text_input", "task_config": {"accepted_answers": ["test"]}}
@@ -41,7 +42,12 @@ def game_factory(client):
             })
             assert cp.status_code == 201, cp.text
             for task in tasks:
-                result = client.post(f"/api/v1/checkpoints/{cp.json()['id']}/tasks", headers=ADMIN, json=task)
+                cp_body = cp.json()
+                result = client.post(
+                    f"/api/v1/checkpoints/{checkpoint_mutation_body(cp_body)['id']}/tasks",
+                    headers=ADMIN,
+                    json=task,
+                )
                 assert result.status_code == 201, result.text
         assert client.post(f"/api/v1/games/{game['id']}/publish", headers=ADMIN).status_code == 200
         lobby = client.post(f"/api/v1/games/{game['id']}/lobbies", headers=ADMIN).json()
@@ -291,7 +297,7 @@ def test_order_updates_remain_dense_and_reject_duplicate_permutations(client):
     for index in range(3):
         cp = client.post(f"/api/v1/games/{game['id']}/checkpoints", headers=ADMIN, json={"place_name": f"Punkt {index}", "clue_text": "X", "lat": 0, "lng": 0, "radius_m": 50, "sort_order": 1})
         assert cp.status_code == 201
-        checkpoints.append(cp.json())
+        checkpoints.append(checkpoint_mutation_body(cp.json()))
     rows = client.get(f"/api/v1/games/{game['id']}/checkpoints", headers=ADMIN).json()["data"]
     assert [row["sort_order"] for row in rows] == [1, 2, 3]
     cp_id = checkpoints[0]["id"]
@@ -299,7 +305,7 @@ def test_order_updates_remain_dense_and_reject_duplicate_permutations(client):
     for _ in range(2):
         task = client.post(f"/api/v1/checkpoints/{cp_id}/tasks", headers=ADMIN, json={**TEXT_TASK, "order": 1})
         assert task.status_code == 201
-        task_ids.append(task.json()["id"])
+        task_ids.append(task_mutation_body(task.json())["id"])
     rows = client.get(f"/api/v1/checkpoints/{cp_id}/tasks", headers=ADMIN).json()["data"]
     assert [row["order"] for row in rows] == [1, 2]
     response = client.put(f"/api/v1/checkpoints/{cp_id}/tasks/order", headers=ADMIN, json={"task_ids": task_ids + [task_ids[0]]})

@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/card';
 import { SCORING_FIELDS } from '@/lib/checkpointCopy';
 import { gameStatusLabel } from '@/lib/labels';
+import { FORK_EDIT_DESCRIPTION, FORK_EDIT_TITLE } from '@/lib/forkCopy';
 import { UnsavedChangesDialog } from '@/lib/useUnsavedChanges';
 
 export function GameEditorPage() {
@@ -59,7 +60,8 @@ export function GameEditorPage() {
   const [publishOpen, setPublishOpen] = useState(false);
   const [duplicateBusy, setDuplicateBusy] = useState(false);
   const [duplicateError, setDuplicateError] = useState<string | null>(null);
-  const [archived, setArchived] = useState(false);
+  const [metaForkOpen, setMetaForkOpen] = useState(false);
+  const [scoringForkOpen, setScoringForkOpen] = useState(false);
   const metadataDirty = Boolean(game && (title !== game.title || description !== game.description || welcomeText !== game.welcome_text || rulesText !== game.rules_text));
   const scoringDirty = Boolean(game && scoring && SCORING_FIELDS.some(({ key }) => scoring[key] !== game.scoring[key]));
 
@@ -96,9 +98,22 @@ export function GameEditorPage() {
     setMetaConfirmOpen(true);
   }
 
-  async function saveMetadata() {
+  const archived = game?.status === 'archived';
+  const hasPlayHistory = Boolean(game?.has_play_history);
+
+  function proceedMetadataSave() {
+    setMetaConfirmOpen(false);
+    if (hasPlayHistory) {
+      setMetaForkOpen(true);
+      return;
+    }
+    void saveMetadata(false);
+  }
+
+  async function saveMetadata(forkIfPlayed: boolean) {
     if (!gameId) {
       setMetaConfirmOpen(false);
+      setMetaForkOpen(false);
       return;
     }
     setMetaError(null);
@@ -109,12 +124,16 @@ export function GameEditorPage() {
         description,
         welcome_text: welcomeText,
         rules_text: rulesText,
+        fork_if_played: forkIfPlayed,
       });
-      setGame(current => current ? { ...current, ...updated } : current);
-      setTitle(updated.title);
+      if (updated.forked) {
+        navigate(`/games/${updated.gameId}/editor`);
+        return;
+      }
+      setGame((current) => (current ? { ...current, ...updated.game } : current));
+      setTitle(updated.game.title);
       setSavedMessage('Zapisano opis i zasady gry.');
     } catch (err) {
-      if (err instanceof HttpError && err.code === 'game_archived') setArchived(true);
       setMetaError(
         err instanceof HttpError
           ? err.message
@@ -123,6 +142,7 @@ export function GameEditorPage() {
     } finally {
       setMetaSaving(false);
       setMetaConfirmOpen(false);
+      setMetaForkOpen(false);
     }
   }
 
@@ -132,22 +152,38 @@ export function GameEditorPage() {
     setScoringConfirmOpen(true);
   }
 
-  async function saveScoring() {
+  function proceedScoringSave() {
+    setScoringConfirmOpen(false);
+    if (hasPlayHistory) {
+      setScoringForkOpen(true);
+      return;
+    }
+    void saveScoring(false);
+  }
+
+  async function saveScoring(forkIfPlayed: boolean) {
     if (!gameId || !scoring) {
       setScoringConfirmOpen(false);
+      setScoringForkOpen(false);
       return;
     }
     setScoringError(null);
     setScoringSaving(true);
     try {
-      const updated = await updateGameScoring(gameId, { scoring });
-      setGame(current => current ? { ...current, ...updated } : current);
+      const updated = await updateGameScoring(gameId, {
+        scoring,
+        fork_if_played: forkIfPlayed,
+      });
+      if (updated.forked) {
+        navigate(`/games/${updated.gameId}/editor`);
+        return;
+      }
+      setGame((current) => (current ? { ...current, ...updated.game } : current));
       setSavedMessage('Zapisano punktację.');
     } catch (err) {
-      if (err instanceof HttpError && (err.code === 'scoring_locked' || err.code === 'game_archived')) {
+      if (err instanceof HttpError && err.code === 'scoring_locked') {
         setScoringLocked(true);
       }
-      if (err instanceof HttpError && err.code === 'game_archived') setArchived(true);
       setScoringError(
         err instanceof HttpError
           ? err.message
@@ -156,6 +192,7 @@ export function GameEditorPage() {
     } finally {
       setScoringSaving(false);
       setScoringConfirmOpen(false);
+      setScoringForkOpen(false);
     }
   }
 
@@ -209,7 +246,6 @@ export function GameEditorPage() {
       setPublishMessage('Gra została opublikowana.');
     } catch (err) {
       if (err instanceof HttpError) {
-        if (err.code === 'game_archived') setArchived(true);
         setPublishMessage(err.message);
         if (err.details?.length) {
           setPublishDetails(err.details);
@@ -240,7 +276,6 @@ export function GameEditorPage() {
       setRevertOpen(false);
     } catch (err) {
       if (err instanceof HttpError) {
-        if (err.code === 'game_archived') setArchived(true);
         setPublishMessage(err.message);
       } else {
         setPublishMessage('Nie udało się cofnąć do szkicu.');
@@ -281,7 +316,8 @@ export function GameEditorPage() {
         </p>
       </header>
       {savedMessage ? <p className="m-0" role="status">{savedMessage}</p> : null}
-      {archived ? <Alert>Ta gra ma historię rozgrywki. Jej treść i punktacja pozostają tylko do odczytu. Aby przygotować kolejne wydarzenie, utwórz kopię gry.</Alert> : null}
+      {archived ? <Alert>Gra jest w archiwum — treść tylko do odczytu. Kopię bez archiwizacji utworzysz przyciskiem poniżej.</Alert> : null}
+      {!archived && hasPlayHistory ? <Alert>Ta gra ma historię rozgrywki. Przy zapisie zmian poprosimy o potwierdzenie — oryginał trafi do archiwum, a edycja będzie w nowej kopii.</Alert> : null}
       {metadataDirty || scoringDirty ? <div className="flex flex-wrap items-center gap-3 border-l-2 border-tomato pl-3"><p className="m-0" role="status">Masz niezapisane zmiany. Zapisz je lub odrzuć przed utworzeniem kopii i wyjściem z kreatora.</p><Button variant="ghost" onClick={() => setDiscardOpen(true)}>Odrzuć niezapisane zmiany</Button></div> : null}
 
       <Card aria-labelledby="duplicate-heading">
@@ -353,7 +389,7 @@ export function GameEditorPage() {
         <CardContent>
           {scoringLocked ? (
             <p className="m-0 text-forest-muted" role="status">
-              {archived ? 'Punktacja pozostaje zachowana dla historii wyników. Zmiany wprowadzisz w kopii gry.' : 'Pola punktacji są tylko do odczytu — aktywne lobby blokuje zmiany.'}
+              {archived ? 'Punktacja pozostaje zachowana dla historii wyników.' : hasPlayHistory ? 'Przy zapisie z historią rozgrywki utworzysz edytowalną kopię.' : 'Punktacja jest edytowalna.'}
             </p>
           ) : null}
           <form className="flex max-w-lg flex-col gap-6" onSubmit={requestScoringSave}>
@@ -510,7 +546,7 @@ export function GameEditorPage() {
         tone="primary"
         busy={metaSaving}
         error={metaError}
-        onConfirm={() => void saveMetadata()}
+        onConfirm={proceedMetadataSave}
       />
       <ConfirmDialog
         open={scoringConfirmOpen}
@@ -521,7 +557,29 @@ export function GameEditorPage() {
         tone="primary"
         busy={scoringSaving}
         error={scoringError}
-        onConfirm={() => void saveScoring()}
+        onConfirm={proceedScoringSave}
+      />
+      <ConfirmDialog
+        open={metaForkOpen}
+        onOpenChange={setMetaForkOpen}
+        title={FORK_EDIT_TITLE}
+        description={FORK_EDIT_DESCRIPTION}
+        confirmLabel="Zapisz w kopii"
+        tone="primary"
+        busy={metaSaving}
+        error={metaError}
+        onConfirm={() => void saveMetadata(true)}
+      />
+      <ConfirmDialog
+        open={scoringForkOpen}
+        onOpenChange={setScoringForkOpen}
+        title={FORK_EDIT_TITLE}
+        description={FORK_EDIT_DESCRIPTION}
+        confirmLabel="Zapisz w kopii"
+        tone="primary"
+        busy={scoringSaving}
+        error={scoringError}
+        onConfirm={() => void saveScoring(true)}
       />
       <ConfirmDialog
         open={discardOpen}

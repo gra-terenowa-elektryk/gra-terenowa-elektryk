@@ -180,31 +180,33 @@ test('kopia opublikowanej gry jest niezależnym szkicem i nie przenosi uczestnik
   expect((await (await request.get(`${api}/games/${copiedId}/lobbies`, { headers })).json()).data).toHaveLength(0);
   const update = await request.patch(`${api}/games/${copiedId}/checkpoints/${copied.checkpoints[0].id}`, { headers, data: { place_name: 'Punkt nowej edycji' } });
   expect(update.ok()).toBeTruthy();
+  expect((await update.json()).checkpoint.place_name).toBe('Punkt nowej edycji');
   const original = await (await request.get(`${api}/games/${game.id}`, { headers })).json();
   expect(original.checkpoints[0].place_name).toBe(source.checkpoints[0].place_name);
   expect(original.status).toBe('published');
   expect((await (await request.get(`${api}/lobbies/${lobby.id}/teams`, { headers })).json()).data).toHaveLength(1);
 });
 
-test('historyczna gra wyjaśnia blokadę i pozwala odrzucić lokalne zmiany przed kopiowaniem', async ({ page, request }) => {
+test('historyczna gra pyta o fork przy zapisie i archiwizuje oryginał', async ({ page, request }) => {
   const { game, lobby, team } = await makeLobby(request);
   expect((await request.post(`${api}/lobbies/${lobby.id}/start`, { headers })).ok()).toBeTruthy();
   expect((await request.post(`${api}/teams/start`, { headers: { Authorization: `Bearer ${team.access_token}` } })).ok()).toBeTruthy();
   expect((await request.post(`${api}/lobbies/${lobby.id}/finish`, { headers })).ok()).toBeTruthy();
   await page.goto(`/games/${game.id}/editor`);
-  await page.getByLabel('Tytuł', { exact: true }).fill('Zmiana starej gry');
+  await page.getByLabel('Tytuł', { exact: true }).fill('Zmiana w kopii');
   await page.getByRole('button', { name: 'Zapisz opis i zasady' }).click();
   await confirm(page, 'Zapisz opis i zasady');
-  await expect(page.getByRole('alert').filter({ hasText: 'Ta gra ma historię rozgrywki.' })).toBeVisible();
-  await expect(page.getByLabel('Tytuł', { exact: true })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Zapisz punktację', exact: true })).toBeDisabled();
-  await page.getByRole('button', { name: 'Odrzuć niezapisane zmiany' }).click();
-  await confirm(page, 'Odrzuć niezapisane zmiany');
-  await expect(page.getByRole('button', { name: 'Utwórz kopię gry', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: 'Utwórz kopię gry', exact: true }).click();
-  await confirm(page, 'Utwórz kopię gry');
+  await confirm(page, 'Zapisz w kopii');
   await expect(page).not.toHaveURL(new RegExp(`/games/${game.id}/editor$`));
-  await expect(page.getByLabel('Tytuł', { exact: true })).toBeEnabled();
+  const copyId = new URL(page.url()).pathname.split('/')[2];
+  await expect(page.getByLabel('Tytuł', { exact: true })).toHaveValue('Zmiana w kopii');
+  const source = await (await request.get(`${api}/games/${game.id}`, { headers })).json();
+  expect(source.status).toBe('archived');
+  const archivedList = await (await request.get(`${api}/games?status=archived`, { headers })).json();
+  expect(archivedList.data.some((row: { id: string }) => row.id === game.id)).toBeTruthy();
+  const copy = await (await request.get(`${api}/games/${copyId}`, { headers })).json();
+  expect(copy.status).toBe('draft');
+  expect(copy.title).toBe('Zmiana w kopii');
 });
 
 test('błąd moderacji jest widoczny wewnątrz otwartego dialogu', async ({ page, request }) => {

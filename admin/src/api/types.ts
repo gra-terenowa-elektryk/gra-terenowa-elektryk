@@ -26,6 +26,11 @@ export type GameMetadataUpdate = Required<
 >;
 export type GameScoring = ScoringSchema;
 export type GameScoringUpdate = Pick<GameUpdate, 'scoring'>;
+export type GameMutationResult = {
+  gameId: string;
+  forked: boolean;
+  game: Game;
+};
 export type Checkpoint = CheckpointSchema;
 export type CheckpointTask = CheckpointTaskSchema;
 

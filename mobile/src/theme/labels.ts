@@ -33,16 +33,3 @@ export function playStatusLabel(
     }
   }
 }
-
-export function originLabel(origin: 'resident' | 'visitor'): string {
-  switch (origin) {
-    case 'resident':
-      return 'Mieszkaniec';
-    case 'visitor':
-      return 'Gość';
-    default: {
-      const _exhaustive: never = origin;
-      return _exhaustive;
-    }
-  }
-}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Image,
   KeyboardAvoidingView,
@@ -13,15 +13,16 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { ApiError } from '../api/client';
-import { joinTeam, type JoinBody } from '../api/teams';
-import { Card } from '../components/Card';
+import { joinTeam } from '../api/teams';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { TextField } from '../components/TextField';
-import { clearTeamLocalData, saveAccessToken } from '../storage/auth';
-import { colors, fonts, space, typography } from '../theme/tokens';
-import { isJoinCode, parseJoinCode } from '../utils/parseJoinCode';
-import { QrScanScreen } from './QrScanScreen';
 import { createLogger } from '../logging/logger';
+import { clearTeamLocalData, saveAccessToken } from '../storage/auth';
+import { colors, fonts, playColors, radius, space, typography } from '../theme/tokens';
+import { isJoinCode, parseJoinCode } from '../utils/parseJoinCode';
+import { hasSeenJoinIntro, JoinOnboarding, markJoinIntroSeen } from './JoinOnboarding';
+import { PlayLoading } from './play/PlayLoading';
+import { QrScanScreen } from './QrScanScreen';
 
 const log = createLogger('app');
 
@@ -33,27 +34,44 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
   const insets = useSafeAreaInsets();
   const [joinCode, setJoinCode] = useState('');
   const [teamName, setTeamName] = useState('');
-  const [origin, setOrigin] = useState<JoinBody['origin']>('resident');
   const [loading, setLoading] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [introReady, setIntroReady] = useState(false);
+  const [showIntro, setShowIntro] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let active = true;
+    void hasSeenJoinIntro()
+      .then((seen) => {
+        if (!active) return;
+        setShowIntro(!seen);
+        setIntroReady(true);
+      })
+      .catch(() => {
+        if (active) setIntroReady(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleSubmit() {
     setFormError(null);
     setFieldErrors({});
     const parsedCode = parseJoinCode(joinCode) ?? joinCode.trim().toUpperCase();
     if (!isJoinCode(parsedCode)) {
-      setFieldErrors((e) => ({
-        ...e,
-        join_code: 'Podaj 6-znakowy kod lobby.',
+      setFieldErrors((current) => ({
+        ...current,
+        join_code: 'Wpisz 6 znaków kodu.',
       }));
       return;
     }
     if (teamName.trim().length < 2 || teamName.trim().length > 24) {
-      setFieldErrors((e) => ({
-        ...e,
-        team_name: 'Nazwa drużyny musi mieć od 2 do 24 znaków.',
+      setFieldErrors((current) => ({
+        ...current,
+        team_name: 'Nazwa: od 2 do 24 znaków.',
       }));
       return;
     }
@@ -63,10 +81,10 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
       const res = await joinTeam({
         join_code: parsedCode,
         team_name: teamName.trim(),
-        origin,
+        origin: 'resident',
       });
       await saveAccessToken(res.data.access_token);
-      log.info('join_ok', { joinCode: parsedCode, origin });
+      log.info('join_ok', { joinCode: parsedCode });
       onJoined(res.data.access_token);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -95,14 +113,26 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
     }
   }
 
+  if (!introReady) return <PlayLoading title="Cześć!" detail="Otwieramy grę." />;
+  if (showIntro) {
+    return (
+      <JoinOnboarding
+        onDone={() => {
+          setShowIntro(false);
+          void markJoinIntroSeen();
+        }}
+      />
+    );
+  }
+
   if (scanning) {
     return (
       <QrScanScreen
         onCancel={() => setScanning(false)}
         onCode={(code) => {
           setJoinCode(code);
-          setFieldErrors((e) => {
-            const next = { ...e };
+          setFieldErrors((current) => {
+            const next = { ...current };
             delete next.join_code;
             return next;
           });
@@ -124,27 +154,14 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
         >
-          <Text style={styles.eyebrow}>GRA TERENOWA · PŁOCK</Text>
-          <Text style={styles.title}>Odkrywaj miasto ze swoją drużyną</Text>
-          <Text style={styles.lead}>
-            Wpisz kod od organizatora albo zeskanuj QR. Po pobraniu trasy możesz
-            grać także bez internetu.
-          </Text>
-          <View style={styles.partnerMark}>
-            <Image
-              source={require('../../assets/erasmus-school-logo.jpg')}
-              style={styles.partnerLogo}
-              resizeMode="contain"
-              accessible
-              accessibilityLabel="Logo szkoły partnerskiej w programie Erasmus+"
-            />
-            <Text style={styles.partnerCaption}>
-              Projekt realizowany w ramach programu Erasmus+.
-            </Text>
+          <View style={styles.hero}>
+            <Text style={styles.kicker}>Gra terenowa</Text>
+            <Text style={styles.title}>Dołącz</Text>
+            <Text style={styles.lead}>Kod i nazwa drużyny. Reszta poczeka na starcie.</Text>
           </View>
-          <Card>
+          <View style={styles.form}>
             <TextField
-              label="Kod lobby"
+              label="Kod"
               autoCapitalize="characters"
               autoCorrect={false}
               maxLength={6}
@@ -154,7 +171,7 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
               style={styles.monoInput}
             />
             <PrimaryButton
-              label="Skanuj kod QR"
+              label="Skanuj QR"
               variant="secondary"
               onPress={() => setScanning(true)}
             />
@@ -165,24 +182,17 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
               onChangeText={setTeamName}
               error={fieldErrors.team_name}
             />
-            <Text style={styles.originLabel}>Skąd jesteście</Text>
-            <View style={styles.originRow}>
-              <PrimaryButton
-                label="Mieszkaniec"
-                variant={origin === 'resident' ? 'secondary' : 'ghost'}
-                onPress={() => setOrigin('resident')}
-                style={styles.originBtn}
-                accessibilityState={{ selected: origin === 'resident' }}
-              />
-              <PrimaryButton
-                label="Gość"
-                variant={origin === 'visitor' ? 'secondary' : 'ghost'}
-                onPress={() => setOrigin('visitor')}
-                style={styles.originBtn}
-                accessibilityState={{ selected: origin === 'visitor' }}
-              />
-            </View>
-          </Card>
+          </View>
+          <View style={styles.partnerMark}>
+            <Image
+              source={require('../../assets/erasmus-school-logo.jpg')}
+              style={styles.partnerLogo}
+              resizeMode="contain"
+              accessible
+              accessibilityLabel="Logo szkoły partnerskiej w programie Erasmus+"
+            />
+            <Text style={styles.partnerCaption}>Erasmus+</Text>
+          </View>
         </ScrollView>
         <View
           style={[
@@ -223,66 +233,62 @@ const styles = StyleSheet.create({
     gap: space[200],
     paddingBottom: space[300],
   },
+  hero: {
+    gap: space[50],
+    padding: space[300],
+    borderRadius: radius.sheet,
+    backgroundColor: playColors.meadow,
+  },
+  kicker: {
+    color: playColors.inkOnMeadow,
+    fontSize: typography.label,
+    fontFamily: fonts.sansSemi,
+  },
+  title: {
+    color: playColors.inkOnMeadow,
+    fontSize: typography.hero,
+    fontFamily: fonts.sansBold,
+  },
+  lead: {
+    color: playColors.inkOnMeadow,
+    fontSize: typography.body,
+    fontFamily: fonts.sans,
+  },
+  form: {
+    gap: space[200],
+    padding: space[300],
+    borderRadius: radius.sheet,
+    backgroundColor: colors.oatRaised,
+  },
   ctaBar: {
     width: '100%',
     maxWidth: 720,
     alignSelf: 'center',
     backgroundColor: colors.oatRaised,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
     borderTopWidth: 1,
     borderTopColor: colors.oatLine,
     paddingHorizontal: space[300],
     paddingTop: space[200],
     gap: space[150],
   },
-  title: {
-    fontSize: typography.title,
-    fontFamily: fonts.sansBold,
-    color: colors.forest,
-  },
-  eyebrow: {
-    color: colors.forestMuted,
-    fontSize: typography.label,
-    fontFamily: fonts.mono,
-  },
-  lead: {
-    fontSize: typography.body,
-    fontFamily: fonts.sans,
-    color: colors.forestMuted,
-  },
   partnerMark: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[150],
     alignSelf: 'flex-start',
-    maxWidth: 520,
-    padding: space[100],
-    borderRadius: 12,
-    backgroundColor: colors.oatRaised,
   },
   partnerLogo: {
-    width: 88,
-    height: 88,
-    borderRadius: 8,
+    width: 48,
+    height: 48,
+    borderRadius: 12,
     backgroundColor: '#fff',
   },
   partnerCaption: {
-    flexShrink: 1,
-    maxWidth: 280,
-    fontSize: typography.label,
-    fontFamily: fonts.sans,
-    color: colors.forestMuted,
-  },
-  originLabel: {
     fontSize: typography.label,
     fontFamily: fonts.sansSemi,
-    color: colors.forest,
-  },
-  originRow: {
-    flexDirection: 'row',
-    gap: space[100],
-  },
-  originBtn: {
-    flex: 1,
+    color: colors.forestMuted,
   },
   monoInput: {
     fontFamily: fonts.mono,

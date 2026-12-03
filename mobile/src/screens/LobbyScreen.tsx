@@ -25,11 +25,7 @@ import { TextField } from '../components/TextField';
 import { saveGamePack } from '../storage/auth';
 import { connectTeamSocket } from '../realtime/teamSocket';
 import type { ExclusionReason } from './ExcludedScreen';
-import {
-  lobbyStatusLabel,
-  originLabel,
-  playStatusLabel,
-} from '../theme/labels';
+import { lobbyStatusLabel, playStatusLabel } from '../theme/labels';
 import { colors, fonts, space, tabularNums, typography } from '../theme/tokens';
 import { createLogger } from '../logging/logger';
 
@@ -54,7 +50,6 @@ export function LobbyScreen({
   const [session, setSession] = useState<TeamSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [origin, setOrigin] = useState<'resident' | 'visitor'>('resident');
   const [pointCount, setPointCount] = useState('1');
   const edited = useRef(false);
   const loadingRef = useRef(false);
@@ -74,7 +69,6 @@ export function LobbyScreen({
       setSession(data);
       teamIdRef.current = data.team.id;
       if (!edited.current) {
-        setOrigin(data.team.origin);
         setPointCount(String(data.team.points_to_visit));
       }
       setError(null);
@@ -158,10 +152,9 @@ export function LobbyScreen({
     setSaving(true);
     try {
       await patchRegistration(token, {
-        origin,
         points_to_visit: count,
       });
-      log.info('lobby_registration_saved', { origin });
+      log.info('lobby_registration_saved', { points: count });
       edited.current = false;
       await load();
     } catch (err) {
@@ -236,7 +229,6 @@ export function LobbyScreen({
         <View style={styles.chipRow}>
           <Chip label={lobbyStatusLabel(session.lobby.status)} />
           <Chip label={playStatusLabel(session.team.play_status)} />
-          <Chip label={originLabel(origin)} />
         </View>
 
         {session.lobby.welcome_text ? (
@@ -256,38 +248,14 @@ export function LobbyScreen({
           <Card>
             <Text style={styles.cardTitle}>Czekamy na organizatora</Text>
             <Text style={styles.body}>
-              Organizator da sygnał do startu. W tym czasie wybierz pochodzenie
-              drużyny i długość trasy. Zmiany zapisz przyciskiem poniżej.
+              Czekamy na start. Możecie wybrać, ile punktów odwiedzicie.
             </Text>
           </Card>
         ) : null}
 
         {canEdit ? (
           <Card>
-            <Text style={styles.cardTitle}>Ustawienia drużyny</Text>
-            <Text style={styles.originLabel}>Skąd jesteście</Text>
-            <View style={styles.originRow}>
-              <PrimaryButton
-                label="Mieszkaniec"
-                variant={origin === 'resident' ? 'secondary' : 'ghost'}
-                onPress={() => {
-                  edited.current = true;
-                  setOrigin('resident');
-                }}
-                style={styles.originBtn}
-                accessibilityState={{ selected: origin === 'resident' }}
-              />
-              <PrimaryButton
-                label="Gość"
-                variant={origin === 'visitor' ? 'secondary' : 'ghost'}
-                onPress={() => {
-                  edited.current = true;
-                  setOrigin('visitor');
-                }}
-                style={styles.originBtn}
-                accessibilityState={{ selected: origin === 'visitor' }}
-              />
-            </View>
+            <Text style={styles.cardTitle}>Ile punktów</Text>
             <Text style={styles.pointsLine}>
               Punktów do odwiedzenia:{' '}
               <Text style={styles.pointsValue}>
@@ -295,7 +263,7 @@ export function LobbyScreen({
               </Text>
             </Text>
             <TextField
-              label={`Długość trasy (1–${session.checkpoint_count} punktów)`}
+              label={`Od 1 do ${session.checkpoint_count}`}
               keyboardType="number-pad"
               value={pointCount}
               onChangeText={(value) => {
@@ -400,18 +368,6 @@ const styles = StyleSheet.create({
     fontSize: typography.body,
     fontFamily: fonts.sans,
     lineHeight: 22,
-  },
-  originLabel: {
-    fontSize: typography.label,
-    fontFamily: fonts.sansSemi,
-    color: colors.forest,
-  },
-  originRow: {
-    flexDirection: 'row',
-    gap: space[100],
-  },
-  originBtn: {
-    flex: 1,
   },
   pointsLine: {
     fontSize: typography.label,

@@ -1,8 +1,9 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { Card } from '../../components/Card';
 import {
   colors,
   fonts,
+  playColors,
+  radius,
   space,
   tabularNums,
   typography,
@@ -10,6 +11,8 @@ import {
 
 type ScoreBarProps = {
   localScore: number;
+  stepIndex: number;
+  stepCount: number;
   officialScore?: number;
   officialPlace?: number | null;
   isOnline: boolean;
@@ -18,66 +21,82 @@ type ScoreBarProps = {
 
 export function ScoreBar({
   localScore,
+  stepIndex,
+  stepCount,
   officialScore,
   officialPlace,
   isOnline,
   pendingOutbox,
 }: ScoreBarProps) {
+  const place =
+    officialPlace && officialPlace > 0 ? `${officialPlace}. miejsce` : null;
+  const board =
+    officialScore !== undefined ? `tablica ${officialScore}` : null;
+  const chips = [
+    !isOnline ? 'Bez sieci' : null,
+    pendingOutbox ? 'Do wysłania' : null,
+    place,
+    board,
+  ].filter((chip): chip is string => Boolean(chip));
   return (
-    <Card style={styles.bar}>
-      <View style={styles.row}>
-        <Text style={styles.label}>Wynik lokalny</Text>
-        <Text style={[styles.value, tabularNums]}>{localScore}</Text>
-      </View>
-      {officialScore !== undefined ? (
-        <Text style={[styles.muted, tabularNums]}>
-          Oficjalnie: {officialScore} pkt
-          {officialPlace ? ` · miejsce ${officialPlace}` : ''}
-        </Text>
-      ) : null}
-      <Text style={styles.note}>
-        Wynik na telefonie jest lokalny do „Zakończ i wyślij”.
+    <View style={styles.card}>
+      <Text style={styles.kicker}>
+        Punkt {stepIndex + 1} z {stepCount}
       </Text>
-      {!isOnline ? <Text style={styles.muted}>Brak sieci</Text> : null}
-      {pendingOutbox ? (
-        <Text style={styles.hint}>Oczekują wpisy w skrzynce</Text>
+      <Text style={[styles.score, tabularNums]} accessibilityLabel={`Wynik ${localScore}`}>
+        {localScore}
+      </Text>
+      <Text style={styles.caption}>Wasze punkty</Text>
+      {chips.length > 0 ? (
+        <View style={styles.chips}>
+          {chips.map((chip) => (
+            <Text key={chip} style={styles.chip}>
+              {chip}
+            </Text>
+          ))}
+        </View>
       ) : null}
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: {
-    gap: space[100],
+  card: {
+    gap: space[50],
+    padding: space[300],
+    borderRadius: radius.sheet,
+    backgroundColor: playColors.meadow,
   },
-  row: {
+  kicker: {
+    color: playColors.inkOnMeadow,
+    fontSize: typography.label,
+    fontFamily: fonts.sansSemi,
+  },
+  score: {
+    color: playColors.inkOnMeadow,
+    fontSize: 56,
+    lineHeight: 64,
+    fontFamily: fonts.sansBold,
+  },
+  caption: {
+    color: playColors.inkOnMeadow,
+    fontSize: typography.body,
+    fontFamily: fonts.sans,
+  },
+  chips: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: space[100],
+    marginTop: space[100],
   },
-  label: {
-    color: colors.forestMuted,
-    fontSize: typography.label,
-    fontFamily: fonts.sans,
-  },
-  value: {
+  chip: {
+    overflow: 'hidden',
     color: colors.forest,
-    fontSize: typography.title,
-    fontFamily: fonts.monoSemi,
-  },
-  muted: {
-    color: colors.forestMuted,
+    backgroundColor: playColors.inkOnMeadow,
+    borderRadius: radius.sheet,
+    paddingHorizontal: space[150],
+    paddingVertical: space[50],
     fontSize: typography.label,
-    fontFamily: fonts.sans,
-  },
-  note: {
-    color: colors.forestMuted,
-    fontSize: typography.label,
-    fontFamily: fonts.sans,
-  },
-  hint: {
-    color: colors.forest,
-    fontSize: typography.label,
-    fontFamily: fonts.sans,
+    fontFamily: fonts.sansSemi,
   },
 });

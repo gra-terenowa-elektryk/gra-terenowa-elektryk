@@ -26,6 +26,13 @@ export const space = {
 export const radius = {
   control: 8,
   card: 16,
+  sheet: 28,
+} as const;
+
+export const playColors = {
+  meadow: '#0f7a45',
+  sunSoft: '#ffe1c2',
+  inkOnMeadow: '#f4fff8',
 } as const;
 
 export const typography = {

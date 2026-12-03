@@ -4,7 +4,7 @@ import { colors, fonts, typography } from '../../../theme/tokens';
 export function GpsTask() {
   return (
     <Text style={styles.muted}>
-      Zadanie GPS — wyślij po dotarciu w promień punktu.
+      Jesteście blisko? Naciśnij przycisk na dole.
     </Text>
   );
 }

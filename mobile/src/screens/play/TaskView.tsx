@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Card } from '../../components/Card';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import type { GamePackStep } from '../../game/types';
-import { colors, fonts, space, typography } from '../../theme/tokens';
+import { colors, fonts, playColors, radius, space, typography } from '../../theme/tokens';
 import { ChoiceTask } from './tasks/ChoiceTask';
 import { GpsTask } from './tasks/GpsTask';
 import { MatchingTask } from './tasks/MatchingTask';
@@ -38,9 +38,14 @@ export function TaskView({
   canSkip,
   onSkip,
 }: TaskViewProps) {
+  const kind = taskKind(task.task_type);
   return (
     <View style={styles.stack}>
       <Card>
+        <View style={styles.kind}>
+          <Text style={styles.kindMark}>{kind.mark}</Text>
+          <Text style={styles.kindLabel}>{kind.label}</Text>
+        </View>
         <Text style={styles.sectionTitle}>{task.prompt}</Text>
         {renderTaskBody({
           task,
@@ -57,13 +62,32 @@ export function TaskView({
       </Card>
       {canSkip ? (
         <PrimaryButton
-          label="Pomiń zadania"
+          label="Pomiń resztę"
           variant="ghost"
           onPress={onSkip}
         />
       ) : null}
     </View>
   );
+}
+
+function taskKind(taskType: string): { mark: string; label: string } {
+  switch (taskType) {
+    case 'text_input':
+      return { mark: 'Aa', label: 'Napisz' };
+    case 'single_choice':
+      return { mark: '1', label: 'Wybierz jedną' };
+    case 'multi_choice':
+      return { mark: '+', label: 'Wybierz kilka' };
+    case 'matching':
+      return { mark: '↔', label: 'Połącz' };
+    case 'photo_upload':
+      return { mark: '◉', label: 'Zdjęcie' };
+    case 'gps_only':
+      return { mark: '◎', label: 'Miejsce' };
+    default:
+      return { mark: '?', label: 'Zadanie' };
+  }
 }
 
 function renderTaskBody(props: Omit<TaskViewProps, 'canSkip' | 'onSkip'>) {
@@ -131,9 +155,32 @@ function renderTaskBody(props: Omit<TaskViewProps, 'canSkip' | 'onSkip'>) {
 
 const styles = StyleSheet.create({
   stack: { gap: space[200] },
-  sectionTitle: {
-    fontSize: typography.body,
+  kind: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[100],
+    paddingVertical: space[50],
+    paddingLeft: space[50],
+    paddingRight: space[150],
+    borderRadius: radius.sheet,
+    backgroundColor: playColors.sunSoft,
+  },
+  kindMark: {
+    minWidth: 36,
+    textAlign: 'center',
+    color: colors.forest,
+    fontSize: typography.subtitle,
+    fontFamily: fonts.sansBold,
+  },
+  kindLabel: {
+    color: colors.forest,
+    fontSize: typography.label,
     fontFamily: fonts.sansSemi,
+  },
+  sectionTitle: {
+    fontSize: typography.subtitle,
+    fontFamily: fonts.sansBold,
     color: colors.forest,
   },
   muted: {

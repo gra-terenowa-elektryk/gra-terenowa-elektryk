@@ -9,7 +9,7 @@ type StoryViewProps = {
 export function StoryView({ storyText }: StoryViewProps) {
   return (
     <Card>
-      <Text style={styles.title}>Notatka</Text>
+      <Text style={styles.title}>Tajna wiadomość</Text>
       <Text style={styles.body}>{storyText}</Text>
     </Card>
   );

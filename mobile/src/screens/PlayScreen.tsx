@@ -3,7 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, StyleSheet, Text } from 'react-native';
 import { ApiError } from '../api/client';
 import {
   fetchGamePack,
@@ -34,12 +34,14 @@ import { connectTeamSocket } from '../realtime/teamSocket';
 import { loadGamePack, saveGamePack } from '../storage/auth';
 import { persistPhoto } from '../storage/photos';
 import { currentSessionEpoch } from '../storage/sessionEpoch';
-import { colors, fonts, space, typography } from '../theme/tokens';
+import { colors, fonts, typography } from '../theme/tokens';
 import { openMapsNavigation } from '../utils/openMaps';
 import type { ExclusionReason } from './ExcludedScreen';
 import { DiscoveryView } from './play/DiscoveryView';
 import { FinishLocalView } from './play/FinishLocalView';
 import { FinishOfficialView } from './play/FinishOfficialView';
+import { PlayLoading } from './play/PlayLoading';
+import { hasSeenPlayIntro, markPlayIntroSeen, PlayOnboarding } from './play/PlayOnboarding';
 import { PlayShell } from './play/PlayShell';
 import type { StickyCta } from './play/playTypes';
 import { ScoreBar } from './play/ScoreBar';
@@ -69,6 +71,8 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [introReady, setIntroReady] = useState(false);
+  const [showIntro, setShowIntro] = useState(false);
   const [finishResult, setFinishResult] = useState<{
     score: number;
     place: number;
@@ -100,6 +104,22 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
     },
     [onExcluded],
   );
+
+  useEffect(() => {
+    let active = true;
+    void hasSeenPlayIntro()
+      .then((seen) => {
+        if (!active) return;
+        setShowIntro(!seen);
+        setIntroReady(true);
+      })
+      .catch(() => {
+        if (active) setIntroReady(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const reload = useCallback(async () => {
     const parsed = parseGamePack(await loadGamePack());
@@ -485,18 +505,17 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
     );
   if (!pack)
     return (
-      <View style={styles.centered}>
-        <Text style={styles.muted}>
-          {message ?? 'Wczytywanie zapisanej trasy…'}
-        </Text>
-        <PrimaryButton
-          label="Spróbuj ponownie"
-          variant="secondary"
-          onPress={() => {
-            void refreshOnline().then(reload).catch(reportError);
-          }}
-        />
-      </View>
+      <PlayLoading
+        title="Szukamy trasy"
+        detail={message ?? 'Chwila, pakujemy mapę.'}
+        onRetry={
+          message
+            ? () => {
+                void refreshOnline().then(reload).catch(reportError);
+              }
+            : undefined
+        }
+      />
     );
   if (!currentStep)
     return (
@@ -515,6 +534,16 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
       />
     );
   if (!local) return null;
+  if (!introReady) return <PlayLoading title="Już startujemy" />;
+  if (showIntro)
+    return (
+      <PlayOnboarding
+        onDone={() => {
+          setShowIntro(false);
+          void markPlayIntroSeen();
+        }}
+      />
+    );
 
   const activeTask = currentStep.tasks.find(
     (task) =>
@@ -573,11 +602,10 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
 
   return (
     <PlayShell stickyCta={stickyCta} message={message} busy={busy || syncing}>
-      <Text style={styles.title}>
-        Punkt {currentStep.position + 1} z {pack.data.steps.length}
-      </Text>
       <ScoreBar
         localScore={localScore}
+        stepIndex={currentStep.position}
+        stepCount={pack.data.steps.length}
         officialScore={official?.score}
         officialPlace={officialIndex >= 0 ? officialIndex + 1 : null}
         isOnline={isOnline}
@@ -649,11 +677,7 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
       ) : null}
       <PrimaryButton
         label={
-          syncing
-            ? 'Wysyłanie zapisanych działań…'
-            : pendingOutbox
-              ? 'Wyślij zapisane działania'
-              : 'Odśwież wynik'
+          syncing ? 'Wysyłanie…' : pendingOutbox ? 'Wyślij' : 'Odśwież'
         }
         variant="secondary"
         loading={syncing}
@@ -663,32 +687,16 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
         }}
       />
       {!isOnline ? (
-        <Text style={styles.muted}>
-          Tryb offline. Trasa i odpowiedzi są zapisane na tym urządzeniu.
-          Wyślemy je po odzyskaniu połączenia.
-        </Text>
+        <Text style={styles.muted}>Gracie bez sieci. Wyślemy później.</Text>
       ) : null}
     </PlayShell>
   );
 }
 
 const styles = StyleSheet.create({
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: colors.oat,
-    padding: space[300],
-    gap: space[200],
-  },
   muted: {
     color: colors.forestMuted,
     fontSize: typography.label,
     fontFamily: fonts.sans,
-  },
-  title: {
-    color: colors.forest,
-    fontSize: typography.title,
-    fontFamily: fonts.sansBold,
   },
 });

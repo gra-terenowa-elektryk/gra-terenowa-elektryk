@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApiError } from './src/api/client';
@@ -13,6 +13,7 @@ import {
 } from './src/screens/ExcludedScreen';
 import { LobbyScreen } from './src/screens/LobbyScreen';
 import { PlayScreen } from './src/screens/PlayScreen';
+import { PlayLoading } from './src/screens/play/PlayLoading';
 import {
   clearGamePack,
   clearTeamLocalData,
@@ -184,15 +185,7 @@ export default function App() {
     <SafeAreaProvider>
       <StatusBar style="dark" />
       {!uiReady || phase === 'boot' ? (
-        <View
-          style={{
-            flex: 1,
-            justifyContent: 'center',
-            backgroundColor: colors.oat,
-          }}
-        >
-          <ActivityIndicator color={colors.forest} size="large" />
-        </View>
+        <PlayLoading title="Cześć!" detail="Otwieramy grę." />
       ) : null}
       {uiReady && phase === 'join' ? (
         <JoinScreen

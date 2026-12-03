@@ -5,7 +5,7 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { PrimaryButton } from '../../components/PrimaryButton';
-import { colors, fonts, space, typography } from '../../theme/tokens';
+import { colors, fonts, radius, space, typography } from '../../theme/tokens';
 import type { StickyCta } from './playTypes';
 
 type PlayShellProps = {
@@ -77,6 +77,8 @@ const styles = StyleSheet.create({
     maxWidth: 840,
     alignSelf: 'center',
     backgroundColor: colors.oatRaised,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
     borderTopWidth: 1,
     borderTopColor: colors.oatLine,
     paddingHorizontal: space[300],

@@ -1,7 +1,8 @@
 """Tworzy nową, pięciopunktową grę testową opartą na źródłach miejskich.
 
-Domyślnie zapisuje wyłącznie do lokalnego API. Każde wykonanie tworzy nową grę
-i lobby; dane punktów i zadań znajdują się w plock_demo_data.json.
+Domyślnie zapisuje wyłącznie do lokalnego API. --ensure wykorzystuje istniejącą
+grę o tej samej treści, bez nadpisywania rozgrywek i powielania pytań.
+Dane punktów i zadań znajdują się w plock_demo_data.json.
 """
 
 import argparse
@@ -10,7 +11,7 @@ import os
 import sys
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 from urllib.request import Request, urlopen
 
 
@@ -36,12 +37,80 @@ GAME = {
         "publicznym wejściu. Pytania sprawdzają informacje z miejskich stron. "
         "Ostatnie pytanie przy Sobótce dotyczy legendy, nie faktu historycznego."
     ),
+    "scoring": {
+        "discovery_base": 5,
+        "task_base": 5,
+        "clue_1_cost": 1,
+        "clue_2_cost": 2,
+        "task_skip_cost": 4,
+    },
 }
+
+
+def checkpoint_payload(index: int, point: dict) -> dict:
+    return {
+        **{key: value for key, value in point.items() if key not in {"tasks", "source_url"}},
+        "sort_order": index,
+        "story_text": f"Źródło informacji: {point['source_url']}",
+        "extra_clue_text": "Trzymajcie się publicznych dróg i miejskich oznaczeń.",
+        "letter_mask": point.get("letter_mask", ""),
+        "confirm_by": "either",
+        "reveal_as": "route",
+    }
+
+
+def matches_demo(game: dict) -> bool:
+    """Porównuje treść i klucze odpowiedzi, nie tylko nazwę gry."""
+    if game.get("status") != "published" or any(game.get(k) != v for k, v in GAME.items()):
+        return False
+    checkpoints = sorted(game.get("checkpoints", []), key=lambda cp: cp["sort_order"])
+    if len(checkpoints) != len(CHECKPOINTS):
+        return False
+    for index, (actual, expected) in enumerate(zip(checkpoints, CHECKPOINTS), start=1):
+        if any(actual.get(k) != v for k, v in checkpoint_payload(index, expected).items()):
+            return False
+        tasks = sorted(actual.get("tasks", []), key=lambda task: task["order"])
+        if len(tasks) != len(expected["tasks"]):
+            return False
+        for order, (task, seed) in enumerate(zip(tasks, expected["tasks"]), start=1):
+            config = dict(seed["task_config"])
+            if seed["task_type"] == "text_input":
+                config.setdefault("case_sensitive", False)
+                config.setdefault("trim", True)
+            elif seed["task_type"] == "multi_choice":
+                config.setdefault("scoring", "all_or_nothing")
+                config["correct_option_ids"] = sorted(config["correct_option_ids"])
+            if (
+                task["order"] != order
+                or task["prompt"] != seed["prompt"]
+                or task["task_type"] != seed["task_type"]
+                or task["task_config"] != config
+            ):
+                return False
+    return True
+
+
+def find_demo(call) -> dict | None:
+    page = 1
+    while True:
+        query = urlencode({"status": "published", "q": GAME["title"], "page": page, "per_page": 100})
+        listing = call("GET", f"/games?{query}")
+        for item in listing["data"]:
+            detail = call("GET", f"/games/{item['id']}")
+            if matches_demo(detail):
+                return detail
+        if page >= listing["meta"]["total_pages"]:
+            return None
+        page += 1
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--api-url", default="http://127.0.0.1:8000/api/v1")
+    parser.add_argument(
+        "--ensure", action="store_true",
+        help="Wgraj brakującą grę lub użyj identycznej opublikowanej gry; zachowaj historię i nie twórz duplikatów.",
+    )
     parser.add_argument(
         "--allow-remote",
         action="store_true",
@@ -74,28 +143,23 @@ def main() -> int:
             return json.load(response)
 
     try:
-        game = call("POST", "/games", GAME)
-        for index, point in enumerate(CHECKPOINTS, start=1):
-            checkpoint_body = {
-                key: value for key, value in point.items() if key not in {"tasks", "source_url"}
-            }
-            checkpoint_body.update(
-                {
-                    "sort_order": index,
-                    "story_text": f"Źródło informacji: {point['source_url']}",
-                    "extra_clue_text": "Trzymajcie się publicznych dróg i miejskich oznaczeń.",
-                    "confirm_by": "either",
-                    "reveal_as": "route",
-                }
-            )
-            checkpoint_body = call("POST", f"/games/{game['id']}/checkpoints", checkpoint_body)
-            checkpoint = checkpoint_body.get("checkpoint", checkpoint_body)
-            for task in point["tasks"]:
-                call("POST", f"/checkpoints/{checkpoint['id']}/tasks", task)
-
-        call("POST", f"/games/{game['id']}/publish")
-        lobby = call("POST", f"/games/{game['id']}/lobbies")
-        print("Utworzono nową, opublikowaną grę testową Płocka.")
+        game = find_demo(call) if args.ensure else None
+        reused = game is not None
+        if game is None:
+            game = call("POST", "/games", GAME)
+            for index, point in enumerate(CHECKPOINTS, start=1):
+                response = call("POST", f"/games/{game['id']}/checkpoints", checkpoint_payload(index, point))
+                checkpoint = response.get("checkpoint", response)
+                for task in point["tasks"]:
+                    call("POST", f"/checkpoints/{checkpoint['id']}/tasks", task)
+            call("POST", f"/games/{game['id']}/publish")
+        lobby = None
+        if args.ensure:
+            lobbies = call("GET", f"/games/{game['id']}/lobbies?status=waiting")["data"]
+            lobby = next((item for item in lobbies if item["team_count"] == 0 and item["points_to_visit"] == len(CHECKPOINTS)), None)
+        if lobby is None:
+            lobby = call("POST", f"/games/{game['id']}/lobbies")
+        print("Gra testowa Płocka jest już zapisana w bazie." if reused else "Utworzono nową, opublikowaną grę testową Płocka.")
         print(f"Punkty: {len(CHECKPOINTS)} | zadania: {TASK_COUNT}")
         print("Kod lobby:", lobby["join_code"])
         print("Id gry:", game["id"])

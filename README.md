@@ -16,7 +16,7 @@ Wspólne reguły agenta Cursor (commity, PR, monorepo): [.cursor/README.md](.cur
 - [Wyniki audytu i zakres weryfikacji](docs/audyt/README.md).
 - [Materiały do sprawozdania Erasmus+](docs/SPRAWOZDANIE.md).
 - Gra treningowa bez wychodzenia w teren: po uruchomieniu API `python scripts/create_demo.py`.
-- Testowa gra na prawdziwych punktach Płocka: `python scripts/create_plock_demo.py`; [współrzędne, zadania i warianty tras](docs/BAZA_PUNKTOW_PLOCK.md).
+- Gotowa gra Płocka (5 punktów, 25 pytań z odpowiedziami) do zapisania w bazie: `python scripts/create_plock_demo.py --ensure`; [import gry](docs/GRA_TESTOWA_PLOCK.md), [współrzędne, zadania i warianty tras](docs/BAZA_PUNKTOW_PLOCK.md).
 - Raport z lobby: **Pobierz raport CSV** w panelu organizatora; zagregowane dane bez nazw drużyn, zdjęć i GPS.
 - Powtarzalne wdrożenie serwerowe: `compose.yaml` i `deploy/`; wymaga własnych domen i sekretu w `.env`.
 

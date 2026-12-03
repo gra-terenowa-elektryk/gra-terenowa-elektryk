@@ -8,6 +8,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlparse
 from uuid import uuid4
 
+import pytest
 
 def test_plock_demo_creates_and_completes_five_real_stations(
     client, monkeypatch, capsys
@@ -20,7 +21,7 @@ def test_plock_demo_creates_and_completes_five_real_stations(
     def local_transport(request, timeout):
         response = client.request(
             request.method,
-            urlparse(request.full_url).path,
+            urlparse(request.full_url).path + ("?" + urlparse(request.full_url).query if urlparse(request.full_url).query else ""),
             headers=dict(request.header_items()),
             content=request.data,
         )
@@ -106,3 +107,71 @@ def test_plock_demo_creates_and_completes_five_real_stations(
     assert task_count == 25
     finished = client.post("/api/v1/teams/finish", headers=team_headers)
     assert finished.status_code == 200, finished.text
+    assert finished.json()["data"]["score"] == 150
+
+    # Import po zakończonej grze nie powiela pytań ani nie kasuje wyników.
+    monkeypatch.setattr("sys.argv", [str(path), "--ensure"])
+    assert demo.main() == 0
+    output = capsys.readouterr().out
+    assert "już zapisana w bazie" in output
+    assert game["id"] in output
+    assert client.get("/api/v1/games", headers=admin).json()["meta"]["total"] == 1
+    lobbies = client.get(f"/api/v1/games/{game['id']}/lobbies", headers=admin).json()["data"]
+    assert len(lobbies) == 2
+    assert len([item for item in lobbies if item["status"] == "waiting"]) == 1
+    assert demo.main() == 0
+    assert client.get(f"/api/v1/games/{game['id']}/lobbies", headers=admin).json()["data"] == lobbies
+    assert client.get(f"/api/v1/games/{game['id']}", headers=admin).json()["checkpoints"] == checkpoints
+    teams = client.get(f"/api/v1/lobbies/{lobby['id']}/teams", headers=admin).json()["data"]
+    assert teams[0]["play_status"] == "finished"
+    assert teams[0]["score"] == 150
+
+
+@pytest.mark.parametrize("edit", ["answer", "letter_mask"])
+def test_ensure_preserves_edited_questions_and_imports_matching_game(client, monkeypatch, edit):
+    path = Path(__file__).resolve().parents[2] / "scripts" / "create_plock_demo.py"
+    spec = importlib.util.spec_from_file_location("plock_seed", path)
+    demo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(demo)
+
+    def transport(request, timeout):
+        parsed = urlparse(request.full_url)
+        response = client.request(
+            request.method, parsed.path + ("?" + parsed.query if parsed.query else ""),
+            headers=dict(request.header_items()), content=request.data,
+        )
+        assert response.status_code < 400, response.text
+        return BytesIO(response.content)
+
+    monkeypatch.setattr(demo, "urlopen", transport)
+    monkeypatch.setattr("sys.argv", [str(path), "--ensure"])
+    monkeypatch.setenv("ADMIN_TOKEN", "dev")
+    assert demo.main() == 0
+    admin = {"Authorization": "Bearer dev"}
+    game_id = client.get("/api/v1/games", headers=admin).json()["data"][0]["id"]
+    detail = client.get(f"/api/v1/games/{game_id}", headers=admin).json()
+    task = detail["checkpoints"][0]["tasks"][0]
+    checkpoint_url = f"/api/v1/checkpoints/{detail['checkpoints'][0]['id']}"
+    if edit == "answer":
+        response = client.patch(
+            f"{checkpoint_url}/tasks/{task['id']}", headers=admin,
+            json={"task_config": {"accepted_answers": ["własna odpowiedź organizatora"]}},
+        )
+    else:
+        response = client.patch(
+            f"/api/v1/games/{game_id}/checkpoints/{detail['checkpoints'][0]['id']}",
+            headers=admin, json={"letter_mask": "własna maska"},
+        )
+    assert response.status_code == 200, response.text
+    assert demo.main() == 0
+    games = client.get("/api/v1/games", headers=admin).json()["data"]
+    assert len(games) == 2
+    edited = client.get(f"/api/v1/games/{game_id}", headers=admin).json()
+    if edit == "answer":
+        assert edited["checkpoints"][0]["tasks"][0]["task_config"]["accepted_answers"] == ["własna odpowiedź organizatora"]
+    else:
+        assert edited["checkpoints"][0]["letter_mask"] == "własna maska"
+    imported = client.get(f"/api/v1/games/{next(g['id'] for g in games if g['id'] != game_id)}", headers=admin).json()
+    assert demo.matches_demo(imported)
+    assert demo.main() == 0
+    assert client.get("/api/v1/games", headers=admin).json()["meta"]["total"] == 2

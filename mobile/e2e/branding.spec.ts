@@ -8,7 +8,7 @@ test('ekran dołączania pokazuje logo szkoły i podpis Erasmus+', async ({ page
   });
   await expect(logo).toBeVisible();
   await expect(
-    page.getByText('Projekt realizowany w ramach programu Erasmus+.'),
+    page.getByText('Wykonano w ramach projektu Erasmus+.'),
   ).toBeVisible();
   expect(await logo.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 });

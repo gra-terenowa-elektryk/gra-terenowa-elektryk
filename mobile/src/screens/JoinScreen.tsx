@@ -198,7 +198,9 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
               accessible
               accessibilityLabel="Logo szkoły partnerskiej w programie Erasmus+"
             />
-            <Text style={styles.partnerCaption}>Erasmus+</Text>
+            <Text style={styles.partnerCaption}>
+              Wykonano w ramach projektu Erasmus+.
+            </Text>
           </View>
         </ScrollView>
         <View

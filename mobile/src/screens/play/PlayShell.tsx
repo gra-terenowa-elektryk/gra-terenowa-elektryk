@@ -13,6 +13,8 @@ type PlayShellProps = {
   stickyCta?: StickyCta | null;
   utilityStart?: PlayUtilityAction | null;
   utilityEnd?: PlayUtilityAction | null;
+  onRequestLeave?: () => void;
+  leaveDisabled?: boolean;
   message?: string | null;
   busy?: boolean;
 };
@@ -22,10 +24,15 @@ export function PlayShell({
   stickyCta,
   utilityStart,
   utilityEnd,
+  onRequestLeave,
+  leaveDisabled,
   message,
   busy,
 }: PlayShellProps) {
   const insets = useSafeAreaInsets();
+  const showCtaBar = Boolean(
+    stickyCta || utilityStart || utilityEnd || onRequestLeave,
+  );
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <ScrollView
@@ -40,7 +47,7 @@ export function PlayShell({
           </Text>
         ) : null}
       </ScrollView>
-      {stickyCta || utilityStart || utilityEnd ? (
+      {showCtaBar ? (
         <View
           style={[
             styles.ctaBar,
@@ -88,6 +95,15 @@ export function PlayShell({
               loading={busy}
               disabled={stickyCta.disabled}
               onPress={stickyCta.onPress}
+            />
+          ) : null}
+          {onRequestLeave ? (
+            <PrimaryButton
+              label="Wyjdź z gry"
+              leadingIcon="door-open"
+              variant="ghost"
+              disabled={leaveDisabled}
+              onPress={onRequestLeave}
             />
           ) : null}
         </View>

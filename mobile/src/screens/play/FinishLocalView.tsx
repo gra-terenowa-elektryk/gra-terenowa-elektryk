@@ -20,6 +20,7 @@ type FinishLocalViewProps = {
   message: string | null;
   onSync: () => void;
   onFinish: () => void;
+  onRequestLeave: () => void;
 };
 
 export function FinishLocalView({
@@ -30,6 +31,7 @@ export function FinishLocalView({
   message,
   onSync,
   onFinish,
+  onRequestLeave,
 }: FinishLocalViewProps) {
   const insets = useSafeAreaInsets();
   return (
@@ -74,6 +76,13 @@ export function FinishLocalView({
           loading={busy}
           disabled={!isOnline}
           onPress={onFinish}
+        />
+        <PrimaryButton
+          label="Wyjdź z gry"
+          leadingIcon="door-open"
+          variant="ghost"
+          disabled={busy}
+          onPress={onRequestLeave}
         />
       </View>
     </SafeAreaView>

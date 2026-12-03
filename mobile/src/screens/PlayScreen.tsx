@@ -88,6 +88,7 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
     cost: number;
   } | null>(null);
   const [skipDialogOpen, setSkipDialogOpen] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
   const [resultDialog, setResultDialog] = useState<{
     title: string;
     description: string;
@@ -541,21 +542,40 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
         }
       />
     );
+  const leaveDialog = (
+    <ConfirmDialog
+      visible={leaveOpen}
+      title="Wyjść z gry?"
+      description="Postęp zostaje na tym telefonie i na serwerze. Wrócisz do dołączenia — wejście ponownie tym kodem zależy od lobby."
+      confirmLabel="Wyjdź"
+      busy={busy || syncing}
+      onCancel={() => setLeaveOpen(false)}
+      onConfirm={() => {
+        setLeaveOpen(false);
+        onLeave();
+      }}
+    />
+  );
+
   if (!currentStep)
     return (
-      <FinishLocalView
-        localScore={localScore}
-        pendingOutbox={pendingOutbox}
-        isOnline={isOnline}
-        busy={busy || syncing}
-        message={message}
-        onSync={() => {
-          void syncBox();
-        }}
-        onFinish={() => {
-          void handleFinish();
-        }}
-      />
+      <>
+        <FinishLocalView
+          localScore={localScore}
+          pendingOutbox={pendingOutbox}
+          isOnline={isOnline}
+          busy={busy || syncing}
+          message={message}
+          onSync={() => {
+            void syncBox();
+          }}
+          onFinish={() => {
+            void handleFinish();
+          }}
+          onRequestLeave={() => setLeaveOpen(true)}
+        />
+        {leaveDialog}
+      </>
     );
   if (!local) return null;
   if (!introReady) return <PlayLoading title="Już startujemy" />;
@@ -649,6 +669,8 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
       stickyCta={stickyCta}
       message={message}
       busy={busy || syncing}
+      onRequestLeave={() => setLeaveOpen(true)}
+      leaveDisabled={busy || syncing}
       utilityStart={
         canSkipTasks
           ? {
@@ -786,6 +808,7 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
       description={resultDialog?.description ?? ''}
       onClose={() => setResultDialog(null)}
     />
+    {leaveDialog}
   </>
   );
 }

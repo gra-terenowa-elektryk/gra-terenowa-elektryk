@@ -14,6 +14,7 @@ import {
 } from 'react-native-safe-area-context';
 import { ApiError } from '../api/client';
 import { joinTeam } from '../api/teams';
+import { JoinHeroScenery } from '../components/JoinHeroScenery';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { TextField } from '../components/TextField';
 import { createLogger } from '../logging/logger';
@@ -155,9 +156,14 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.hero}>
-            <Text style={styles.kicker}>Gra terenowa</Text>
-            <Text style={styles.title}>Dołącz</Text>
-            <Text style={styles.lead}>Kod i nazwa drużyny. Reszta poczeka na starcie.</Text>
+            <View style={styles.heroBody}>
+              <Text style={styles.kicker}>Gra terenowa</Text>
+              <Text style={styles.title}>Dołącz</Text>
+              <Text style={styles.lead}>
+                Kod i nazwa drużyny. Reszta poczeka na starcie.
+              </Text>
+            </View>
+            <JoinHeroScenery />
           </View>
           <View style={styles.form}>
             <TextField
@@ -234,10 +240,15 @@ const styles = StyleSheet.create({
     paddingBottom: space[300],
   },
   hero: {
-    gap: space[50],
-    padding: space[300],
+    overflow: 'hidden',
     borderRadius: radius.sheet,
     backgroundColor: playColors.meadow,
+    minHeight: 168,
+  },
+  heroBody: {
+    gap: space[50],
+    padding: space[300],
+    paddingBottom: space[800] + space[300],
   },
   kicker: {
     color: playColors.inkOnMeadow,

@@ -46,6 +46,7 @@ export function FinishLocalView({
         ) : null}
         <PrimaryButton
           label="Synchronizuj"
+          leadingIcon="cloud-sync"
           variant="secondary"
           loading={busy}
           onPress={onSync}
@@ -69,6 +70,7 @@ export function FinishLocalView({
         ) : null}
         <PrimaryButton
           label="Zakończ i wyślij"
+          leadingIcon="flag-checkered"
           loading={busy}
           disabled={!isOnline}
           onPress={onFinish}

@@ -21,6 +21,7 @@ export function PhotoTask({
       {allowGallery ? (
         <PrimaryButton
           label="Wybierz z galerii"
+          leadingIcon="image-multiple"
           variant="secondary"
           loading={busy}
           onPress={onGallery}

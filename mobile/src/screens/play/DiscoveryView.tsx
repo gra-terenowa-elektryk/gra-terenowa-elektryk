@@ -70,6 +70,7 @@ export function DiscoveryView({
       {canNavigate ? (
         <PrimaryButton
           label="Nawiguj"
+          leadingIcon="navigation"
           variant="secondary"
           disabled={navigateDisabled}
           onPress={onNavigate}
@@ -79,6 +80,7 @@ export function DiscoveryView({
       {isResident && local.cluesUsed < 3 ? (
         <PrimaryButton
           label={`Podpowiedź ${local.cluesUsed + 1} · ${clueCost}`}
+          leadingIcon="lightbulb-on-outline"
           variant="secondary"
           disabled={busy}
           onPress={() =>

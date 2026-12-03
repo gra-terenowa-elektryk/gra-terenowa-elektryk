@@ -44,6 +44,7 @@ export function FinishOfficialView({
         </Text>
         <PrimaryButton
           label="Dołącz do kolejnej gry"
+          leadingIcon="login"
           variant="secondary"
           onPress={onLeave}
           disabled={pendingPhotoCount > 0}

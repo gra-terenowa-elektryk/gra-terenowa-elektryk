@@ -1,7 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { AppIcon } from '../../components/AppIcon';
 import { Card } from '../../components/Card';
-import { PrimaryButton } from '../../components/PrimaryButton';
 import type { GamePackStep } from '../../game/types';
+import type { AppIconName } from '../../theme/appIcons';
 import { colors, fonts, playColors, radius, space, typography } from '../../theme/tokens';
 import { ChoiceTask } from './tasks/ChoiceTask';
 import { GpsTask } from './tasks/GpsTask';
@@ -39,7 +40,7 @@ export function TaskView({
     <View style={styles.stack}>
       <Card>
         <View style={styles.kind}>
-          <Text style={styles.kindMark}>{kind.mark}</Text>
+          <AppIcon name={kind.icon} size={24} color={colors.forest} />
           <Text style={styles.kindLabel}>{kind.label}</Text>
         </View>
         <Text style={styles.sectionTitle}>{task.prompt}</Text>
@@ -60,22 +61,22 @@ export function TaskView({
   );
 }
 
-function taskKind(taskType: string): { mark: string; label: string } {
+function taskKind(taskType: string): { icon: AppIconName; label: string } {
   switch (taskType) {
     case 'text_input':
-      return { mark: 'Aa', label: 'Napisz' };
+      return { icon: 'form-textbox', label: 'Napisz' };
     case 'single_choice':
-      return { mark: '1', label: 'Wybierz jedną' };
+      return { icon: 'radiobox-marked', label: 'Wybierz jedną' };
     case 'multi_choice':
-      return { mark: '+', label: 'Wybierz kilka' };
+      return { icon: 'checkbox-multiple-marked', label: 'Wybierz kilka' };
     case 'matching':
-      return { mark: '↔', label: 'Połącz' };
+      return { icon: 'set-split', label: 'Połącz' };
     case 'photo_upload':
-      return { mark: '◉', label: 'Zdjęcie' };
+      return { icon: 'camera', label: 'Zdjęcie' };
     case 'gps_only':
-      return { mark: '◎', label: 'Miejsce' };
+      return { icon: 'crosshairs-gps', label: 'Miejsce' };
     default:
-      return { mark: '?', label: 'Zadanie' };
+      return { icon: 'help-circle', label: 'Zadanie' };
   }
 }
 
@@ -154,13 +155,6 @@ const styles = StyleSheet.create({
     paddingRight: space[150],
     borderRadius: radius.sheet,
     backgroundColor: playColors.sunSoft,
-  },
-  kindMark: {
-    minWidth: 36,
-    textAlign: 'center',
-    color: colors.forest,
-    fontSize: typography.subtitle,
-    fontFamily: fonts.sansBold,
   },
   kindLabel: {
     color: colors.forest,

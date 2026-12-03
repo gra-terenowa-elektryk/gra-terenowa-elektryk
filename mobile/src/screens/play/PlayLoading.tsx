@@ -1,5 +1,6 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppIcon } from '../../components/AppIcon';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { colors, fonts, playColors, radius, space, typography } from '../../theme/tokens';
 
@@ -13,15 +14,22 @@ export function PlayLoading({ title, detail, onRetry }: PlayLoadingProps) {
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.badge}>
-        <Text style={styles.mark} accessibilityElementsHidden>
-          ★
-        </Text>
+        <AppIcon
+          name="star-four-points"
+          size={44}
+          color={playColors.inkOnMeadow}
+        />
       </View>
       <Text style={styles.title}>{title}</Text>
       {detail ? <Text style={styles.detail}>{detail}</Text> : null}
       <ActivityIndicator color={playColors.meadow} size="large" />
       {onRetry ? (
-        <PrimaryButton label="Spróbuj ponownie" variant="secondary" onPress={onRetry} />
+        <PrimaryButton
+          label="Spróbuj ponownie"
+          leadingIcon="refresh"
+          variant="secondary"
+          onPress={onRetry}
+        />
       ) : null}
     </SafeAreaView>
   );
@@ -43,11 +51,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: playColors.meadow,
-  },
-  mark: {
-    color: playColors.inkOnMeadow,
-    fontSize: 48,
-    fontFamily: fonts.sansBold,
   },
   title: {
     color: colors.forest,

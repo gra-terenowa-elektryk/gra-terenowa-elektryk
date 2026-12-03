@@ -5,22 +5,26 @@ const INTRO_KEY = 'play_onboarding_seen';
 
 const STEPS = [
   {
-    mark: '1',
+    id: 'play-find',
+    icon: 'map-marker-radius',
     title: 'Znajdź miejsce',
     body: 'Czytaj wskazówkę i idź do punktu.',
   },
   {
-    mark: '2',
+    id: 'play-task',
+    icon: 'puzzle',
     title: 'Rozwiąż zadanie',
     body: 'Jedno pytanie. Potem kolejny punkt.',
   },
   {
-    mark: '★',
+    id: 'play-score',
+    icon: 'trophy',
     title: 'Wasze punkty',
     body: 'Zielona karta u góry pokazuje wynik całej drużyny. Większa liczba = lepiej.',
   },
   {
-    mark: '−',
+    id: 'play-penalty',
+    icon: 'minus-circle-outline',
     title: 'Minus za skróty',
     body: 'Podpowiedź i pominięcie zadań odejmują punkty. Zanim to zrobisz, zobaczysz pytanie.',
   },

@@ -33,7 +33,11 @@ export function ExcludedScreen({ reason, onLeave }: ExcludedScreenProps) {
       <View style={styles.inner}>
         <Text style={styles.title}>{copy.title}</Text>
         <Text style={styles.body}>{copy.body}</Text>
-        <PrimaryButton label="Wróć do dołączenia" onPress={onLeave} />
+        <PrimaryButton
+          label="Wróć do dołączenia"
+          leadingIcon="door-open"
+          onPress={onLeave}
+        />
       </View>
     </SafeAreaView>
   );

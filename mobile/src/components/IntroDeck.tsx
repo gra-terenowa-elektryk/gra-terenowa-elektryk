@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppIcon } from './AppIcon';
 import { PrimaryButton } from './PrimaryButton';
+import type { AppIconName } from '../theme/appIcons';
 import { colors, fonts, playColors, radius, space, typography } from '../theme/tokens';
 
 export type IntroStep = {
-  mark: string;
+  id: string;
+  icon: AppIconName;
   title: string;
   body: string;
 };
@@ -29,7 +32,7 @@ export function IntroDeck({ steps, doneLabel = 'Zaczynamy', onDone }: IntroDeckP
       </Text>
       <View style={styles.card}>
         <View style={styles.badge}>
-          <Text style={styles.mark}>{step.mark}</Text>
+          <AppIcon name={step.icon} size={44} color={colors.forest} />
         </View>
         <Text style={styles.title}>{step.title}</Text>
         <Text style={styles.body}>{step.body}</Text>
@@ -37,13 +40,14 @@ export function IntroDeck({ steps, doneLabel = 'Zaczynamy', onDone }: IntroDeckP
       <View style={styles.dots}>
         {steps.map((item, dot) => (
           <View
-            key={item.mark}
+            key={item.id}
             style={[styles.dot, dot === index ? styles.dotOn : null]}
           />
         ))}
       </View>
       <PrimaryButton
         label={last ? doneLabel : 'Dalej'}
+        leadingIcon={last ? 'check' : 'arrow-right'}
         onPress={() => {
           if (last) onDone();
           else setIndex((current) => current + 1);
@@ -81,11 +85,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: playColors.sunSoft,
-  },
-  mark: {
-    color: colors.forest,
-    fontSize: 40,
-    fontFamily: fonts.sansBold,
   },
   title: {
     color: colors.forest,

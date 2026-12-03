@@ -593,6 +593,10 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
   let stickyCta: StickyCta | null = null;
   if (local.storyUnlocked)
     stickyCta = {
+      icon:
+        currentStep.position === pack.data.steps.length - 1
+          ? 'flag-checkered'
+          : 'arrow-right-circle',
       label:
         currentStep.position === pack.data.steps.length - 1
           ? 'Przejdź do podsumowania'
@@ -603,6 +607,8 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
     };
   else if (!local.discoveryConfirmed)
     stickyCta = {
+      icon:
+        currentStep.confirm_by === 'gps' ? 'crosshairs-gps' : 'map-marker-check',
       label:
         currentStep.confirm_by === 'gps' ? 'Lokalizuj' : 'Potwierdź miejsce',
       onPress: () => {
@@ -611,6 +617,12 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
     };
   else if (activeTask)
     stickyCta = {
+      icon:
+        activeTask.task_type === 'photo_upload'
+          ? 'camera'
+          : activeTask.task_type === 'gps_only'
+            ? 'crosshairs-gps'
+            : 'check-circle',
       label:
         activeTask.task_type === 'photo_upload'
           ? 'Zrób zdjęcie'
@@ -640,7 +652,7 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
       utilityStart={
         canSkipTasks
           ? {
-              mark: '⏭',
+              icon: 'skip-forward',
               label: 'Pomiń',
               variant: 'ghost',
               disabled: busy || syncing,
@@ -649,7 +661,11 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
           : null
       }
       utilityEnd={{
-        mark: syncing ? undefined : '↻',
+        icon: syncing
+          ? undefined
+          : pendingOutbox
+            ? 'cloud-upload'
+            : 'refresh',
         label: syncing ? 'Wysyłanie…' : pendingOutbox ? 'Wyślij' : 'Odśwież',
         variant: 'secondary',
         loading: syncing,

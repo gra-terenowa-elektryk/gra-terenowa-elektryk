@@ -1,91 +1,30 @@
 import { StyleSheet, View } from 'react-native';
+import Svg, { Polygon } from 'react-native-svg';
+import { AppIcon } from './AppIcon';
+import { space } from '../theme/tokens';
 
-const SHADOW = 'rgba(6, 56, 33, 0.72)';
-const SHADOW_SOFT = 'rgba(8, 74, 44, 0.45)';
-const TRUNK = '#063d24';
+const MOUNTAIN_FAR = '#064e2e';
+const MOUNTAIN_NEAR = '#053d24';
+const TREE = '#042f1c';
 
-type TriangleProps = {
-  width: number;
-  height: number;
-  color: string;
-};
-
-function UpTriangle({ width, height, color }: TriangleProps) {
-  const half = width / 2;
-  return (
-    <View
-      style={{
-        width: 0,
-        height: 0,
-        borderLeftWidth: half,
-        borderRightWidth: half,
-        borderBottomWidth: height,
-        borderLeftColor: 'transparent',
-        borderRightColor: 'transparent',
-        borderBottomColor: color,
-      }}
-    />
-  );
-}
-
-type PineProps = {
-  height: number;
-};
-
-function Pine({ height }: PineProps) {
-  const crown = height * 0.88;
-  const tier = crown * 0.52;
-  const topW = height * 0.55;
-  const midW = height * 0.72;
-  return (
-    <View style={[styles.pine, { height }]}>
-      <UpTriangle width={topW} height={tier * 0.9} color={SHADOW} />
-      <View style={styles.pineOverlap}>
-        <UpTriangle width={midW} height={tier} color={SHADOW_SOFT} />
-      </View>
-      <View
-        style={[
-          styles.trunk,
-          {
-            width: Math.max(4, height * 0.12),
-            height: height * 0.22,
-          },
-        ]}
-      />
-    </View>
-  );
-}
-
-const PINES = [
-  { height: 34, marginLeft: 0 },
-  { height: 48, marginLeft: 4 },
-  { height: 38, marginLeft: 2 },
-  { height: 56, marginLeft: 6 },
-  { height: 42, marginLeft: 0 },
-  { height: 50, marginLeft: 8 },
-  { height: 36, marginLeft: 2 },
-  { height: 44, marginLeft: 4 },
-] as const;
+const TREES = [26, 34, 30, 38, 28, 32, 26] as const;
 
 export function JoinHeroScenery() {
   return (
-    <View style={styles.root} pointerEvents="none" importantForAccessibility="no">
-      <View style={styles.mountains}>
-        <View style={[styles.peak, styles.peakLeft]}>
-          <UpTriangle width={140} height={52} color={SHADOW_SOFT} />
-        </View>
-        <View style={[styles.peak, styles.peakCenter]}>
-          <UpTriangle width={220} height={76} color={SHADOW} />
-        </View>
-        <View style={[styles.peak, styles.peakRight]}>
-          <UpTriangle width={128} height={44} color={SHADOW_SOFT} />
-        </View>
-      </View>
-      <View style={styles.trees}>
-        {PINES.map((pine, index) => (
-          <View key={index} style={{ marginLeft: pine.marginLeft }}>
-            <Pine height={pine.height} />
-          </View>
+    <View style={styles.strip} pointerEvents="none" importantForAccessibility="no">
+      <Svg
+        style={styles.mountains}
+        viewBox="0 0 400 48"
+        preserveAspectRatio="none"
+        accessible={false}
+      >
+        <Polygon points="0,48 72,22 136,48" fill={MOUNTAIN_FAR} />
+        <Polygon points="96,48 200,6 304,48" fill={MOUNTAIN_NEAR} />
+        <Polygon points="268,48 344,18 400,48" fill={MOUNTAIN_FAR} />
+      </Svg>
+      <View style={styles.treeRow}>
+        {TREES.map((size, index) => (
+          <AppIcon key={index} name="pine-tree" size={size} color={TREE} />
         ))}
       </View>
     </View>
@@ -93,52 +32,26 @@ export function JoinHeroScenery() {
 }
 
 const styles = StyleSheet.create({
-  root: {
+  strip: {
+    height: 72,
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+    marginTop: space[100],
+  },
+  mountains: {
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: 0,
-    height: 88,
-    justifyContent: 'flex-end',
+    bottom: 12,
+    height: 48,
+    width: '100%',
   },
-  mountains: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-  },
-  peak: {
-    position: 'absolute',
-    bottom: 0,
-    alignItems: 'center',
-  },
-  peakLeft: {
-    left: -12,
-  },
-  peakCenter: {
-    alignSelf: 'center',
-    bottom: -2,
-  },
-  peakRight: {
-    right: -8,
-  },
-  trees: {
+  treeRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    paddingHorizontal: 10,
-    paddingBottom: 2,
+    paddingHorizontal: space[150],
+    paddingBottom: space[50],
     zIndex: 1,
-  },
-  pine: {
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-  },
-  pineOverlap: {
-    marginTop: -14,
-  },
-  trunk: {
-    marginTop: -1,
-    borderRadius: 2,
-    backgroundColor: TRUNK,
   },
 });

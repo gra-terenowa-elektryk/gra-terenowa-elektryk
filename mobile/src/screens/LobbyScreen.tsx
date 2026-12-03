@@ -180,6 +180,7 @@ export function LobbyScreen({
         <Text style={styles.error}>{error ?? 'Brak sesji.'}</Text>
         <PrimaryButton
           label="Wróć do dołączenia"
+          leadingIcon="arrow-left"
           variant="secondary"
           onPress={onAbandonSession}
         />
@@ -249,6 +250,7 @@ export function LobbyScreen({
           ) : null}
           <PrimaryButton
             label="Rozpocznij grę"
+            leadingIcon="play-circle"
             loading={starting}
             onPress={() => void handleStart()}
           />

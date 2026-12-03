@@ -178,6 +178,7 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
             />
             <PrimaryButton
               label="Skanuj QR"
+              leadingIcon="qrcode-scan"
               variant="secondary"
               onPress={() => setScanning(true)}
             />
@@ -213,6 +214,7 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
           ) : null}
           <PrimaryButton
             label="Dołącz"
+            leadingIcon="login"
             loading={loading}
             onPress={() => void handleSubmit()}
           />
@@ -243,12 +245,12 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderRadius: radius.sheet,
     backgroundColor: playColors.meadow,
-    minHeight: 168,
+    paddingHorizontal: space[300],
+    paddingTop: space[300],
+    paddingBottom: space[150],
   },
   heroBody: {
     gap: space[50],
-    padding: space[300],
-    paddingBottom: space[800] + space[300],
   },
   kicker: {
     color: playColors.inkOnMeadow,

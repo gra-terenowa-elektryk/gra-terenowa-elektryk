@@ -5,17 +5,20 @@ const INTRO_KEY = 'join_onboarding_seen';
 
 const STEPS = [
   {
-    mark: '1',
+    id: 'join-code',
+    icon: 'qrcode-scan',
     title: 'Weź kod',
     body: 'Prowadzący poda sześć znaków albo kod QR.',
   },
   {
-    mark: '2',
+    id: 'join-name',
+    icon: 'account-group',
     title: 'Nazwij drużynę',
     body: 'Krótka nazwa, którą wszyscy zobaczą.',
   },
   {
-    mark: '3',
+    id: 'join-go',
+    icon: 'run',
     title: 'Ruszajcie',
     body: 'Po starcie szukacie miejsc i rozwiązujecie zadania.',
   },

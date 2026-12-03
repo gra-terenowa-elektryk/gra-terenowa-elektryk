@@ -35,11 +35,17 @@ export function QrScanScreen({ onCode, onCancel }: QrScanScreenProps) {
           </Text>
           <PrimaryButton
             label="Zezwól na aparat"
+            leadingIcon="camera"
             onPress={() => {
               void requestPermission();
             }}
           />
-          <PrimaryButton label="Wróć" variant="ghost" onPress={onCancel} />
+          <PrimaryButton
+            label="Wróć"
+            leadingIcon="arrow-left"
+            variant="ghost"
+            onPress={onCancel}
+          />
         </View>
       </SafeAreaView>
     );
@@ -74,7 +80,12 @@ export function QrScanScreen({ onCode, onCancel }: QrScanScreenProps) {
         ) : (
           <Text style={styles.hint}>Skieruj aparat na kod z panelu organizatora.</Text>
         )}
-        <PrimaryButton label="Wpisz kod ręcznie" variant="secondary" onPress={onCancel} />
+        <PrimaryButton
+          label="Wpisz kod ręcznie"
+          leadingIcon="keyboard-outline"
+          variant="secondary"
+          onPress={onCancel}
+        />
       </SafeAreaView>
     </View>
   );

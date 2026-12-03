@@ -8,6 +8,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import type { AppIconName } from '../theme/appIcons';
 import {
   colors,
   fonts,
@@ -16,13 +17,14 @@ import {
   space,
   typography,
 } from '../theme/tokens';
+import { AppIcon } from './AppIcon';
 import { useReducedMotion } from '../theme/useReducedMotion';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 
 type PrimaryButtonProps = PressableProps & {
   label: string;
-  leadingMark?: string;
+  leadingIcon?: AppIconName;
   variant?: ButtonVariant;
   loading?: boolean;
 };
@@ -88,9 +90,13 @@ function containerStyle(
   }
 }
 
+function iconColor(variant: ButtonVariant): string {
+  return indicatorColor(variant);
+}
+
 export function PrimaryButton({
   label,
-  leadingMark,
+  leadingIcon,
   variant = 'primary',
   loading = false,
   disabled,
@@ -119,15 +125,13 @@ export function PrimaryButton({
     >
       {loading ? (
         <ActivityIndicator color={indicatorColor(variant)} />
-      ) : leadingMark ? (
+      ) : leadingIcon ? (
         <View style={styles.labelRow}>
-          <Text
-            style={[styles.mark, labelStyle(variant)]}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          >
-            {leadingMark}
-          </Text>
+          <AppIcon
+            name={leadingIcon}
+            size={22}
+            color={iconColor(variant)}
+          />
           <Text style={[styles.label, labelStyle(variant)]}>{label}</Text>
         </View>
       ) : (
@@ -175,10 +179,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[100],
-  },
-  mark: {
-    fontSize: typography.title,
-    fontFamily: fonts.sansBold,
   },
   label: {
     textAlign: 'center',

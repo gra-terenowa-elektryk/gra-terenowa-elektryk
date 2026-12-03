@@ -22,7 +22,7 @@ export function PlayResultDialog({ visible, title, description, onClose }: Props
         <View style={styles.card} accessibilityViewIsModal>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.description}>{description}</Text>
-          <PrimaryButton label="OK" onPress={onClose} />
+          <PrimaryButton label="OK" leadingIcon="check" onPress={onClose} />
         </View>
       </View>
     </Modal>

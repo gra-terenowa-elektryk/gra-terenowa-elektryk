@@ -57,7 +57,7 @@ export function PlayShell({
               {utilityStart ? (
                 <PrimaryButton
                   label={utilityStart.label}
-                  leadingMark={utilityStart.mark}
+                  leadingIcon={utilityStart.icon}
                   variant={utilityStart.variant ?? 'secondary'}
                   disabled={utilityStart.disabled}
                   loading={utilityStart.loading}
@@ -70,7 +70,7 @@ export function PlayShell({
               {utilityEnd ? (
                 <PrimaryButton
                   label={utilityEnd.label}
-                  leadingMark={utilityEnd.mark}
+                  leadingIcon={utilityEnd.icon}
                   variant={utilityEnd.variant ?? 'secondary'}
                   disabled={utilityEnd.disabled}
                   loading={utilityEnd.loading}
@@ -83,6 +83,7 @@ export function PlayShell({
           {stickyCta ? (
             <PrimaryButton
               label={stickyCta.label}
+              leadingIcon={stickyCta.icon}
               variant={stickyCta.variant ?? 'primary'}
               loading={busy}
               disabled={stickyCta.disabled}

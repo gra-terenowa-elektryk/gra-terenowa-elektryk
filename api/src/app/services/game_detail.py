@@ -1,5 +1,6 @@
 from app.models import Checkpoint, CheckpointTask, Game
 from app.schemas import CheckpointSchema, CheckpointTaskSchema, GameDetailSchema, GameListItem
+from app.services.lobby_guard import game_has_started_route
 
 
 async def checkpoint_count(game: Game) -> int:
@@ -41,6 +42,7 @@ async def checkpoint_to_schema(cp: Checkpoint) -> CheckpointSchema:
 
 async def game_to_detail(game: Game) -> GameDetailSchema:
     count = await checkpoint_count(game)
+    has_history = await game_has_started_route(game.id)
     base = GameListItem(
         id=game.id,
         title=game.title,
@@ -58,5 +60,6 @@ async def game_to_detail(game: Game) -> GameDetailSchema:
         welcome_text=game.welcome_text,
         rules_text=game.rules_text,
         scoring=game.scoring,
+        has_play_history=has_history,
         checkpoints=checkpoints,
     )

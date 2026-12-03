@@ -6,21 +6,28 @@
  */
 import type {
   CheckpointCreate,
+  CheckpointDeleteResponse,
   CheckpointListResponse,
+  CheckpointMutationResponse,
   CheckpointSchema,
   CheckpointTaskCreate,
+  CheckpointTaskDeleteResponse,
+  CheckpointTaskListMutationResponse,
   CheckpointTaskListResponse,
-  CheckpointTaskSchema,
+  CheckpointTaskMutationResponse,
   CheckpointTaskUpdate,
   CheckpointUpdate,
   ClueRequest,
   ClueResultResponse,
+  DeleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteParams,
+  DeleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteParams,
   DiscoverRequest,
   DiscoverResultResponse,
   FinishResultResponse,
   GameCreate,
   GameDetailSchema,
   GameListResponse,
+  GameMutationResponse,
   GamePackResponse,
   GameSchema,
   GameUpdate,
@@ -252,7 +259,7 @@ export const getGameApiV1GamesGameIdGet = async (gameId: string, options?: Param
 
 
 export type updateGameApiV1GamesGameIdPatchResponse200 = {
-  data: GameSchema
+  data: GameMutationResponse
   status: 200
 }
 
@@ -468,7 +475,7 @@ export const listCheckpointsApiV1GamesGameIdCheckpointsGet = async (gameId: stri
 
 
 export type createCheckpointApiV1GamesGameIdCheckpointsPostResponse201 = {
-  data: CheckpointSchema
+  data: CheckpointMutationResponse
   status: 201
 }
 
@@ -557,7 +564,7 @@ export const getCheckpointApiV1GamesGameIdCheckpointsCheckpointIdGet = async (ga
 
 
 export type updateCheckpointApiV1GamesGameIdCheckpointsCheckpointIdPatchResponse200 = {
-  data: CheckpointSchema
+  data: CheckpointMutationResponse
   status: 200
 }
 
@@ -602,6 +609,11 @@ export const updateCheckpointApiV1GamesGameIdCheckpointsCheckpointIdPatch = asyn
 
 
 
+export type deleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteResponse200 = {
+  data: CheckpointDeleteResponse
+  status: 200
+}
+
 export type deleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteResponse204 = {
   data: void
   status: 204
@@ -612,7 +624,7 @@ export type deleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteRespons
   status: 422
 }
 
-export type deleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteResponseSuccess = (deleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteResponse204) & {
+export type deleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteResponseSuccess = (deleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteResponse200 | deleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteResponse204) & {
   headers: Headers;
 };
 export type deleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteResponseError = (deleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteResponse422) & {
@@ -622,21 +634,30 @@ export type deleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteRespons
 export type deleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteResponse = (deleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteResponseSuccess | deleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteResponseError)
 
 export const getDeleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteUrl = (gameId: string,
-    checkpointId: string,) => {
+    checkpointId: string,
+    params?: DeleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/v1/games/${gameId}/checkpoints/${checkpointId}`
+  return stringifiedParams.length > 0 ? `/api/v1/games/${gameId}/checkpoints/${checkpointId}?${stringifiedParams}` : `/api/v1/games/${gameId}/checkpoints/${checkpointId}`
 }
 
 /**
  * @summary Delete Checkpoint
  */
 export const deleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDelete = async (gameId: string,
-    checkpointId: string, options?: Parameters<typeof customInstance>[1]): Promise<deleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteResponse> => {
+    checkpointId: string,
+    params?: DeleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteParams, options?: Parameters<typeof customInstance>[1]): Promise<deleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteResponse> => {
 
-  return customInstance<deleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteResponse>(getDeleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteUrl(gameId,checkpointId),
+  return customInstance<deleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteResponse>(getDeleteCheckpointApiV1GamesGameIdCheckpointsCheckpointIdDeleteUrl(gameId,checkpointId,params),
   {
     ...options,
     method: 'DELETE'
@@ -691,7 +712,7 @@ export const listTasksApiV1CheckpointsCheckpointIdTasksGet = async (checkpointId
 
 
 export type createTaskApiV1CheckpointsCheckpointIdTasksPostResponse201 = {
-  data: CheckpointTaskSchema
+  data: CheckpointTaskMutationResponse
   status: 201
 }
 
@@ -735,7 +756,7 @@ export const createTaskApiV1CheckpointsCheckpointIdTasksPost = async (checkpoint
 
 
 export type updateTaskApiV1CheckpointsCheckpointIdTasksTaskIdPatchResponse200 = {
-  data: CheckpointTaskSchema
+  data: CheckpointTaskMutationResponse
   status: 200
 }
 
@@ -780,6 +801,11 @@ export const updateTaskApiV1CheckpointsCheckpointIdTasksTaskIdPatch = async (che
 
 
 
+export type deleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteResponse200 = {
+  data: CheckpointTaskDeleteResponse
+  status: 200
+}
+
 export type deleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteResponse204 = {
   data: void
   status: 204
@@ -790,7 +816,7 @@ export type deleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteResponse422 =
   status: 422
 }
 
-export type deleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteResponseSuccess = (deleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteResponse204) & {
+export type deleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteResponseSuccess = (deleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteResponse200 | deleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteResponse204) & {
   headers: Headers;
 };
 export type deleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteResponseError = (deleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteResponse422) & {
@@ -800,21 +826,30 @@ export type deleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteResponseError
 export type deleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteResponse = (deleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteResponseSuccess | deleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteResponseError)
 
 export const getDeleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteUrl = (checkpointId: string,
-    taskId: string,) => {
+    taskId: string,
+    params?: DeleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/v1/checkpoints/${checkpointId}/tasks/${taskId}`
+  return stringifiedParams.length > 0 ? `/api/v1/checkpoints/${checkpointId}/tasks/${taskId}?${stringifiedParams}` : `/api/v1/checkpoints/${checkpointId}/tasks/${taskId}`
 }
 
 /**
  * @summary Delete Task
  */
 export const deleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDelete = async (checkpointId: string,
-    taskId: string, options?: Parameters<typeof customInstance>[1]): Promise<deleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteResponse> => {
+    taskId: string,
+    params?: DeleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteParams, options?: Parameters<typeof customInstance>[1]): Promise<deleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteResponse> => {
 
-  return customInstance<deleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteResponse>(getDeleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteUrl(checkpointId,taskId),
+  return customInstance<deleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteResponse>(getDeleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDeleteUrl(checkpointId,taskId,params),
   {
     ...options,
     method: 'DELETE'
@@ -826,7 +861,7 @@ export const deleteTaskApiV1CheckpointsCheckpointIdTasksTaskIdDelete = async (ch
 
 
 export type reorderTasksApiV1CheckpointsCheckpointIdTasksOrderPutResponse200 = {
-  data: CheckpointTaskListResponse
+  data: CheckpointTaskListMutationResponse
   status: 200
 }
 

@@ -8,6 +8,7 @@ import {
   updateCheckpoint,
 } from '../api/checkpoints';
 import { HttpError } from '../api/client';
+import { getGame } from '../api/games';
 import { Button } from '../components/Button';
 import { CheckpointMap } from '../components/CheckpointMap';
 import { CheckpointTasksPanel } from '../components/CheckpointTasksPanel';
@@ -36,6 +37,7 @@ import {
   CHECKPOINT_FIELDS,
 } from '@/lib/checkpointCopy';
 import { confirmByLabel, revealAsLabel } from '@/lib/labels';
+import { FORK_EDIT_DESCRIPTION, FORK_EDIT_TITLE } from '@/lib/forkCopy';
 import { UnsavedChangesDialog } from '@/lib/useUnsavedChanges';
 
 /** Środek mapy dla nowego punktu (Płock). */
@@ -67,8 +69,10 @@ export function CheckpointFormPage() {
   const [deleting, setDeleting] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
-  const [locked, setLocked] = useState(false);
-  const [archived, setArchived] = useState(false);
+  const [forkOpen, setForkOpen] = useState(false);
+  const [deleteForkOpen, setDeleteForkOpen] = useState(false);
+  const [hasPlayHistory, setHasPlayHistory] = useState(false);
+  const [gameArchived, setGameArchived] = useState(false);
   const [savedMessage, setSavedMessage] = useState('');
   const [taskEditorOpen, setTaskEditorOpen] = useState(false);
   const [baseline, setBaseline] = useState<string | null>(isNew ? JSON.stringify(['', '', '', '', '', 'gps', 'route', String(DEFAULT_LAT), String(DEFAULT_LNG), String(DEFAULT_RADIUS)]) : null);
@@ -107,9 +111,24 @@ export function CheckpointFormPage() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (!gameId) return;
+    void getGame(gameId)
+      .then((game) => {
+        setHasPlayHistory(Boolean(game.has_play_history));
+        setGameArchived(game.status === 'archived');
+      })
+      .catch(() => {
+        setHasPlayHistory(false);
+        setGameArchived(false);
+      });
+  }, [gameId]);
+
   const previewMask = maskPreview(placeName, letterMask);
   const mapLat = lat.trim() && Number.isFinite(Number(lat)) ? Math.max(-90, Math.min(90, Number(lat))) : DEFAULT_LAT;
   const mapLng = lng.trim() && Number.isFinite(Number(lng)) ? Math.max(-180, Math.min(180, Number(lng))) : DEFAULT_LNG;
+
+  const locked = gameArchived;
 
   function requestSave(event: FormEvent) {
     event.preventDefault();
@@ -118,13 +137,24 @@ export function CheckpointFormPage() {
     setSaveOpen(true);
   }
 
-  async function handleSave() {
+  function proceedAfterSaveConfirm() {
+    setSaveOpen(false);
+    if (hasPlayHistory) {
+      setForkOpen(true);
+      return;
+    }
+    void handleSave(false);
+  }
+
+  async function handleSave(forkIfPlayed: boolean) {
     if (!gameId) {
       setSaveOpen(false);
+      setForkOpen(false);
       return;
     }
     if (saving || deleting || locked) {
       setSaveOpen(false);
+      setForkOpen(false);
       return;
     }
     setSaveError(null);
@@ -141,52 +171,78 @@ export function CheckpointFormPage() {
       lat: Number(lat),
       lng: Number(lng),
       radius_m: Number(radiusM),
+      fork_if_played: forkIfPlayed,
     };
 
     try {
       if (isNew) {
         const created = await createCheckpoint(gameId, body);
-        navigate(`/games/${gameId}/editor/checkpoints/${created.id}`, {
+        const targetGameId = created.gameId;
+        const targetCheckpointId = created.checkpoint.id;
+        navigate(`/games/${targetGameId}/editor/checkpoints/${targetCheckpointId}`, {
           replace: true,
         });
       } else if (checkpointId) {
-        await updateCheckpoint(gameId, checkpointId, body);
-        setSavedMessage('Punkt został zapisany.');
-        setBaseline(currentSnapshot);
+        const updated = await updateCheckpoint(gameId, checkpointId, body);
+        setSavedMessage(
+          updated.forked
+            ? 'Utworzono kopię gry. Oryginał trafił do archiwum.'
+            : 'Punkt został zapisany.',
+        );
+        const cp = updated.checkpoint;
+        setBaseline(JSON.stringify([cp.place_name, cp.clue_text, cp.story_text, cp.extra_clue_text, cp.letter_mask, cp.confirm_by, cp.reveal_as, String(cp.lat), String(cp.lng), String(cp.radius_m)]));
+        if (updated.forked) {
+          navigate(`/games/${updated.gameId}/editor/checkpoints/${updated.checkpoint.id}`, {
+            replace: true,
+          });
+        }
       }
     } catch (err) {
-      if (err instanceof HttpError && (err.code === 'lobby_active' || err.code === 'game_archived')) {
-        setLocked(true);
-        setArchived(err.code === 'game_archived');
-        setSaveError(err.message);
-      } else if (err instanceof HttpError && err.details?.length) {
+      if (err instanceof HttpError && err.code === 'game_archived') {
+        setGameArchived(true);
+      }
+      if (err instanceof HttpError && err.details?.length) {
         setSaveError(err.details.map((d) => d.message).join(' '));
       } else {
         setSaveError(
-          err instanceof Error ? err.message : 'Nie udało się zapisać punktu.',
+          err instanceof HttpError ? err.message : err instanceof Error ? err.message : 'Nie udało się zapisać punktu.',
         );
       }
     } finally {
       setSaving(false);
       setSaveOpen(false);
+      setForkOpen(false);
     }
   }
 
-  async function handleDelete() {
+  function proceedAfterDeleteConfirm() {
+    setDeleteOpen(false);
+    if (hasPlayHistory) {
+      setDeleteForkOpen(true);
+      return;
+    }
+    void handleDelete(false);
+  }
+
+  async function handleDelete(forkIfPlayed: boolean) {
     if (!gameId || isNew || !checkpointId) {
       return;
     }
     setDeleting(true);
     setSaveError(null);
     try {
-      await deleteCheckpoint(gameId, checkpointId);
+      const result = await deleteCheckpoint(gameId, checkpointId, forkIfPlayed);
       setDeleteOpen(false);
-      navigate(`/games/${gameId}/editor`);
+      setDeleteForkOpen(false);
+      const targetGameId = result.forked && result.gameId ? result.gameId : gameId;
+      navigate(`/games/${targetGameId}/editor`);
     } catch (err) {
       setSaveError(
         err instanceof HttpError ? err.message : 'Nie udało się usunąć punktu.',
       );
-      if (err instanceof HttpError && (err.code === 'lobby_active' || err.code === 'game_archived')) { setLocked(true); setArchived(err.code === 'game_archived'); }
+      if (err instanceof HttpError && err.code === 'game_archived') {
+        setGameArchived(true);
+      }
     } finally {
       setDeleting(false);
     }
@@ -218,7 +274,8 @@ export function CheckpointFormPage() {
       </header>
       {savedMessage ? <p role="status" className="m-0">{savedMessage}</p> : null}
       {dirty ? <p role="status" className="m-0 border-l-2 border-tomato pl-3">Masz niezapisane zmiany w punkcie.</p> : null}
-      {locked ? <Alert>{archived ? 'Treść tego punktu jest zachowana dla historii rozgrywki i nie może być zmieniona.' : 'Gra ma aktywne lobby — edycja punktu jest zablokowana.'} <Link to={`/games/${gameId}/editor`}>Wróć do kreatora, aby utworzyć kopię gry.</Link></Alert> : null}
+      {gameArchived ? <Alert>Gra jest w archiwum i nie podlega edycji. Otwórz kopię utworzoną przy ostatniej zmianie albo użyj „Utwórz kopię gry” w <Link to={`/games/${gameId}/editor`}>kreatorze</Link>.</Alert> : null}
+      {!gameArchived && hasPlayHistory ? <Alert>Ta gra ma historię rozgrywki. Przy zapisie zmian poprosimy o potwierdzenie — oryginał trafi do archiwum, a edycja będzie w nowej kopii.</Alert> : null}
 
       <form
         onSubmit={requestSave}
@@ -410,7 +467,16 @@ export function CheckpointFormPage() {
       </form>
 
       {!isNew && checkpointId ? (
-        <CheckpointTasksPanel key={checkpointId} checkpointId={checkpointId} onEditingChange={setTaskEditorOpen} />
+        <CheckpointTasksPanel
+          key={checkpointId}
+          checkpointId={checkpointId}
+          hasPlayHistory={hasPlayHistory}
+          gameArchived={gameArchived}
+          onForkNavigate={(nextGameId, nextCheckpointId) => {
+            navigate(`/games/${nextGameId}/editor/checkpoints/${nextCheckpointId}`, { replace: true });
+          }}
+          onEditingChange={setTaskEditorOpen}
+        />
       ) : (
         <p className="m-0 text-forest-muted">
           Zadania dodasz po pierwszym zapisaniu punktu.
@@ -426,7 +492,18 @@ export function CheckpointFormPage() {
         tone="primary"
         busy={saving}
         error={saveError}
-        onConfirm={() => void handleSave()}
+        onConfirm={proceedAfterSaveConfirm}
+      />
+      <ConfirmDialog
+        open={forkOpen}
+        onOpenChange={setForkOpen}
+        title={FORK_EDIT_TITLE}
+        description={FORK_EDIT_DESCRIPTION}
+        confirmLabel="Zapisz w kopii"
+        tone="primary"
+        busy={saving}
+        error={saveError}
+        onConfirm={() => void handleSave(true)}
       />
       <ConfirmDialog
         open={deleteOpen}
@@ -436,7 +513,18 @@ export function CheckpointFormPage() {
         confirmLabel="Usuń punkt"
         busy={deleting}
         error={saveError}
-        onConfirm={() => void handleDelete()}
+        onConfirm={proceedAfterDeleteConfirm}
+      />
+      <ConfirmDialog
+        open={deleteForkOpen}
+        onOpenChange={setDeleteForkOpen}
+        title={FORK_EDIT_TITLE}
+        description={FORK_EDIT_DESCRIPTION}
+        confirmLabel="Usuń w kopii"
+        tone="primary"
+        busy={deleting}
+        error={saveError}
+        onConfirm={() => void handleDelete(true)}
       />
       <UnsavedChangesDialog dirty={(dirty || taskEditorOpen) && !saving && !deleting} />
     </div>

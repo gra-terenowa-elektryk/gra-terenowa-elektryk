@@ -12,4 +12,5 @@ export interface GameUpdate {
   welcome_text?: string | null;
   rules_text?: string | null;
   scoring?: ScoringSchema | null;
+  fork_if_played?: boolean;
 }

@@ -6,13 +6,15 @@ from app.deps import require_admin
 from app.models import Checkpoint, Game
 from app.schemas import (
     CheckpointCreate,
+    CheckpointDeleteResponse,
     CheckpointListResponse,
+    CheckpointMutationResponse,
     CheckpointSchema,
     CheckpointUpdate,
 )
 from app.services.checkpoints import assign_sort_order, compact_sort_orders, next_sort_order
+from app.services.content_edit import map_checkpoint_id, resolve_edit_context
 from app.services.game_detail import checkpoint_to_schema
-from app.services.lobby_guard import raise_if_lobby_active
 from app.services.transactions import AtomicRoute
 
 router = APIRouter(prefix="/games", tags=["checkpoints"], route_class=AtomicRoute)
@@ -67,7 +69,7 @@ async def list_checkpoints(
 
 @router.post(
     "/{game_id}/checkpoints",
-    response_model=CheckpointSchema,
+    response_model=CheckpointMutationResponse,
     status_code=status.HTTP_201_CREATED,
 )
 async def create_checkpoint(
@@ -75,17 +77,18 @@ async def create_checkpoint(
     body: CheckpointCreate,
     response: Response,
     _: None = Depends(require_admin),
-) -> CheckpointSchema:
-    await _get_game_or_404(game_id)
-    await raise_if_lobby_active(game_id)
+) -> CheckpointMutationResponse:
+    game = await _get_game_or_404(game_id)
+    ctx = await resolve_edit_context(game, fork_if_played=body.fork_if_played)
+    target_game_id = ctx.game.id
 
     sort_order = body.sort_order
     if sort_order is None:
-        sort_order = await next_sort_order(game_id)
-    await assign_sort_order(game_id, sort_order)
+        sort_order = await next_sort_order(target_game_id)
+    await assign_sort_order(target_game_id, sort_order)
 
     cp = await Checkpoint.create(
-        game_id=game_id,
+        game_id=target_game_id,
         sort_order=sort_order,
         place_name=body.place_name.strip(),
         clue_text=body.clue_text,
@@ -98,8 +101,14 @@ async def create_checkpoint(
         lng=body.lng,
         radius_m=body.radius_m,
     )
-    response.headers["Location"] = f"/api/v1/games/{game_id}/checkpoints/{cp.id}"
-    return await checkpoint_to_schema(cp)
+    response.headers["Location"] = (
+        f"/api/v1/games/{target_game_id}/checkpoints/{cp.id}"
+    )
+    return CheckpointMutationResponse(
+        game_id=target_game_id,
+        forked=ctx.forked,
+        checkpoint=await checkpoint_to_schema(cp),
+    )
 
 
 @router.get(
@@ -117,16 +126,18 @@ async def get_checkpoint(
 
 @router.patch(
     "/{game_id}/checkpoints/{checkpoint_id}",
-    response_model=CheckpointSchema,
+    response_model=CheckpointMutationResponse,
 )
 async def update_checkpoint(
     game_id: UUID,
     checkpoint_id: UUID,
     body: CheckpointUpdate,
     _: None = Depends(require_admin),
-) -> CheckpointSchema:
-    await raise_if_lobby_active(game_id)
-    cp = await _get_checkpoint_or_404(game_id, checkpoint_id)
+) -> CheckpointMutationResponse:
+    game = await _get_game_or_404(game_id)
+    ctx = await resolve_edit_context(game, fork_if_played=body.fork_if_played)
+    target_cp_id = map_checkpoint_id(ctx, checkpoint_id)
+    cp = await _get_checkpoint_or_404(ctx.game.id, target_cp_id)
 
     if body.place_name is not None:
         cp.place_name = body.place_name.strip()
@@ -149,30 +160,46 @@ async def update_checkpoint(
     if body.radius_m is not None:
         cp.radius_m = body.radius_m
     if body.sort_order is not None:
-        await assign_sort_order(game_id, body.sort_order, cp)
+        await assign_sort_order(ctx.game.id, body.sort_order, cp)
         cp.sort_order = body.sort_order
 
     await cp.save()
-    return await checkpoint_to_schema(cp)
+    return CheckpointMutationResponse(
+        game_id=ctx.game.id,
+        forked=ctx.forked,
+        checkpoint=await checkpoint_to_schema(cp),
+    )
 
 
 @router.delete(
     "/{game_id}/checkpoints/{checkpoint_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=None,
+    responses={
+        status.HTTP_204_NO_CONTENT: {"description": "Punkt usunięty bez forku."},
+        status.HTTP_200_OK: {
+            "description": "Punkt usunięty po forku.",
+            "model": CheckpointDeleteResponse,
+        },
+    },
 )
 async def delete_checkpoint(
     game_id: UUID,
     checkpoint_id: UUID,
+    fork_if_played: bool = False,
     _: None = Depends(require_admin),
-) -> Response:
-    await raise_if_lobby_active(game_id)
-    cp = await _get_checkpoint_or_404(game_id, checkpoint_id)
+) -> Response | CheckpointDeleteResponse:
     game = await _get_game_or_404(game_id)
-    if game.status == "published" and await Checkpoint.filter(game_id=game_id).count() <= 1:
+    ctx = await resolve_edit_context(game, fork_if_played=fork_if_played)
+    target_cp_id = map_checkpoint_id(ctx, checkpoint_id)
+    cp = await _get_checkpoint_or_404(ctx.game.id, target_cp_id)
+
+    if ctx.game.status == "published" and await Checkpoint.filter(game_id=ctx.game.id).count() <= 1:
         raise HTTPException(
             status_code=409,
             detail={"error": {"code": "last_checkpoint", "message": "Opublikowana gra wymaga przynajmniej jednego punktu."}},
         )
     await cp.delete()
-    await compact_sort_orders(game_id)
+    await compact_sort_orders(ctx.game.id)
+    if ctx.forked:
+        return CheckpointDeleteResponse(game_id=ctx.game.id, forked=True)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

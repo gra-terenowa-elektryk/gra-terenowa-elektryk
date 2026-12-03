@@ -68,12 +68,13 @@ def main() -> int:
              "Trening ukończony. Zapiszcie, co było proste, a co warto wyjaśnić przed grą w terenie."),
         ]
         for index, (name, clue, prompt, task_type, config, story) in enumerate(tasks, 1):
-            checkpoint = call("POST", f"/games/{game['id']}/checkpoints", {
+            checkpoint_body = call("POST", f"/games/{game['id']}/checkpoints", {
                 "place_name": name, "clue_text": clue, "story_text": story,
                 "extra_clue_text": "Wpiszcie nazwę stacji podaną we wskazówce.",
                 "confirm_by": "name", "reveal_as": "name",
                 "lat": 0, "lng": 0, "radius_m": 50, "sort_order": index,
             })
+            checkpoint = checkpoint_body.get("checkpoint", checkpoint_body)
             call("POST", f"/checkpoints/{checkpoint['id']}/tasks", {
                 "prompt": prompt, "task_type": task_type, "task_config": config,
             })

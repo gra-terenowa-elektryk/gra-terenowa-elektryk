@@ -127,7 +127,7 @@ Konfigurację Caddy sprawdzono natywnym walidatorem 2.11.9. Globalny filtr logó
 
 Przed wydarzeniem i po nim wykonuj kopię bazy **wraz ze zdjęciami**. Najprostszy spójny wariant to zatrzymanie API na czas kopiowania wolumenu. Przy kopii działającego SQLite używaj mechanizmu backupu SQLite, zamiast kopiowania samego pliku bazy z pominięciem WAL. Przećwicz odtworzenie kopii na oddzielnej instalacji przed grą.
 
-Po rozpoczęciu dowolnej trasy treść i punktacja gry zostają zamrożone, także po zakończeniu i wykluczeniu drużyn. Do kolejnego wydarzenia wybierz **Utwórz kopię gry** w kreatorze: nowy szkic zachowuje miejsca/zadania, ale otrzymuje nowe identyfikatory i nie zawiera wcześniejszych uczestników ani wyników. Nie kasuj danych przed pobraniem raportu i rozliczeniem oczekujących zdjęć/synchronizacji offline. Przechowywanie, dostęp i termin usunięcia materiałów uczestników ustala organizator. Aplikacja nie zastępuje ewidencji zgód, listy obecności ani dokumentacji projektu.
+Po rozpoczęciu dowolnej trasy bez potwierdzenia forku treść nie zmienia się na oryginale (`409 game_archived`). Przy zapisie zmian panel pyta o potwierdzenie: oryginał trafia do **Archiwum** na liście gier, a edytowalna kopia powstaje jako nowy szkic. **Utwórz kopię gry** w kreatorze nadal działa bez archiwizacji. Nie kasuj danych przed pobraniem raportu i rozliczeniem oczekujących zdjęć/synchronizacji offline. Przechowywanie, dostęp i termin usunięcia materiałów uczestników ustala organizator. Aplikacja nie zastępuje ewidencji zgód, listy obecności ani dokumentacji projektu.
 
 ## Pełna kontrola przed wydarzeniem
 

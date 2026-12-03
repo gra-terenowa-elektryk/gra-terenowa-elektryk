@@ -7,12 +7,14 @@ import {
   updateGameApiV1GamesGameIdPatch,
 } from './generated/endpoints';
 import type { ListGamesApiV1GamesGetParams } from './model';
+import type { GameMutationResponse } from './model';
 import type {
   Game,
   GameCreateBody,
   GameDetail,
   GameListResponse,
   GameMetadataUpdate,
+  GameMutationResult,
   GameScoringUpdate,
 } from './types';
 import { unwrapOrval } from './unwrapOrval';
@@ -35,18 +37,34 @@ export async function getGame(gameId: string): Promise<GameDetail> {
   return unwrapOrval<GameDetail>(await getGameApiV1GamesGameIdGet(gameId));
 }
 
+function toGameMutation(body: GameMutationResponse): GameMutationResult {
+  return {
+    gameId: body.game_id,
+    forked: body.forked,
+    game: body.game,
+  };
+}
+
 export async function updateGameMetadata(
   gameId: string,
-  body: GameMetadataUpdate,
-): Promise<Game> {
-  return unwrapOrval<Game>(await updateGameApiV1GamesGameIdPatch(gameId, body));
+  body: GameMetadataUpdate & { fork_if_played?: boolean },
+): Promise<GameMutationResult> {
+  return toGameMutation(
+    unwrapOrval<GameMutationResponse>(
+      await updateGameApiV1GamesGameIdPatch(gameId, body),
+    ),
+  );
 }
 
 export async function updateGameScoring(
   gameId: string,
-  body: GameScoringUpdate,
-): Promise<Game> {
-  return unwrapOrval<Game>(await updateGameApiV1GamesGameIdPatch(gameId, body));
+  body: GameScoringUpdate & { fork_if_played?: boolean },
+): Promise<GameMutationResult> {
+  return toGameMutation(
+    unwrapOrval<GameMutationResponse>(
+      await updateGameApiV1GamesGameIdPatch(gameId, body),
+    ),
+  );
 }
 
 export async function publishGame(gameId: string): Promise<Game> {

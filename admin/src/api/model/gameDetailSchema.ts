@@ -19,5 +19,6 @@ export interface GameDetailSchema {
   welcome_text: string;
   rules_text: string;
   scoring: GameDetailSchemaScoring;
+  has_play_history?: boolean;
   checkpoints: CheckpointSchema[];
 }

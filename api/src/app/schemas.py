@@ -33,7 +33,7 @@ class GameCreate(BaseModel):
 class GameListItem(BaseModel):
     id: UUID
     title: str
-    status: Literal["draft", "published"]
+    status: Literal["draft", "published", "archived"]
     checkpoint_count: int
     created_at: datetime
     updated_at: datetime
@@ -45,6 +45,7 @@ class GameUpdate(BaseModel):
     welcome_text: str | None = Field(default=None, max_length=8000)
     rules_text: str | None = Field(default=None, max_length=8000)
     scoring: ScoringSchema | None = None
+    fork_if_played: bool = False
 
     @field_validator("title")
     @classmethod
@@ -59,6 +60,13 @@ class GameSchema(GameListItem):
     welcome_text: str
     rules_text: str
     scoring: dict[str, Any]
+    has_play_history: bool = False
+
+
+class GameMutationResponse(BaseModel):
+    game_id: UUID
+    forked: bool
+    game: GameSchema
 
 
 class CheckpointTaskSchema(BaseModel):
@@ -109,6 +117,7 @@ class CheckpointCreate(BaseModel):
     lng: float = Field(ge=-180, le=180)
     radius_m: int = Field(ge=1, le=5000)
     sort_order: int | None = Field(default=None, ge=1)
+    fork_if_played: bool = False
 
     @field_validator("place_name", "clue_text")
     @classmethod
@@ -123,6 +132,7 @@ class CheckpointTaskCreate(BaseModel):
     task_type: str = Field(min_length=1, max_length=32)
     task_config: dict[str, Any]
     order: int | None = Field(default=None, ge=1)
+    fork_if_played: bool = False
 
     @field_validator("prompt")
     @classmethod
@@ -137,6 +147,7 @@ class CheckpointTaskUpdate(BaseModel):
     task_type: str | None = Field(default=None, min_length=1, max_length=32)
     task_config: dict[str, Any] | None = None
     order: int | None = Field(default=None, ge=1)
+    fork_if_played: bool = False
 
     @field_validator("prompt")
     @classmethod
@@ -148,6 +159,38 @@ class CheckpointTaskUpdate(BaseModel):
 
 class TaskOrderUpdate(BaseModel):
     task_ids: list[UUID] = Field(min_length=1)
+    fork_if_played: bool = False
+
+
+class CheckpointMutationResponse(BaseModel):
+    game_id: UUID
+    forked: bool
+    checkpoint: CheckpointSchema
+
+
+class CheckpointDeleteResponse(BaseModel):
+    game_id: UUID
+    forked: bool
+
+
+class CheckpointTaskMutationResponse(BaseModel):
+    game_id: UUID
+    forked: bool
+    checkpoint_id: UUID
+    task: CheckpointTaskSchema
+
+
+class CheckpointTaskListMutationResponse(BaseModel):
+    game_id: UUID
+    forked: bool
+    checkpoint_id: UUID
+    data: list[CheckpointTaskSchema]
+
+
+class CheckpointTaskDeleteResponse(BaseModel):
+    game_id: UUID
+    forked: bool
+    checkpoint_id: UUID
 
 
 class CheckpointTaskListResponse(BaseModel):
@@ -166,6 +209,7 @@ class CheckpointUpdate(BaseModel):
     lng: float | None = Field(default=None, ge=-180, le=180)
     radius_m: int | None = Field(default=None, ge=1, le=5000)
     sort_order: int | None = Field(default=None, ge=1)
+    fork_if_played: bool = False
 
     @field_validator("place_name", "clue_text")
     @classmethod

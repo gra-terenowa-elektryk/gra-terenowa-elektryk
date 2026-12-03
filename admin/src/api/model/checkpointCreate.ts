@@ -42,4 +42,5 @@ export interface CheckpointCreate {
      */
   radius_m: number;
   sort_order?: number | null;
+  fork_if_played?: boolean;
 }

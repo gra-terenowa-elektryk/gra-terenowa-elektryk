@@ -10,7 +10,7 @@ Wywołania poniżej są tymi z [02-api-rest.md](02-api-rest.md).
 
 ## Lista gier
 
-- Wejście: `GET /games` z filtrem `status` i szukaniem `q`.
+- Wejście: `GET /games` z filtrem `status` (`draft`, `published`, `archived`) i szukaniem `q`. Domyślna lista pomija gry w archiwum.
 - Nowy rekord: formularz tytułu i opisu, `POST /games`, przejście do kreatora.
 - Wiersz prowadzi do kreatora albo do lobby tej gry (`GET /games/{id}/lobbies`).
 
@@ -41,7 +41,7 @@ Zadania punktu, lista po `order`:
 - zmiana kolejności woła `PUT .../tasks/order`,
 - usunięcie ostatniego zadania opublikowanej gry pokazuje `409 last_task`.
 
-Publikacja: `POST .../publish`. Błąd `409 game_not_publishable` pokazuje `details` (który punkt, które pole). Cofnięcie: `POST .../revert-to-draft`. `409 game_archived` po rozpoczętej trasie drużyny.
+Publikacja: `POST .../publish`. Błąd `409 game_not_publishable` pokazuje `details` (który punkt, które pole). Cofnięcie: `POST .../revert-to-draft`. Gdy `has_play_history`, zapis treści wymaga potwierdzenia i `fork_if_played: true` — API archiwizuje oryginał (`status=archived`), tworzy szkic i stosuje zmianę w kopii. Ręczne **Utwórz kopię gry** nie archiwizuje oryginału.
 
 Widok admina pokazuje poprawne odpowiedzi. To nie jest widok drużyny.
 

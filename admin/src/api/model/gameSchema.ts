@@ -18,4 +18,5 @@ export interface GameSchema {
   welcome_text: string;
   rules_text: string;
   scoring: GameSchemaScoring;
+  has_play_history?: boolean;
 }

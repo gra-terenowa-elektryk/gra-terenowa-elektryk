@@ -11,4 +11,5 @@ export type GameDetailSchemaStatus = typeof GameDetailSchemaStatus[keyof typeof 
 export const GameDetailSchemaStatus = {
   draft: 'draft',
   published: 'published',
+  archived: 'archived',
 } as const;

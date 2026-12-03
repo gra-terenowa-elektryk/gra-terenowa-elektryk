@@ -88,7 +88,8 @@ def main() -> int:
                     "reveal_as": "route",
                 }
             )
-            checkpoint = call("POST", f"/games/{game['id']}/checkpoints", checkpoint_body)
+            checkpoint_body = call("POST", f"/games/{game['id']}/checkpoints", checkpoint_body)
+            checkpoint = checkpoint_body.get("checkpoint", checkpoint_body)
             for task in point["tasks"]:
                 call("POST", f"/checkpoints/{checkpoint['id']}/tasks", task)
 

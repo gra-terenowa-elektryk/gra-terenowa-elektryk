@@ -1137,6 +1137,62 @@
             }
           }
         }
+      },
+      "patch": {
+        "tags": [
+          "lobbies"
+        ],
+        "summary": "Update Lobby Points",
+        "operationId": "update_lobby_points_api_v1_lobbies__lobby_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lobby_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Lobby Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LobbyPointsUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LobbyDetailSchema"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/lobbies/{lobby_id}/start": {
@@ -4004,6 +4060,17 @@
             ],
             "title": "Status"
           },
+          "points_to_visit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points To Visit"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -4044,6 +4111,10 @@
           "finished_team_count": {
             "type": "integer",
             "title": "Finished Team Count"
+          },
+          "checkpoint_count": {
+            "type": "integer",
+            "title": "Checkpoint Count"
           }
         },
         "type": "object",
@@ -4057,7 +4128,8 @@
           "finished_at",
           "team_count",
           "active_team_count",
-          "finished_team_count"
+          "finished_team_count",
+          "checkpoint_count"
         ],
         "title": "LobbyDetailSchema"
       },
@@ -4085,6 +4157,17 @@
               "finished"
             ],
             "title": "Status"
+          },
+          "points_to_visit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points To Visit"
           },
           "created_at": {
             "type": "string",
@@ -4149,6 +4232,20 @@
         ],
         "title": "LobbyListResponse"
       },
+      "LobbyPointsUpdate": {
+        "properties": {
+          "points_to_visit": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Points To Visit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "points_to_visit"
+        ],
+        "title": "LobbyPointsUpdate"
+      },
       "LobbyReport": {
         "properties": {
           "generated_at": {
@@ -4206,6 +4303,20 @@
           "note": {
             "type": "string",
             "title": "Note"
+          },
+          "team_details": {
+            "items": {
+              "$ref": "#/components/schemas/ReportTeamDetail"
+            },
+            "type": "array",
+            "title": "Team Details"
+          },
+          "submission_details": {
+            "items": {
+              "$ref": "#/components/schemas/ReportSubmissionDetail"
+            },
+            "type": "array",
+            "title": "Submission Details"
           }
         },
         "type": "object",
@@ -4219,7 +4330,9 @@
           "checkpoint_count",
           "teams",
           "activity",
-          "note"
+          "note",
+          "team_details",
+          "submission_details"
         ],
         "title": "LobbyReport"
       },
@@ -4247,6 +4360,17 @@
               "finished"
             ],
             "title": "Status"
+          },
+          "points_to_visit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points To Visit"
           },
           "created_at": {
             "type": "string",
@@ -4405,6 +4529,176 @@
         ],
         "title": "ReportActivity"
       },
+      "ReportSubmissionDetail": {
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Team Id"
+          },
+          "team_name": {
+            "type": "string",
+            "title": "Team Name"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "checkpoint_name": {
+            "type": "string",
+            "title": "Checkpoint Name"
+          },
+          "task_prompt": {
+            "type": "string",
+            "title": "Task Prompt"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "verification_status": {
+            "type": "string",
+            "title": "Verification Status"
+          },
+          "points_awarded": {
+            "type": "integer",
+            "title": "Points Awarded"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Submitted At"
+          },
+          "review_note": {
+            "type": "string",
+            "title": "Review Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "team_id",
+          "team_name",
+          "kind",
+          "checkpoint_name",
+          "task_prompt",
+          "answer",
+          "verification_status",
+          "points_awarded",
+          "submitted_at",
+          "review_note"
+        ],
+        "title": "ReportSubmissionDetail"
+      },
+      "ReportTeamDetail": {
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Team Id"
+          },
+          "team_name": {
+            "type": "string",
+            "title": "Team Name"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "play_status": {
+            "type": "string",
+            "title": "Play Status"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "closed_steps": {
+            "type": "integer",
+            "title": "Closed Steps"
+          },
+          "points_to_visit": {
+            "type": "integer",
+            "title": "Points To Visit"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "joined_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Joined At"
+          },
+          "last_synced_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Synced At"
+          },
+          "discovered_steps": {
+            "type": "integer",
+            "title": "Discovered Steps"
+          },
+          "skipped_steps": {
+            "type": "integer",
+            "title": "Skipped Steps"
+          },
+          "clues_used": {
+            "type": "integer",
+            "title": "Clues Used"
+          },
+          "task_submissions": {
+            "type": "integer",
+            "title": "Task Submissions"
+          },
+          "accepted_tasks": {
+            "type": "integer",
+            "title": "Accepted Tasks"
+          },
+          "rejected_tasks": {
+            "type": "integer",
+            "title": "Rejected Tasks"
+          },
+          "pending_photos": {
+            "type": "integer",
+            "title": "Pending Photos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "team_id",
+          "team_name",
+          "status",
+          "play_status",
+          "score",
+          "closed_steps",
+          "points_to_visit",
+          "place",
+          "joined_at",
+          "last_synced_at",
+          "discovered_steps",
+          "skipped_steps",
+          "clues_used",
+          "task_submissions",
+          "accepted_tasks",
+          "rejected_tasks",
+          "pending_photos"
+        ],
+        "title": "ReportTeamDetail"
+      },
       "ReportTeams": {
         "properties": {
           "registered": {
@@ -4418,23 +4712,13 @@
           "finished": {
             "type": "integer",
             "title": "Finished"
-          },
-          "resident": {
-            "type": "integer",
-            "title": "Resident"
-          },
-          "visitor": {
-            "type": "integer",
-            "title": "Visitor"
           }
         },
         "type": "object",
         "required": [
           "registered",
           "active",
-          "finished",
-          "resident",
-          "visitor"
+          "finished"
         ],
         "title": "ReportTeams"
       },
@@ -5019,7 +5303,7 @@
               }
             ],
             "title": "Points To Visit",
-            "description": "Opcjonalne; gdy brak — serwer ustawia na liczbę punktów gry."
+            "description": "Ignorowane. Liczbę punktów ustala organizator na lobby."
           }
         },
         "type": "object",

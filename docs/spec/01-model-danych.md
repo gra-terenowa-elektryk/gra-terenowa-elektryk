@@ -180,6 +180,7 @@ Osobne od potwierdzenia dojścia (`discover`). Zaliczenie przy `auto_complete_on
 | `created_at` | datetime | |
 | `started_at` | datetime albo null | |
 | `finished_at` | datetime albo null | |
+| `points_to_visit` | int albo null | 1…liczba punktów gry; null w starym lobby znaczy „wszystkie punkty” |
 
 Alfabet kodu: `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (bez 0, O, 1, I). Przy kolizji serwer losuje ponownie.
 
@@ -195,7 +196,7 @@ Jedno urządzenie, jedna drużyna. Osób wewnątrz drużyny model nie rozbija.
 | `lobby_id` | UUID | |
 | `team_name` | string | 2–24, unikalna w lobby bez względu na wielkość liter |
 | `origin` | enum | `resident`, `visitor` |
-| `points_to_visit` | int | 1…liczba punktów gry |
+| `points_to_visit` | int | kopia długości trasy z lobby w chwili dołączenia albo zapisu organizatora |
 | `status` | enum | `active`, `kicked`, `blocked` |
 | `play_status` | enum | `lobby`, `ready`, `playing`, `finished` |
 | `route` | JSON | lista UUID checkpointów, pusta do startu drużyny |
@@ -208,7 +209,7 @@ Jedno urządzenie, jedna drużyna. Osób wewnątrz drużyny model nie rozbija.
 
 `route` powstaje przy `POST /teams/start`: losowy podzbiór o długości `points_to_visit`, potem losowa permutacja. Zapis jest niezmienny.
 
-Zmiana `origin` i `points_to_visit` dozwolona przy `play_status` `lobby` albo `ready`.
+Drużyna nie zmienia `points_to_visit`. Organizator ustawia długość na lobby, dopóki lobby jest `waiting`; zapis kopiuje ją na drużyny jeszcze w poczekalni. `origin` drużyna może zmienić przy `play_status` `lobby` albo `ready`.
 
 ## TeamStep
 

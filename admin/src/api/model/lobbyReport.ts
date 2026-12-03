@@ -5,6 +5,8 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ReportActivity } from './reportActivity';
+import type { ReportSubmissionDetail } from './reportSubmissionDetail';
+import type { ReportTeamDetail } from './reportTeamDetail';
 import type { ReportTeams } from './reportTeams';
 
 export interface LobbyReport {
@@ -18,4 +20,6 @@ export interface LobbyReport {
   teams: ReportTeams;
   activity: ReportActivity;
   note: string;
+  team_details: ReportTeamDetail[];
+  submission_details: ReportSubmissionDetail[];
 }

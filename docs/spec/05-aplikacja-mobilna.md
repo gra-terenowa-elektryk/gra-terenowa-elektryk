@@ -24,7 +24,7 @@ Kafelki mapy są podkładem, gdy są w cache. Lista kroku, tekst i współrzędn
 
 ## Ekran dołączenia
 
-Pola: kod lobby, nazwa drużyny, przełącznik mieszkaniec (`resident`) albo spoza miasta (`visitor`), liczba punktów (`points_to_visit`).
+Pola: kod lobby i nazwa drużyny. Telefon nie wybiera pochodzenia ani liczby punktów. Nowa drużyna dołącza jako `resident`, a `points_to_visit` ustawia organizator na lobby.
 
 Kod lobby wpisuje się ręcznie albo skanuje z kodu QR. Treść QR to ten sam `join_code` co w panelu (6 znaków alfabetu z modelu). Skaner wypełnia pole kodu; dołączenie nadal zbiera nazwę, origin i liczbę punktów, potem `POST /teams/join`.
 

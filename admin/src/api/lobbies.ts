@@ -8,6 +8,7 @@ import {
   listTeamsApiV1LobbiesLobbyIdTeamsGet,
   removeTeamApiV1LobbiesLobbyIdTeamsTeamIdDelete,
   startLobbyApiV1LobbiesLobbyIdStartPost,
+  updateLobbyPointsApiV1LobbiesLobbyIdPatch,
 } from './generated/endpoints';
 import type {
   LobbyDetailSchema,
@@ -45,6 +46,17 @@ export async function createLobby(gameId: string): Promise<Lobby> {
 export async function getLobby(lobbyId: string): Promise<LobbyDetail> {
   return unwrapOrval<LobbyDetail>(
     await getLobbyApiV1LobbiesLobbyIdGet(lobbyId),
+  );
+}
+
+export async function updateLobbyPoints(
+  lobbyId: string,
+  pointsToVisit: number,
+): Promise<LobbyDetail> {
+  return unwrapOrval<LobbyDetail>(
+    await updateLobbyPointsApiV1LobbiesLobbyIdPatch(lobbyId, {
+      points_to_visit: pointsToVisit,
+    }),
   );
 }
 

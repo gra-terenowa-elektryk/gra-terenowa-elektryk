@@ -9,12 +9,14 @@ import {
   listLobbyTeams,
   removeTeam,
   startLobby,
+  updateLobbyPoints,
 } from '../api/lobbies';
 import type { LobbyDetail, TeamAdmin } from '../api/lobbies';
 import { apiFetch, apiRequest, HttpError } from '../api/client';
 import type { LeaderboardEntry, LeaderboardResponse } from '../api/model';
 import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { TextField } from '../components/TextField';
 import { connectAdminLobbySocket } from '../realtime/socket';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -68,6 +70,10 @@ export function LobbyDetailPage() {
   const [startOpen, setStartOpen] = useState(false);
   const [reportBusy, setReportBusy] = useState(false);
   const [copyStatus, setCopyStatus] = useState('');
+  const [pointsInput, setPointsInput] = useState('');
+  const [pointsDirty, setPointsDirty] = useState(false);
+  const [pointsError, setPointsError] = useState<string | null>(null);
+  const [pointsOpen, setPointsOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!lobbyId) {
@@ -99,6 +105,15 @@ export function LobbyDetailPage() {
     }, 15000);
     return () => window.clearInterval(timer);
   }, [load]);
+
+  useEffect(() => {
+    if (!lobby || pointsDirty) {
+      return;
+    }
+    setPointsInput(
+      String(lobby.points_to_visit ?? lobby.checkpoint_count),
+    );
+  }, [lobby, pointsDirty]);
 
   useEffect(() => {
     if (!lobbyId) {
@@ -147,6 +162,8 @@ export function LobbyDetailPage() {
       setPending(null);
       setFinishOpen(false);
       setStartOpen(false);
+      setPointsOpen(false);
+      setPointsDirty(false);
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Operacja nie powiodła się.');
     } finally {
@@ -215,6 +232,62 @@ export function LobbyDetailPage() {
             <Button variant="secondary" onClick={() => { if (!navigator.clipboard) { setCopyStatus('Kopiowanie wymaga HTTPS. Przepisz kod widoczny powyżej.'); return; } void navigator.clipboard.writeText(lobby.join_code).then(() => setCopyStatus('Kod skopiowany.')).catch(() => setCopyStatus('Nie udało się skopiować. Przepisz kod widoczny powyżej.')); }}>Kopiuj kod</Button>
             {copyStatus ? <p role="status" className="m-0 text-sm">{copyStatus}</p> : null}
           </div>
+        </CardContent>
+      </Card>
+
+      <Card aria-labelledby="route-length-heading">
+        <CardHeader>
+          <CardTitle id="route-length-heading">Długość trasy</CardTitle>
+          <CardDescription>
+            Każda drużyna odwiedzi tyle punktów. W grze jest{' '}
+            {lobby.checkpoint_count}.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {lobby.status === 'waiting' ? (
+            <form
+              className="flex max-w-xs flex-col gap-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const count = Number(pointsInput);
+                if (
+                  !Number.isInteger(count) ||
+                  count < 1 ||
+                  count > lobby.checkpoint_count
+                ) {
+                  setPointsError(
+                    `Wpisz liczbę od 1 do ${lobby.checkpoint_count}.`,
+                  );
+                  return;
+                }
+                setPointsError(null);
+                setError(null);
+                setPointsOpen(true);
+              }}
+            >
+              <TextField
+                name="points_to_visit"
+                type="number"
+                min={1}
+                max={lobby.checkpoint_count}
+                inputMode="numeric"
+                label="Punkty na trasie"
+                value={pointsInput}
+                error={pointsError ?? undefined}
+                onChange={(event) => {
+                  setPointsDirty(true);
+                  setPointsInput(event.target.value);
+                }}
+              />
+              <Button type="submit" variant="primary" disabled={actionBusy}>
+                Zapisz długość
+              </Button>
+            </form>
+          ) : (
+            <p className="m-0 font-mono tabular-nums">
+              {lobby.points_to_visit ?? lobby.checkpoint_count} punktów
+            </p>
+          )}
         </CardContent>
       </Card>
 
@@ -397,6 +470,21 @@ export function LobbyDetailPage() {
             }
           });
         }}
+      />
+      <ConfirmDialog
+        open={pointsOpen}
+        onOpenChange={setPointsOpen}
+        title="Zapisać długość trasy?"
+        description={`Drużyny w poczekalni dostaną trasę o długości ${pointsInput}.`}
+        confirmLabel="Zapisz"
+        tone="primary"
+        busy={actionBusy}
+        error={error}
+        onConfirm={() =>
+          void runAction(async () => {
+            await updateLobbyPoints(lobbyId, Number(pointsInput));
+          })
+        }
       />
       <ConfirmDialog open={startOpen} onOpenChange={setStartOpen} title="Uruchomić lobby?" description="Drużyny będą mogły rozpocząć trasę. Treść gry zostanie zablokowana na czas aktywnego lobby." confirmLabel="Start lobby" tone="primary" busy={actionBusy} error={error} onConfirm={() => void runAction(async () => { await startLobby(lobbyId); })} />
       <ConfirmDialog open={finishOpen} onOpenChange={setFinishOpen} title="Zakończyć lobby?" description="Nowe drużyny nie będą mogły dołączyć ani rozpocząć trasy. Drużyny grające offline nadal będą mogły przesłać swoje wyniki." confirmLabel="Zakończ lobby" busy={actionBusy} error={error} onConfirm={() => void runAction(async () => { await finishLobby(lobbyId); })} />

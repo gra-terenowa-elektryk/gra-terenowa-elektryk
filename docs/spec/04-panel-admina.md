@@ -53,6 +53,8 @@ Lista drużyn: pierwszy raz `GET /lobbies/{id}/teams`, dalej zdarzenia z [03-rea
 
 Na wierszu drużyny: nazwa, `resident` albo `visitor`, `points_to_visit`, `play_status`, `score`, `current_index`, `last_synced_at`, liczba użytych podpowiedzi na bieżącym kroku. `last_synced_at` puste znaczy, że telefon jeszcze nic nie wypchnął. Panel nie pokazuje lokalnej skrzynki urządzenia.
 
+Długość trasy (`points_to_visit`) organizator ustawia na lobby przed startem. Zapis kopiuje ją na drużyny w poczekalni. Po starcie lobby pola nie da się zmienić.
+
 Akcje wiersza:
 
 - wyrzucenie `POST .../kick`,

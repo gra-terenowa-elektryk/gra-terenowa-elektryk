@@ -119,7 +119,7 @@ Start lobby: gra `published`, lobby `waiting`, co najmniej jedna drużyna `activ
 `play_status` (rozgrywka):
 
 - `lobby` — w poczekalni, lobby jeszcze `waiting`.
-- `ready` — lobby `active`, trasa jeszcze nie wylosowana. Wolno zmienić `origin` i `points_to_visit`.
+- `ready` — lobby `active`, trasa jeszcze nie wylosowana. Długość trasy jest już ustalona przez organizatora.
 - `playing` — trasa zamrożona.
 - `finished` — `POST /teams/finish` zwrócił 200.
 
@@ -138,7 +138,7 @@ Gość (`visitor`) zaczyna krok z odsłoniętym celem. Podpowiedzi są dla niego
 
 ## Pętla drużyny
 
-1. Rejestracja online: kod lobby, nazwa, `origin` (`resident` albo `visitor`), `points_to_visit` od 1 do liczby punktów gry.
+1. Rejestracja online: kod lobby, nazwa, `origin` (`resident` albo `visitor`). `points_to_visit` pochodzi z lobby, nie z telefonu.
 2. Tekst powitalny i zasady z pól gry. W poczekalni widać je jako zapowiedź, start trasy jest zablokowany do `ready`.
 3. „Rozpocznij grę” losuje podzbiór o długości `points_to_visit` i jego permutację. Zapis na drużynie jest niezmienny.
 4. UI pokazuje tylko bieżącą wskazówkę. Mieszkaniec nie widzi pinezki. Gość widzi współrzędne i odcinek od własnej pozycji do celu.

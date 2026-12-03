@@ -8,6 +8,7 @@ from app.models import Checkpoint, Game, Lobby, Submission, Team, TeamStep
 from app.schemas import (
     LobbyDetailSchema,
     LobbyListResponse,
+    LobbyPointsUpdate,
     LobbySchema,
     LeaderboardResponse,
     TeamAdminListResponse,
@@ -78,10 +79,12 @@ async def create_lobby(
         )
     await validate_game_publishable(game)
     join_code = await generate_join_code()
+    checkpoint_count = await Checkpoint.filter(game_id=game.id).count()
     lobby = await Lobby.create(
         game_id=game.id,
         join_code=join_code,
         status="waiting",
+        points_to_visit=checkpoint_count,
     )
     return await lobby_to_schema(lobby)
 
@@ -106,6 +109,42 @@ async def get_lobby(
     _: None = Depends(require_admin),
 ) -> LobbyDetailSchema:
     lobby = await _get_lobby(lobby_id)
+    return await lobby_detail(lobby)
+
+
+@lobby_router.patch("/{lobby_id}", response_model=LobbyDetailSchema)
+async def update_lobby_points(
+    lobby_id: UUID,
+    body: LobbyPointsUpdate,
+    _: None = Depends(require_admin),
+) -> LobbyDetailSchema:
+    lobby = await _get_lobby(lobby_id)
+    if lobby.status != "waiting":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": {
+                    "code": "lobby_not_editable",
+                    "message": "Długość trasy można zmienić tylko przed startem lobby.",
+                }
+            },
+        )
+    checkpoint_count = await Checkpoint.filter(game_id=lobby.game_id).count()
+    if body.points_to_visit > checkpoint_count:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "error": {
+                    "code": "points_to_visit_out_of_range",
+                    "message": "Liczba punktów do odwiedzenia jest poza zakresem gry.",
+                }
+            },
+        )
+    lobby.points_to_visit = body.points_to_visit
+    await lobby.save()
+    await Team.filter(lobby_id=lobby.id, status="active", play_status="lobby").update(
+        points_to_visit=body.points_to_visit,
+    )
     return await lobby_detail(lobby)
 
 

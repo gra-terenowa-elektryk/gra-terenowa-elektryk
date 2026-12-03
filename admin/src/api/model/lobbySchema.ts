@@ -11,6 +11,7 @@ export interface LobbySchema {
   game_id: string;
   join_code: string;
   status: LobbySchemaStatus;
+  points_to_visit?: number | null;
   created_at: string;
   started_at: string | null;
   finished_at: string | null;

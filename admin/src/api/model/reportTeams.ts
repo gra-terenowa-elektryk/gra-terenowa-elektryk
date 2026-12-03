@@ -9,6 +9,4 @@ export interface ReportTeams {
   registered: number;
   active: number;
   finished: number;
-  resident: number;
-  visitor: number;
 }

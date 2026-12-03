@@ -14,19 +14,17 @@ import { ApiError } from '../api/client';
 import {
   fetchGamePack,
   getSession,
-  patchRegistration,
   startGame,
   type TeamSession,
 } from '../api/teams';
 import { Card } from '../components/Card';
 import { Chip } from '../components/Chip';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { TextField } from '../components/TextField';
 import { saveGamePack } from '../storage/auth';
 import { connectTeamSocket } from '../realtime/teamSocket';
 import type { ExclusionReason } from './ExcludedScreen';
 import { lobbyStatusLabel, playStatusLabel } from '../theme/labels';
-import { colors, fonts, space, tabularNums, typography } from '../theme/tokens';
+import { colors, fonts, space, typography } from '../theme/tokens';
 import { createLogger } from '../logging/logger';
 
 const log = createLogger('app');
@@ -40,6 +38,18 @@ type LobbyScreenProps = {
 
 const POLL_MS = 5000;
 
+function routeLengthLabel(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  const noun =
+    count === 1
+      ? 'punkt'
+      : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
+        ? 'punkty'
+        : 'punktów';
+  return `Odwiedzicie ${count} ${noun}.`;
+}
+
 export function LobbyScreen({
   token,
   onPlayReady,
@@ -50,11 +60,8 @@ export function LobbyScreen({
   const [session, setSession] = useState<TeamSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [pointCount, setPointCount] = useState('1');
-  const edited = useRef(false);
   const loadingRef = useRef(false);
   const teamIdRef = useRef<string | null>(null);
-  const [saving, setSaving] = useState(false);
   const [starting, setStarting] = useState(false);
 
   const load = useCallback(async () => {
@@ -68,9 +75,6 @@ export function LobbyScreen({
       });
       setSession(data);
       teamIdRef.current = data.team.id;
-      if (!edited.current) {
-        setPointCount(String(data.team.points_to_visit));
-      }
       setError(null);
       if (
         data.team.play_status === 'playing' ||
@@ -126,45 +130,10 @@ export function LobbyScreen({
     return disconnect;
   }, [token, load, onExcluded]);
 
-  const canEdit =
-    session &&
-    (session.team.play_status === 'lobby' ||
-      session.team.play_status === 'ready');
-
   const canStart =
     session &&
     session.lobby.status === 'active' &&
     session.team.play_status === 'ready';
-
-  async function saveRegistration() {
-    if (!session) {
-      return;
-    }
-    const count = Number(pointCount);
-    if (
-      !Number.isInteger(count) ||
-      count < 1 ||
-      count > session.checkpoint_count
-    ) {
-      setError(`Wybierz od 1 do ${session.checkpoint_count} punktów.`);
-      return;
-    }
-    setSaving(true);
-    try {
-      await patchRegistration(token, {
-        points_to_visit: count,
-      });
-      log.info('lobby_registration_saved', { points: count });
-      edited.current = false;
-      await load();
-    } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : 'Zapis nie powiódł się.',
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
 
   async function handleStart() {
     setStarting(true);
@@ -247,42 +216,16 @@ export function LobbyScreen({
         {session.team.play_status === 'lobby' ? (
           <Card>
             <Text style={styles.cardTitle}>Czekamy na organizatora</Text>
+            <Text style={styles.body}>Czekamy na start.</Text>
             <Text style={styles.body}>
-              Czekamy na start. Możecie wybrać, ile punktów odwiedzicie.
+              {routeLengthLabel(session.team.points_to_visit)}
             </Text>
-          </Card>
-        ) : null}
-
-        {canEdit ? (
-          <Card>
-            <Text style={styles.cardTitle}>Ile punktów</Text>
-            <Text style={styles.pointsLine}>
-              Punktów do odwiedzenia:{' '}
-              <Text style={styles.pointsValue}>
-                {session.team.points_to_visit}
-              </Text>
-            </Text>
-            <TextField
-              label={`Od 1 do ${session.checkpoint_count}`}
-              keyboardType="number-pad"
-              value={pointCount}
-              onChangeText={(value) => {
-                edited.current = true;
-                setPointCount(value);
-              }}
-            />
-            <PrimaryButton
-              label="Zapisz ustawienia"
-              variant="secondary"
-              loading={saving}
-              onPress={() => void saveRegistration()}
-            />
           </Card>
         ) : null}
 
         {canStart ? (
           <Text style={styles.hint}>
-            Lobby jest aktywne — możesz rozpocząć grę.
+            {routeLengthLabel(session.team.points_to_visit)} Możesz zacząć.
           </Text>
         ) : null}
 
@@ -368,16 +311,6 @@ const styles = StyleSheet.create({
     fontSize: typography.body,
     fontFamily: fonts.sans,
     lineHeight: 22,
-  },
-  pointsLine: {
-    fontSize: typography.label,
-    fontFamily: fonts.sans,
-    color: colors.forestMuted,
-  },
-  pointsValue: {
-    fontFamily: fonts.mono,
-    color: colors.forest,
-    ...tabularNums,
   },
   hint: {
     color: colors.forestMuted,

@@ -33,6 +33,7 @@ import type {
   ListLobbySubmissionsApiV1LobbiesLobbyIdSubmissionsGetParams,
   LobbyDetailSchema,
   LobbyListResponse,
+  LobbyPointsUpdate,
   LobbyReport,
   LobbySchema,
   SkipTasksRequest,
@@ -1001,6 +1002,50 @@ export const getLobbyApiV1LobbiesLobbyIdGet = async (lobbyId: string, options?: 
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type updateLobbyPointsApiV1LobbiesLobbyIdPatchResponse200 = {
+  data: LobbyDetailSchema
+  status: 200
+}
+
+export type updateLobbyPointsApiV1LobbiesLobbyIdPatchResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type updateLobbyPointsApiV1LobbiesLobbyIdPatchResponseSuccess = (updateLobbyPointsApiV1LobbiesLobbyIdPatchResponse200) & {
+  headers: Headers;
+};
+export type updateLobbyPointsApiV1LobbiesLobbyIdPatchResponseError = (updateLobbyPointsApiV1LobbiesLobbyIdPatchResponse422) & {
+  headers: Headers;
+};
+
+export type updateLobbyPointsApiV1LobbiesLobbyIdPatchResponse = (updateLobbyPointsApiV1LobbiesLobbyIdPatchResponseSuccess | updateLobbyPointsApiV1LobbiesLobbyIdPatchResponseError)
+
+export const getUpdateLobbyPointsApiV1LobbiesLobbyIdPatchUrl = (lobbyId: string,) => {
+
+
+
+
+  return `/api/v1/lobbies/${lobbyId}`
+}
+
+/**
+ * @summary Update Lobby Points
+ */
+export const updateLobbyPointsApiV1LobbiesLobbyIdPatch = async (lobbyId: string,
+    lobbyPointsUpdate: LobbyPointsUpdate, options?: Parameters<typeof customInstance>[1]): Promise<updateLobbyPointsApiV1LobbiesLobbyIdPatchResponse> => {
+
+  return customInstance<updateLobbyPointsApiV1LobbiesLobbyIdPatchResponse>(getUpdateLobbyPointsApiV1LobbiesLobbyIdPatchUrl(lobbyId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(lobbyPointsUpdate)
   }
 );}
 

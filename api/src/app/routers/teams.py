@@ -136,8 +136,8 @@ async def join_team(body: TeamJoin) -> TeamSessionCreatedResponse:
             },
         )
     points_to_visit = (
-        body.points_to_visit
-        if body.points_to_visit is not None
+        lobby.points_to_visit
+        if lobby.points_to_visit is not None
         else checkpoint_count
     )
     if points_to_visit < 1 or points_to_visit > checkpoint_count:
@@ -209,32 +209,26 @@ async def patch_registration(
                 }
             },
         )
-    if body.origin is None and body.points_to_visit is None:
+    if body.points_to_visit is not None:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "error": {
+                    "code": "points_set_by_organizer",
+                    "message": "Liczbę punktów ustala organizator.",
+                }
+            },
+        )
+    if body.origin is None:
         raise HTTPException(
             status_code=422,
             detail={
                 "error": {
                     "code": "validation_error",
-                    "message": "Podaj origin lub points_to_visit.",
+                    "message": "Podaj origin.",
                 }
             },
         )
-
-    if body.points_to_visit is not None:
-        lobby = await Lobby.get(id=team.lobby_id)
-        game = await Game.get(id=lobby.game_id)
-        count = await Checkpoint.filter(game_id=game.id).count()
-        if body.points_to_visit > count:
-            raise HTTPException(
-                status_code=422,
-                detail={
-                    "error": {
-                        "code": "points_to_visit_out_of_range",
-                        "message": "Liczba punktów do odwiedzenia jest poza zakresem gry.",
-                    }
-                },
-            )
-        team.points_to_visit = body.points_to_visit
 
     if body.origin is not None:
         team.origin = body.origin

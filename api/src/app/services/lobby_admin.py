@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from app.models import Lobby, Team, TeamStep
+from app.models import Checkpoint, Lobby, Team, TeamStep
 from app.schemas import (
     LobbyDetailSchema,
     LobbyListItem,
@@ -21,6 +21,7 @@ async def lobby_to_schema(lobby: Lobby) -> LobbySchema:
         game_id=lobby.game_id,
         join_code=lobby.join_code,
         status=lobby.status,  # type: ignore[arg-type]
+        points_to_visit=lobby.points_to_visit,
         created_at=lobby.created_at,
         started_at=lobby.started_at,
         finished_at=lobby.finished_at,
@@ -39,11 +40,13 @@ async def lobby_detail(lobby: Lobby) -> LobbyDetailSchema:
     team_count = len(teams)
     active_team_count = sum(1 for t in teams if t.status == "active")
     finished_team_count = sum(1 for t in teams if t.play_status == "finished")
+    checkpoint_count = await Checkpoint.filter(game_id=lobby.game_id).count()
     return LobbyDetailSchema(
         **base.model_dump(),
         team_count=team_count,
         active_team_count=active_team_count,
         finished_team_count=finished_team_count,
+        checkpoint_count=checkpoint_count,
     )
 
 

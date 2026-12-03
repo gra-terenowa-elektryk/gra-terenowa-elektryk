@@ -210,6 +210,7 @@ class LobbySchema(BaseModel):
     game_id: UUID
     join_code: str
     status: Literal["waiting", "active", "finished"]
+    points_to_visit: int | None = None
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
@@ -227,6 +228,11 @@ class LobbyDetailSchema(LobbySchema):
     team_count: int
     active_team_count: int
     finished_team_count: int
+    checkpoint_count: int
+
+
+class LobbyPointsUpdate(BaseModel):
+    points_to_visit: int = Field(ge=1)
 
 
 class TeamStepSummary(BaseModel):
@@ -304,7 +310,7 @@ class TeamJoin(BaseModel):
     points_to_visit: int | None = Field(
         default=None,
         ge=1,
-        description="Opcjonalne; gdy brak — serwer ustawia na liczbę punktów gry.",
+        description="Ignorowane. Liczbę punktów ustala organizator na lobby.",
     )
 
     @field_validator("team_name", mode="before")

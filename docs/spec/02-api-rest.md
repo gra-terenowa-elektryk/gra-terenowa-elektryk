@@ -117,7 +117,7 @@ Body: `{ "task_ids": ["uuid", "..."] }` — permutacja wszystkich zadań tego pu
 
 Tylko gra `published`. Body puste.
 
-`201` `Lobby`: `id`, `game_id`, `join_code`, `status: waiting`, `created_at`. `409 game_not_published`.
+`201` `Lobby`: `id`, `game_id`, `join_code`, `status: waiting`, `points_to_visit` (liczba punktów gry), `created_at`. `409 game_not_published`.
 
 `GET /api/v1/games/{game_id}/lobbies`
 
@@ -125,7 +125,11 @@ Query: `status`. `200` lista `Lobby` plus `team_count`.
 
 `GET /api/v1/lobbies/{lobby_id}`
 
-`200` `LobbyDetail`: lobby, `team_count`, `active_team_count`, skrót postępu (`finished_team_count`).
+`200` `LobbyDetail`: lobby, `team_count`, `active_team_count`, skrót postępu (`finished_team_count`), `checkpoint_count`.
+
+`PATCH /api/v1/lobbies/{lobby_id}`
+
+Body: `{ "points_to_visit": 3 }`. Tylko lobby `waiting`. `200` `LobbyDetail`. Zapisuje długość trasy i kopiuje ją na drużyny `active` ze statusem `lobby`. `409 lobby_not_editable`. `422 points_to_visit_out_of_range`.
 
 `POST /api/v1/lobbies/{lobby_id}/start`
 
@@ -205,8 +209,7 @@ Bez tokenu. Body `TeamJoin`:
 {
   "join_code": "AB23CD",
   "team_name": "Drużyna",
-  "origin": "resident",
-  "points_to_visit": 5
+  "origin": "resident"
 }
 ```
 
@@ -224,6 +227,8 @@ Bez tokenu. Body `TeamJoin`:
 
 `team` to `TeamPublic`: `id`, `team_name`, `origin`, `points_to_visit`, `status`, `play_status`, `score`, `current_index`. Bez `route`, dopóki drużyna nie wystartuje. Po starcie `route` też nie wychodzi w session — tylko w paczce.
 
+`points_to_visit` w body jest ignorowane. Drużyna dostaje długość z lobby (`null` znaczy wszystkie punkty gry).
+
 Błędy: `404 lobby_not_found`, `409 lobby_not_joinable` (lobby nie jest `waiting`), `409 team_name_taken`, `403 team_name_not_allowed` (nazwa ma już kick albo block), `422 points_to_visit_out_of_range`.
 
 `GET /api/v1/teams/session`
@@ -232,9 +237,9 @@ Błędy: `404 lobby_not_found`, `409 lobby_not_joinable` (lobby nie jest `waitin
 
 `PATCH /api/v1/teams/registration`
 
-Body: `origin`, `points_to_visit` (oba opcjonalne, co najmniej jedno).
+Body: `origin`. Pole `points_to_visit` jest odrzucane.
 
-`200` `TeamPublic`. `409 registration_closed` gdy `play_status` to `playing` albo `finished`. `422 points_to_visit_out_of_range`.
+`200` `TeamPublic`. `409 registration_closed` gdy `play_status` to `playing` albo `finished`. `422 points_set_by_organizer`, gdy body zawiera `points_to_visit`.
 
 `POST /api/v1/teams/start`
 

@@ -21,6 +21,7 @@ class Lobby(Model):
     game = fields.ForeignKeyField("models.Game", related_name="lobbies")
     join_code = fields.CharField(max_length=6)
     status = fields.CharField(max_length=16, default="waiting")
+    points_to_visit = fields.IntField(null=True)
     created_at = fields.DatetimeField(auto_now_add=True)
     started_at = fields.DatetimeField(null=True)
     finished_at = fields.DatetimeField(null=True)

@@ -11,10 +11,12 @@ export interface LobbyDetailSchema {
   game_id: string;
   join_code: string;
   status: LobbyDetailSchemaStatus;
+  points_to_visit?: number | null;
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
   team_count: number;
   active_team_count: number;
   finished_team_count: number;
+  checkpoint_count: number;
 }

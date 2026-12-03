@@ -15,7 +15,7 @@ type DiscoveryViewProps = {
   canNavigate: boolean;
   navigateDisabled: boolean;
   onNavigate: () => void;
-  onClue: (index: 1 | 2 | 3) => void;
+  onRequestClue: (index: 1 | 2 | 3, cost: number) => void;
   busy: boolean;
   nextClueCost: number;
 };
@@ -30,7 +30,7 @@ export function DiscoveryView({
   canNavigate,
   navigateDisabled,
   onNavigate,
-  onClue,
+  onRequestClue,
   busy,
   nextClueCost,
 }: DiscoveryViewProps) {
@@ -81,7 +81,12 @@ export function DiscoveryView({
           label={`Podpowiedź ${local.cluesUsed + 1} · ${clueCost}`}
           variant="secondary"
           disabled={busy}
-          onPress={() => onClue((local.cluesUsed + 1) as 1 | 2 | 3)}
+          onPress={() =>
+            onRequestClue(
+              (local.cluesUsed + 1) as 1 | 2 | 3,
+              nextClueCost,
+            )
+          }
         />
       ) : null}
 

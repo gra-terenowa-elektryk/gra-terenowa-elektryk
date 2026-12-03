@@ -15,9 +15,14 @@ const STEPS = [
     body: 'Jedno pytanie. Potem kolejny punkt.',
   },
   {
-    mark: '3',
-    title: 'Zbieraj punkty',
-    body: 'Duża liczba u góry to Wasz wynik.',
+    mark: '★',
+    title: 'Wasze punkty',
+    body: 'Zielona karta u góry pokazuje wynik całej drużyny. Większa liczba = lepiej.',
+  },
+  {
+    mark: '−',
+    title: 'Minus za skróty',
+    body: 'Podpowiedź i pominięcie zadań odejmują punkty. Zanim to zrobisz, zobaczysz pytanie.',
   },
 ] as const;
 

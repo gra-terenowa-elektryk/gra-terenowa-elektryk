@@ -6,11 +6,13 @@ import {
 } from 'react-native-safe-area-context';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { colors, fonts, radius, space, typography } from '../../theme/tokens';
-import type { StickyCta } from './playTypes';
+import type { PlayUtilityAction, StickyCta } from './playTypes';
 
 type PlayShellProps = {
   children: ReactNode;
   stickyCta?: StickyCta | null;
+  utilityStart?: PlayUtilityAction | null;
+  utilityEnd?: PlayUtilityAction | null;
   message?: string | null;
   busy?: boolean;
 };
@@ -18,6 +20,8 @@ type PlayShellProps = {
 export function PlayShell({
   children,
   stickyCta,
+  utilityStart,
+  utilityEnd,
   message,
   busy,
 }: PlayShellProps) {
@@ -36,7 +40,7 @@ export function PlayShell({
           </Text>
         ) : null}
       </ScrollView>
-      {stickyCta ? (
+      {stickyCta || utilityStart || utilityEnd ? (
         <View
           style={[
             styles.ctaBar,
@@ -48,13 +52,43 @@ export function PlayShell({
               {message}
             </Text>
           ) : null}
-          <PrimaryButton
-            label={stickyCta.label}
-            variant={stickyCta.variant ?? 'primary'}
-            loading={busy}
-            disabled={stickyCta.disabled}
-            onPress={stickyCta.onPress}
-          />
+          {utilityStart || utilityEnd ? (
+            <View style={styles.utilityRow}>
+              {utilityStart ? (
+                <PrimaryButton
+                  label={utilityStart.label}
+                  leadingMark={utilityStart.mark}
+                  variant={utilityStart.variant ?? 'secondary'}
+                  disabled={utilityStart.disabled}
+                  loading={utilityStart.loading}
+                  onPress={utilityStart.onPress}
+                  style={styles.utilityBtn}
+                />
+              ) : (
+                <View style={styles.utilityBtn} />
+              )}
+              {utilityEnd ? (
+                <PrimaryButton
+                  label={utilityEnd.label}
+                  leadingMark={utilityEnd.mark}
+                  variant={utilityEnd.variant ?? 'secondary'}
+                  disabled={utilityEnd.disabled}
+                  loading={utilityEnd.loading}
+                  onPress={utilityEnd.onPress}
+                  style={styles.utilityBtn}
+                />
+              ) : null}
+            </View>
+          ) : null}
+          {stickyCta ? (
+            <PrimaryButton
+              label={stickyCta.label}
+              variant={stickyCta.variant ?? 'primary'}
+              loading={busy}
+              disabled={stickyCta.disabled}
+              onPress={stickyCta.onPress}
+            />
+          ) : null}
         </View>
       ) : null}
     </SafeAreaView>
@@ -89,5 +123,13 @@ const styles = StyleSheet.create({
     color: colors.forest,
     fontSize: typography.label,
     fontFamily: fonts.sans,
+  },
+  utilityRow: {
+    flexDirection: 'row',
+    gap: space[100],
+  },
+  utilityBtn: {
+    flex: 1,
+    minHeight: space[500],
   },
 });

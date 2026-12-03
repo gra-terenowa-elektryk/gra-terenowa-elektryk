@@ -3,6 +3,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  View,
   type PressableProps,
   type StyleProp,
   type ViewStyle,
@@ -21,6 +22,7 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 
 type PrimaryButtonProps = PressableProps & {
   label: string;
+  leadingMark?: string;
   variant?: ButtonVariant;
   loading?: boolean;
 };
@@ -88,6 +90,7 @@ function containerStyle(
 
 export function PrimaryButton({
   label,
+  leadingMark,
   variant = 'primary',
   loading = false,
   disabled,
@@ -116,6 +119,17 @@ export function PrimaryButton({
     >
       {loading ? (
         <ActivityIndicator color={indicatorColor(variant)} />
+      ) : leadingMark ? (
+        <View style={styles.labelRow}>
+          <Text
+            style={[styles.mark, labelStyle(variant)]}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            {leadingMark}
+          </Text>
+          <Text style={[styles.label, labelStyle(variant)]}>{label}</Text>
+        </View>
       ) : (
         <Text style={[styles.label, labelStyle(variant)]}>{label}</Text>
       )}
@@ -156,6 +170,15 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.forest,
     backgroundColor: colors.oatSunken,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[100],
+  },
+  mark: {
+    fontSize: typography.title,
+    fontFamily: fonts.sansBold,
   },
   label: {
     textAlign: 'center',

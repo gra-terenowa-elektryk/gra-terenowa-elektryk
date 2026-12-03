@@ -3,7 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Platform, StyleSheet, Text } from 'react-native';
+import { Platform, StyleSheet, Text } from 'react-native';
 import { ApiError } from '../api/client';
 import {
   fetchGamePack,
@@ -13,7 +13,7 @@ import {
   type LeaderboardEntry,
   type TeamSubmissionRow,
 } from '../api/teams';
-import { PrimaryButton } from '../components/PrimaryButton';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { deviceCoords } from '../game/deviceCoords';
 import { evaluateDiscoveryLocal } from '../game/geo';
 import { gradeTaskLocal } from '../game/gradeTask';
@@ -79,6 +79,12 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
   } | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [isOnline, setIsOnline] = useState(false);
+  const [clueDialog, setClueDialog] = useState<{
+    index: 1 | 2 | 3;
+    cost: number;
+  } | null>(null);
+  const [skipDialogOpen, setSkipDialogOpen] = useState(false);
+  const skipStepRef = useRef<GamePackStep | null>(null);
   const actionLock = useRef(false);
   const syncLock = useRef(false);
   const teamIdRef = useRef<string | null>(null);
@@ -435,25 +441,24 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
     });
   }
 
-  function confirmSkip(step: GamePackStep) {
-    const confirm = () => {
-      void runAction(() =>
-        queue({
-          kind: 'skip',
-          checkpointId: step.checkpoint_id,
-          clientLat: 0,
-          clientLng: 0,
-        }),
-      );
-    };
-    const body = `Nierozwiązane zadania tego punktu zostaną pominięte. Kara: ${Number(scoring.task_skip_cost ?? 0)} pkt.`;
-    if (Platform.OS === 'web') {
-      if (globalThis.confirm(body)) confirm();
-    } else
-      Alert.alert('Pomiń zadania?', body, [
-        { text: 'Anuluj', style: 'cancel' },
-        { text: 'Pomiń zadania', style: 'destructive', onPress: confirm },
-      ]);
+  function requestSkip(step: GamePackStep) {
+    skipStepRef.current = step;
+    setSkipDialogOpen(true);
+  }
+
+  function confirmSkipNow() {
+    const step = skipStepRef.current;
+    if (!step) return;
+    skipStepRef.current = null;
+    setSkipDialogOpen(false);
+    void runAction(() =>
+      queue({
+        kind: 'skip',
+        checkpointId: step.checkpoint_id,
+        clientLat: 0,
+        clientLng: 0,
+      }),
+    );
   }
 
   async function nextStep() {
@@ -600,8 +605,41 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
       },
     };
 
+  const canSkipTasks =
+    local.discoveryConfirmed &&
+    Boolean(activeTask) &&
+    !local.storyUnlocked &&
+    !local.tasksSkipped;
+  const skipCost = Number(scoring.task_skip_cost ?? 0);
+
   return (
-    <PlayShell stickyCta={stickyCta} message={message} busy={busy || syncing}>
+  <>
+    <PlayShell
+      stickyCta={stickyCta}
+      message={message}
+      busy={busy || syncing}
+      utilityStart={
+        canSkipTasks
+          ? {
+              mark: '⏭',
+              label: 'Pomiń',
+              variant: 'ghost',
+              disabled: busy || syncing,
+              onPress: () => requestSkip(currentStep),
+            }
+          : null
+      }
+      utilityEnd={{
+        mark: syncing ? undefined : '↻',
+        label: syncing ? 'Wysyłanie…' : pendingOutbox ? 'Wyślij' : 'Odśwież',
+        variant: 'secondary',
+        loading: syncing,
+        disabled: !isOnline || busy,
+        onPress: () => {
+          void syncBox();
+        },
+      }}
+    >
       <ScoreBar
         localScore={localScore}
         stepIndex={currentStep.position}
@@ -638,8 +676,8 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
                 reportError,
               );
           }}
-          onClue={(index) => {
-            void handleClue(currentStep, index);
+          onRequestClue={(index, cost) => {
+            setClueDialog({ index, cost });
           }}
           busy={busy || syncing}
         />
@@ -668,28 +706,46 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
           onGallery={() => {
             void handlePhoto(currentStep, activeTask, true);
           }}
-          canSkip={!local.tasksSkipped}
-          onSkip={() => confirmSkip(currentStep)}
         />
       ) : null}
       {local.storyUnlocked ? (
         <StoryView storyText={currentStep.story_text} />
       ) : null}
-      <PrimaryButton
-        label={
-          syncing ? 'Wysyłanie…' : pendingOutbox ? 'Wyślij' : 'Odśwież'
-        }
-        variant="secondary"
-        loading={syncing}
-        disabled={!isOnline || busy}
-        onPress={() => {
-          void syncBox();
-        }}
-      />
       {!isOnline ? (
         <Text style={styles.muted}>Gracie bez sieci. Wyślemy później.</Text>
       ) : null}
     </PlayShell>
+    <ConfirmDialog
+      visible={clueDialog !== null}
+      title="Wziąć podpowiedź?"
+      description={
+        clueDialog && clueDialog.cost > 0
+          ? `Odejmie ${clueDialog.cost} pkt od wyniku drużyny.`
+          : 'Ta podpowiedź jest darmowa.'
+      }
+      confirmLabel="Pokaż"
+      busy={busy || syncing}
+      onCancel={() => setClueDialog(null)}
+      onConfirm={() => {
+        if (!clueDialog) return;
+        const index = clueDialog.index;
+        setClueDialog(null);
+        void handleClue(currentStep, index);
+      }}
+    />
+    <ConfirmDialog
+      visible={skipDialogOpen}
+      title="Pominąć resztę zadań?"
+      description={`Nierozwiązane zadania tego punktu znikną. Kara: ${skipCost} pkt.`}
+      confirmLabel="Pomiń zadania"
+      busy={busy || syncing}
+      onCancel={() => {
+        skipStepRef.current = null;
+        setSkipDialogOpen(false);
+      }}
+      onConfirm={confirmSkipNow}
+    />
+  </>
   );
 }
 

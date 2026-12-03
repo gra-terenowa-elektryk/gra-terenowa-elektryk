@@ -20,8 +20,6 @@ type TaskViewProps = {
   onMatch: (id: string, right: string) => void;
   busy: boolean;
   onGallery: () => void;
-  canSkip: boolean;
-  onSkip: () => void;
 };
 
 export function TaskView({
@@ -35,8 +33,6 @@ export function TaskView({
   onMatch,
   busy,
   onGallery,
-  canSkip,
-  onSkip,
 }: TaskViewProps) {
   const kind = taskKind(task.task_type);
   return (
@@ -60,13 +56,6 @@ export function TaskView({
           onGallery,
         })}
       </Card>
-      {canSkip ? (
-        <PrimaryButton
-          label="Pomiń resztę"
-          variant="ghost"
-          onPress={onSkip}
-        />
-      ) : null}
     </View>
   );
 }
@@ -90,7 +79,7 @@ function taskKind(taskType: string): { mark: string; label: string } {
   }
 }
 
-function renderTaskBody(props: Omit<TaskViewProps, 'canSkip' | 'onSkip'>) {
+function renderTaskBody(props: TaskViewProps) {
   const { task } = props;
   switch (task.task_type) {
     case 'text_input':

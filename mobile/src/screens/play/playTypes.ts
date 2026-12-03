@@ -4,3 +4,12 @@ export type StickyCta = {
   disabled?: boolean;
   onPress: () => void;
 };
+
+export type PlayUtilityAction = {
+  mark?: string;
+  label: string;
+  variant?: 'primary' | 'secondary' | 'ghost';
+  disabled?: boolean;
+  loading?: boolean;
+  onPress: () => void;
+};

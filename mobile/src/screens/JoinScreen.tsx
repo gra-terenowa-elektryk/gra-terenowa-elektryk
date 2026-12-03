@@ -3,6 +3,7 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -19,6 +20,7 @@ import { PrimaryButton } from '../components/PrimaryButton';
 import { TextField } from '../components/TextField';
 import { createLogger } from '../logging/logger';
 import { clearTeamLocalData, saveAccessToken } from '../storage/auth';
+import { devResetAppStorage } from '../storage/devReset';
 import { colors, fonts, playColors, radius, space, typography } from '../theme/tokens';
 import { isJoinCode, parseJoinCode } from '../utils/parseJoinCode';
 import { hasSeenJoinIntro, JoinOnboarding, markJoinIntroSeen } from './JoinOnboarding';
@@ -57,6 +59,31 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
       active = false;
     };
   }, []);
+
+  async function handleDevReset() {
+    if (typeof __DEV__ !== 'undefined' && !__DEV__) return;
+    await devResetAppStorage();
+    setJoinCode('');
+    setTeamName('');
+    setFormError(null);
+    setFieldErrors({});
+    setScanning(false);
+    setLoading(false);
+    setShowIntro(true);
+    setIntroReady(true);
+    log.info('dev_reset_from_join');
+  }
+
+  const partnerLogo = (
+    <Image
+      source={require('../../assets/erasmus-school-logo.png')}
+      style={styles.partnerLogo}
+      resizeMode="contain"
+      accessible={!__DEV__}
+      accessibilityRole="image"
+      accessibilityLabel="Logo szkoły partnerskiej w programie Erasmus+"
+    />
+  );
 
   async function handleSubmit() {
     setFormError(null);
@@ -191,14 +218,18 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
             />
           </View>
           <View style={styles.partnerMark}>
-            <Image
-              source={require('../../assets/erasmus-school-logo.png')}
-              style={styles.partnerLogo}
-              resizeMode="contain"
-              accessible
-              accessibilityRole="image"
-              accessibilityLabel="Logo szkoły partnerskiej w programie Erasmus+"
-            />
+            {__DEV__ ? (
+              <Pressable
+                onPress={() => void handleDevReset()}
+                accessibilityRole="button"
+                accessibilityLabel="Logo szkoły partnerskiej w programie Erasmus+"
+                accessibilityHint="Tryb deweloperski: reset jak przy pierwszym uruchomieniu"
+              >
+                {partnerLogo}
+              </Pressable>
+            ) : (
+              partnerLogo
+            )}
             <Text style={styles.partnerCaption}>
               Wykonano w ramach projektu Erasmus+.
             </Text>

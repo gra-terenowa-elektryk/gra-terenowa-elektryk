@@ -149,49 +149,32 @@ async def on_team_joined(team: Team, lobby: Lobby) -> None:
     await emit_leaderboard_updated(lobby.id)
 
 
-@after_commit
-async def on_team_removed(team_id: UUID, lobby_id: UUID) -> None:
+async def _on_team_excluded(team_id: UUID, lobby_id: UUID, event: str) -> None:
     payload = {"team_id": str(team_id)}
-    await broadcast_admins(lobby_id, "lobby.team_removed", payload)
-    await broadcast_lobby_teams(lobby_id, "lobby.team_removed", payload, exclude_team_id=team_id)
+    await broadcast_admins(lobby_id, event, payload)
     await send_team_event(
         team_id,
         lobby_id,
-        "lobby.team_removed",
+        event,
         payload,
         close_code=CLOSE_REMOVED,
     )
     await emit_leaderboard_updated(lobby_id)
+
+
+@after_commit
+async def on_team_removed(team_id: UUID, lobby_id: UUID) -> None:
+    await _on_team_excluded(team_id, lobby_id, "lobby.team_removed")
 
 
 @after_commit
 async def on_team_kicked(team_id: UUID, lobby_id: UUID) -> None:
-    payload = {"team_id": str(team_id)}
-    await broadcast_admins(lobby_id, "lobby.team_kicked", payload)
-    await broadcast_lobby_teams(lobby_id, "lobby.team_kicked", payload, exclude_team_id=team_id)
-    await send_team_event(
-        team_id,
-        lobby_id,
-        "lobby.team_kicked",
-        payload,
-        close_code=CLOSE_REMOVED,
-    )
-    await emit_leaderboard_updated(lobby_id)
+    await _on_team_excluded(team_id, lobby_id, "lobby.team_kicked")
 
 
 @after_commit
 async def on_team_blocked(team_id: UUID, lobby_id: UUID) -> None:
-    payload = {"team_id": str(team_id)}
-    await broadcast_admins(lobby_id, "lobby.team_blocked", payload)
-    await broadcast_lobby_teams(lobby_id, "lobby.team_blocked", payload, exclude_team_id=team_id)
-    await send_team_event(
-        team_id,
-        lobby_id,
-        "lobby.team_blocked",
-        payload,
-        close_code=CLOSE_REMOVED,
-    )
-    await emit_leaderboard_updated(lobby_id)
+    await _on_team_excluded(team_id, lobby_id, "lobby.team_blocked")
 
 
 @after_commit

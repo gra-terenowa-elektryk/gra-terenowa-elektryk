@@ -11,6 +11,7 @@ import {
 import { gradeTaskLocal } from '../src/game/gradeTask';
 import { distanceM, evaluateDiscoveryLocal } from '../src/game/geo';
 import { parseJoinCode } from '../src/utils/parseJoinCode';
+import { exclusionReasonForEnvelope } from '../src/realtime/teamSocket';
 
 const entry = (id: string, patch: Partial<OutboxEntry> = {}): OutboxEntry => ({
   clientSubmissionId: id,
@@ -329,6 +330,57 @@ test('stan zadania w paczce ma pierwszeństwo nad nieaktualnym cache zgłoszeń'
   assert.equal(result.steps.point.storyUnlocked, false);
   assert.deepEqual(result.steps.point.pendingPhotoTaskIds, []);
 });
+test('kick innej drużyny nie wyklucza własnej sesji', () => {
+  assert.equal(
+    exclusionReasonForEnvelope(
+      'lobby.team_kicked',
+      { team_id: 'other' },
+      'own',
+    ),
+    null,
+  );
+  assert.equal(
+    exclusionReasonForEnvelope(
+      'lobby.team_blocked',
+      { team_id: 'other' },
+      'own',
+    ),
+    null,
+  );
+  assert.equal(
+    exclusionReasonForEnvelope(
+      'lobby.team_kicked',
+      { team_id: 'own' },
+      'own',
+    ),
+    'kick',
+  );
+  assert.equal(
+    exclusionReasonForEnvelope(
+      'lobby.team_blocked',
+      { team_id: 'own' },
+      'own',
+    ),
+    'block',
+  );
+  assert.equal(
+    exclusionReasonForEnvelope(
+      'lobby.team_removed',
+      { team_id: 'own' },
+      'own',
+    ),
+    'removed',
+  );
+  assert.equal(
+    exclusionReasonForEnvelope(
+      'lobby.team_kicked',
+      { team_id: 'own' },
+      null,
+    ),
+    null,
+  );
+});
+
 test('gość może pominąć trudne zadanie z karą i przeczytać historię', () => {
   const p = pack();
   p.data.team.origin = 'visitor';

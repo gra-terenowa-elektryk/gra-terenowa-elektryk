@@ -40,7 +40,7 @@ Przy `play_status: lobby` widać tytuł, tekst powitalny, zasady i informację, 
 
 Bez zdarzenia, po odzyskaniu sieci, ten sam skutek daje sam `GET /teams/session`.
 
-Kick, block albo usunięcie (`4403`, zdarzenie, albo `403` przy najbliższym REST) kasuje używalny token na ekranie wykluczenia. Dalej nie ma ani trasy, ani finishu.
+Kick, block albo usunięcie (`4403`, zdarzenie **tej** drużyny, albo `403` przy najbliższym REST) kasuje używalny token na ekranie wykluczenia. Zdarzenie `lobby.team_kicked` / `blocked` / `removed` innej drużyny jest ignorowane. Dalej nie ma ani trasy, ani finishu.
 
 ## Start trasy
 

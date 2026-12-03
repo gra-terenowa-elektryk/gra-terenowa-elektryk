@@ -19,14 +19,48 @@ export function teamSocketUrl(accessToken: string): string {
   return `${wsProto}//${apiUrl.host}${basePath}/ws/teams?access_token=${encodeURIComponent(accessToken)}`;
 }
 
-function exclusionFromEvent(event: string): ExclusionReason {
-  if (event === 'lobby.team_blocked') {
-    return 'block';
+const EXCLUSION_EVENTS = [
+  'lobby.team_kicked',
+  'lobby.team_blocked',
+  'lobby.team_removed',
+] as const;
+
+function isExclusionEvent(
+  event: string,
+): event is (typeof EXCLUSION_EVENTS)[number] {
+  return (EXCLUSION_EVENTS as readonly string[]).includes(event);
+}
+
+function exclusionFromEvent(
+  event: (typeof EXCLUSION_EVENTS)[number],
+): ExclusionReason {
+  switch (event) {
+    case 'lobby.team_blocked':
+      return 'block';
+    case 'lobby.team_removed':
+      return 'removed';
+    case 'lobby.team_kicked':
+      return 'kick';
+    default: {
+      const _exhaustive: never = event;
+      return _exhaustive;
+    }
   }
-  if (event === 'lobby.team_removed') {
-    return 'removed';
+}
+
+export function exclusionReasonForEnvelope(
+  event: string,
+  data: Record<string, unknown>,
+  ownTeamId: string | null,
+): ExclusionReason | null {
+  if (!isExclusionEvent(event)) {
+    return null;
   }
-  return 'kick';
+  const eventTeamId = typeof data.team_id === 'string' ? data.team_id : null;
+  if (eventTeamId && eventTeamId !== ownTeamId) {
+    return null;
+  }
+  return exclusionFromEvent(event);
 }
 
 function envelopeLogData(
@@ -54,6 +88,7 @@ export function connectTeamSocket(
   accessToken: string,
   onEvent: (envelope: RealtimeEnvelope) => void,
   onExcluded: (reason: ExclusionReason) => void,
+  getOwnTeamId: () => string | null = () => null,
 ): () => void {
   const url = teamSocketUrl(accessToken);
   let socket: WebSocket | null = null;
@@ -90,15 +125,14 @@ export function connectTeamSocket(
           event: envelope.event,
           data: envelopeLogData(envelope.data),
         });
-        if (
-          [
-            'lobby.team_kicked',
-            'lobby.team_blocked',
-            'lobby.team_removed',
-          ].includes(envelope.event)
-        ) {
+        const exclusion = exclusionReasonForEnvelope(
+          envelope.event,
+          envelope.data,
+          getOwnTeamId(),
+        );
+        if (exclusion) {
           stopped = true;
-          onExcluded(exclusionFromEvent(envelope.event));
+          onExcluded(exclusion);
           ws.close();
           return;
         }

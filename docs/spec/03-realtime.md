@@ -38,11 +38,11 @@ Po `POST /teams/join`.
 
 Po usunięciu drużyny bez zgłoszeń.
 
-`data`: `team_id`. Usunięta drużyna, jeśli jeszcze ma socket, dostaje to samo i zamknięcie `4403`.
+Adresaci: admin lobby oraz **tylko ta drużyna**. `data`: `team_id`. Usunięta drużyna, jeśli jeszcze ma socket, dostaje zdarzenie i zamknięcie `4403`. Pozostałe drużyny dostają wyłącznie `leaderboard.updated`.
 
 ### lobby.team_kicked
 
-`data`: `team_id`. Adresat (ta drużyna) dodatkowo zamyka socket kodem `4403`. Dalszy push REST dostaje `403 team_not_allowed`.
+Adresaci: admin lobby oraz **tylko ta drużyna**. `data`: `team_id`. Adresat zamyka socket kodem `4403`. Dalszy push REST dostaje `403 team_not_allowed`. Pozostałe drużyny nie dostają `lobby.team_kicked` — ranking idzie osobnym `leaderboard.updated`.
 
 ### lobby.team_blocked
 

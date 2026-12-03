@@ -77,6 +77,7 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
   const [isOnline, setIsOnline] = useState(false);
   const actionLock = useRef(false);
   const syncLock = useRef(false);
+  const teamIdRef = useRef<string | null>(null);
   const sessionEpoch = useRef(currentSessionEpoch());
   const assertSession = useCallback(() => {
     if (sessionEpoch.current !== currentSessionEpoch())
@@ -117,6 +118,7 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
       : [];
     const progress = projectProgress(parsed, entries, remembered, submissions);
     setPack(parsed);
+    teamIdRef.current = parsed.data.team.id;
     setLocalSteps(progress.steps);
     setLocalScore(progress.score);
     setPendingOutbox(hasPendingOutbox(entries));
@@ -214,6 +216,7 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
             void syncBox(true);
         },
         onExcluded,
+        () => teamIdRef.current,
       ),
     [token, onExcluded, syncBox],
   );

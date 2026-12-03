@@ -364,6 +364,64 @@ def test_kick_closes_team_socket_and_blocks_further_push(client, game_factory):
     assert discover(client, token, game.packs[0]["steps"][0]["checkpoint_id"]).status_code == 403
 
 
+def _other_team_events_until_leaderboard(websocket):
+    events = []
+    for _ in range(4):
+        envelope = websocket.receive_json()
+        events.append(envelope["event"])
+        if envelope["event"] == "leaderboard.updated":
+            return events
+    return events
+
+
+def test_kick_does_not_exclude_other_team_sessions(client, game_factory):
+    game = game_factory()
+    kicked_id = game.packs[0]["team"]["id"]
+    other_token = game.tokens[1]
+    other_checkpoint = game.packs[1]["steps"][0]["checkpoint_id"]
+    with client.websocket_connect(f"/api/v1/ws/teams?access_token={game.tokens[0]}") as kicked_ws:
+        with client.websocket_connect(f"/api/v1/ws/teams?access_token={other_token}") as other_ws:
+            assert client.post(
+                f"/api/v1/lobbies/{game.lobby['id']}/teams/{kicked_id}/kick",
+                headers=ADMIN,
+            ).status_code == 200
+            kicked = kicked_ws.receive_json()
+            assert kicked["event"] == "lobby.team_kicked"
+            assert kicked["data"]["team_id"] == kicked_id
+            assert kicked_ws.receive()["code"] == 4403
+            other_events = _other_team_events_until_leaderboard(other_ws)
+            assert "lobby.team_kicked" not in other_events
+            assert "lobby.team_blocked" not in other_events
+            assert "lobby.team_removed" not in other_events
+            assert "leaderboard.updated" in other_events
+    session = client.get("/api/v1/teams/session", headers=headers(other_token))
+    assert session.status_code == 200
+    assert session.json()["team"]["status"] == "active"
+    assert discover(client, other_token, other_checkpoint).status_code == 200
+
+
+def test_block_does_not_exclude_other_team_sessions(client, game_factory):
+    game = game_factory()
+    blocked_id = game.packs[0]["team"]["id"]
+    other_token = game.tokens[1]
+    with client.websocket_connect(f"/api/v1/ws/teams?access_token={game.tokens[0]}") as blocked_ws:
+        with client.websocket_connect(f"/api/v1/ws/teams?access_token={other_token}") as other_ws:
+            assert client.post(
+                f"/api/v1/lobbies/{game.lobby['id']}/teams/{blocked_id}/block",
+                headers=ADMIN,
+            ).status_code == 200
+            blocked = blocked_ws.receive_json()
+            assert blocked["event"] == "lobby.team_blocked"
+            assert blocked["data"]["team_id"] == blocked_id
+            assert blocked_ws.receive()["code"] == 4403
+            other_events = _other_team_events_until_leaderboard(other_ws)
+            assert "lobby.team_blocked" not in other_events
+            assert "lobby.team_kicked" not in other_events
+    session = client.get("/api/v1/teams/session", headers=headers(other_token))
+    assert session.status_code == 200
+    assert session.json()["team"]["status"] == "active"
+
+
 def test_latest_task_state_and_admin_answer_are_available_after_sync(client, game_factory):
     game = game_factory()
     token = game.tokens[0]

@@ -149,15 +149,15 @@ Tylko z `active`. `200` `Lobby` ze statusem `finished` i `finished_at`. Zdarzeni
 
 `POST /api/v1/lobbies/{lobby_id}/teams/{team_id}/kick`
 
-`200` `TeamAdmin` ze `status: kicked`. Zdarzenie `lobby.team_kicked`. Drużyna już `kicked` albo `blocked`: `409 team_not_active`.
+`200` `TeamAdmin` ze `status: kicked`. Zdarzenie `lobby.team_kicked` tylko do tej drużyny i adminów lobby. Drużyna już `kicked` albo `blocked`: `409 team_not_active`.
 
 `POST /api/v1/lobbies/{lobby_id}/teams/{team_id}/block`
 
-`200` ze `status: blocked`. Zdarzenie `lobby.team_blocked`. `409 team_not_active`.
+`200` ze `status: blocked`. Zdarzenie `lobby.team_blocked` tylko do tej drużyny i adminów lobby. `409 team_not_active`.
 
 `DELETE /api/v1/lobbies/{lobby_id}/teams/{team_id}`
 
-`204`. `409 team_has_submissions`. Zdarzenie `lobby.team_removed`.
+`204`. `409 team_has_submissions`. Zdarzenie `lobby.team_removed` tylko do tej drużyny i adminów lobby.
 
 ### Zgłoszenia i pliki
 

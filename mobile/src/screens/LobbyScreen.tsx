@@ -58,6 +58,7 @@ export function LobbyScreen({
   const [pointCount, setPointCount] = useState('1');
   const edited = useRef(false);
   const loadingRef = useRef(false);
+  const teamIdRef = useRef<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [starting, setStarting] = useState(false);
 
@@ -71,6 +72,7 @@ export function LobbyScreen({
         lobbyStatus: data.lobby.status,
       });
       setSession(data);
+      teamIdRef.current = data.team.id;
       if (!edited.current) {
         setOrigin(data.team.origin);
         setPointCount(String(data.team.points_to_visit));
@@ -125,6 +127,7 @@ export function LobbyScreen({
         }
       },
       onExcluded,
+      () => teamIdRef.current,
     );
     return disconnect;
   }, [token, load, onExcluded]);

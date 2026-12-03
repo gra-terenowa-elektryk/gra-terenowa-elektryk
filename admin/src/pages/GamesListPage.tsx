@@ -179,14 +179,20 @@ export function GamesListPage() {
         <li className="border-l-2 border-oat-line pl-4"><strong>3. Prowadź wydarzenie</strong><p className="m-0 text-sm text-forest-muted">Uruchom grę, oceniaj zdjęcia i pobierz raport.</p></li>
       </ol>
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
 
-      <Card aria-labelledby="filter-heading">
+      <Card className="h-full" aria-labelledby="filter-heading">
         <CardHeader>
           <CardTitle id="filter-heading">Filtr</CardTitle>
+          <CardDescription>
+            Ogranicz listę po tytule lub statusie.
+          </CardDescription>
         </CardHeader>
-        <CardContent>
-          <form className="flex max-w-lg flex-col gap-6" onSubmit={applyFilters}>
+        <CardContent className="flex-1">
+          <form
+            className="flex h-full max-w-lg flex-col gap-6"
+            onSubmit={applyFilters}
+          >
             <TextField
               label="Szukaj w tytule"
               name="q"
@@ -216,7 +222,7 @@ export function GamesListPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div>
+            <div className="mt-auto">
               <Button type="submit" variant="secondary">
                 Zastosuj filtr
               </Button>
@@ -225,15 +231,18 @@ export function GamesListPage() {
         </CardContent>
       </Card>
 
-      <Card aria-labelledby="new-game-heading">
+      <Card className="h-full" aria-labelledby="new-game-heading">
         <CardHeader>
           <CardTitle id="new-game-heading">Nowa gra</CardTitle>
           <CardDescription>
             Tytuł wystarczy na start — resztę uzupełnisz w kreatorze.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <form className="flex max-w-lg flex-col gap-6" onSubmit={requestCreate}>
+        <CardContent className="flex-1">
+          <form
+            className="flex h-full max-w-lg flex-col gap-6"
+            onSubmit={requestCreate}
+          >
             <TextField
               label="Tytuł"
               name="title"
@@ -250,7 +259,7 @@ export function GamesListPage() {
               onChange={(e) => setNewDescription(e.target.value)}
               maxLength={4000}
             />
-            <div>
+            <div className="mt-auto">
               <Button type="submit" variant="primary" disabled={creating}>
                 {creating ? 'Tworzenie…' : 'Utwórz i otwórz kreator'}
               </Button>

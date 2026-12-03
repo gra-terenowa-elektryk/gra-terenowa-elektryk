@@ -22,7 +22,7 @@ Dowody: [log_filters.py](../../api/src/app/log_filters.py), [__main__.py](../../
 
 ## I-04 — średnie: brak materiału ilościowego do sprawozdania
 
-Dodano autoryzowane `/lobbies/{id}/report` i `/report.csv`. Eksport wykorzystuje spójny odczyt bazy, zawiera metrykę lobby i zagregowane wskaźniki, bez nazw drużyn, zdjęć, tokenów i GPS. CSV ma separator średnikowy, UTF-8 BOM oraz ochronę wartości zaczynających się od znaków formuły arkusza, także po białych znakach. Raport obejmuje próby, nie liczbę osób ani unikalnych zadań. Wynik może ulec zmianie po synchronizacji offline/ocenie zdjęć; plik zawiera czas i uwagi o zakresie.
+Dodano autoryzowane `/lobbies/{id}/report` i `/report.csv`. Eksport wykorzystuje spójny odczyt bazy, metrykę lobby, listę drużyn w JSON oraz w CSV tabelę wierszy na drużynę (bez tokenów, zdjęć i GPS). CSV ma separator średnikowy, UTF-8 BOM oraz ochronę wartości zaczynających się od znaków formuły arkusza, także po białych znakach. Raport obejmuje próby, nie liczbę osób ani unikalnych zadań. Wynik może ulec zmianie po synchronizacji offline/ocenie zdjęć; plik zawiera czas i uwagi o zakresie.
 
 Dowody: [reports.py](../../api/src/app/routers/reports.py), [test_reports.py](../../api/tests/test_reports.py), [SPRAWOZDANIE.md](../SPRAWOZDANIE.md). Test niezerowych wskaźników kończy prawdziwą trasę w izolowanym API. Zamrożenie treści po rozpoczęciu gry i kopiowanie do nowego szkicu chronią metrykę historycznego wydarzenia.
 

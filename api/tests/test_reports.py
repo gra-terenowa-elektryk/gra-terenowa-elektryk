@@ -31,7 +31,9 @@ def test_report_counts_registered_teams_without_disclosing_names_or_tokens(clien
     assert report["teams"] == {"registered": 1, "active": 1, "finished": 0, "resident": 0, "visitor": 1}
     assert report["activity"]["task_submissions"] == 0
     assert report["checkpoint_count"] == 1
-    assert "Prywatna nazwa" not in response.text
+    assert len(report["team_details"]) == 1
+    assert report["team_details"][0]["team_name"] == "Prywatna nazwa"
+    assert report["team_details"][0]["origin"] == "Gość"
     assert session["access_token"] not in response.text
     assert client.get(f"/api/v1/lobbies/{lobby['id']}/report", headers={
         "Authorization": f"Bearer {session['access_token']}"
@@ -43,10 +45,46 @@ def test_csv_has_polish_encoding_and_escapes_formula_injection(client):
     response = client.get(f"/api/v1/lobbies/{lobby['id']}/report.csv", headers=ADMIN_HEADERS)
     assert response.status_code == 200
     assert response.content.startswith(b"\xef\xbb\xbf")
-    rows = dict(csv.reader(io.StringIO(response.content.decode("utf-8-sig")), delimiter=";"))
-    assert rows["Gra"].startswith("'=HYPERLINK")
-    assert rows["Zarejestrowane drużyny"] == "0"
+    parsed = list(csv.reader(io.StringIO(response.content.decode("utf-8-sig")), delimiter=";"))
+    summary = {}
+    for row in parsed:
+        if len(row) < 2 or not row[0]:
+            break
+        summary[row[0]] = row[1]
+    assert summary["Gra"].startswith("'=HYPERLINK")
+    assert summary["Zarejestrowane drużyny"] == "0"
     assert "attachment" in response.headers["content-disposition"]
+
+
+def test_csv_contains_row_for_each_team(client):
+    lobby = _lobby(client)
+    client.post(
+        "/api/v1/teams/join",
+        json={
+            "join_code": lobby["join_code"],
+            "team_name": "Alfa",
+            "origin": "resident",
+        },
+    )
+    client.post(
+        "/api/v1/teams/join",
+        json={
+            "join_code": lobby["join_code"],
+            "team_name": "Beta",
+            "origin": "visitor",
+        },
+    )
+    response = client.get(
+        f"/api/v1/lobbies/{lobby['id']}/report.csv",
+        headers=ADMIN_HEADERS,
+    )
+    assert response.status_code == 200
+    text = response.content.decode("utf-8-sig")
+    assert "Drużyny" in text
+    assert "Alfa" in text
+    assert "Beta" in text
+    assert "Mieszkaniec" in text
+    assert "Gość" in text
 
 
 def test_report_counts_real_completed_activity(client):

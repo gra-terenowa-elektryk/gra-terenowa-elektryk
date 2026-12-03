@@ -1,4 +1,4 @@
-"""Zagregowane dane do sprawozdania: bez nazw drużyn, zdjęć i współrzędnych."""
+"""Dane do sprawozdania: podsumowanie lobby, lista drużyn (bez tokenów, zdjęć i GPS)."""
 
 import csv
 import io
@@ -11,6 +11,7 @@ from tortoise.transactions import in_transaction
 
 from app.deps import require_admin
 from app.models import Checkpoint, Game, Lobby, Submission, Team, TeamStep
+from app.services.report_teams import build_team_report_rows
 
 router = APIRouter(prefix="/lobbies", tags=["reports"])
 
@@ -34,6 +35,27 @@ class ReportActivity(BaseModel):
     pending_photos: int
 
 
+class ReportTeamDetail(BaseModel):
+    team_id: UUID
+    team_name: str
+    origin: str
+    status: str
+    play_status: str
+    score: int
+    closed_steps: int
+    points_to_visit: int
+    place: int | None
+    joined_at: datetime
+    last_synced_at: datetime | None
+    discovered_steps: int
+    skipped_steps: int
+    clues_used: int
+    task_submissions: int
+    accepted_tasks: int
+    rejected_tasks: int
+    pending_photos: int
+
+
 class LobbyReport(BaseModel):
     generated_at: datetime
     lobby_id: UUID
@@ -45,6 +67,7 @@ class LobbyReport(BaseModel):
     teams: ReportTeams
     activity: ReportActivity
     note: str
+    team_details: list[ReportTeamDetail]
 
 
 async def build_report(lobby_id: UUID) -> LobbyReport:
@@ -53,7 +76,16 @@ async def build_report(lobby_id: UUID) -> LobbyReport:
         if lobby is None:
             raise HTTPException(404, detail={"error": {"code": "not_found", "message": "Nie znaleziono lobby."}})
         game = await Game.get(id=lobby.game_id)
-        teams = await Team.filter(lobby_id=lobby.id).values("id", "status", "play_status", "origin")
+        team_rows = await Team.filter(lobby_id=lobby.id)
+        teams = [
+            {
+                "id": team.id,
+                "status": team.status,
+                "play_status": team.play_status,
+                "origin": team.origin,
+            }
+            for team in team_rows
+        ]
         team_ids = [team["id"] for team in teams]
         steps = await TeamStep.filter(team_id__in=team_ids).values(
             "discovery_confirmed", "story_unlocked", "tasks_skipped", "clues_used"
@@ -85,6 +117,10 @@ async def build_report(lobby_id: UUID) -> LobbyReport:
             note="Stan serwera w chwili eksportu. Drużyna nie oznacza liczby osób. "
             "Dane offline mogą dotrzeć później; zgłoszenia to próby, a nie unikalne zadania. "
             "Aktywność obejmuje także drużyny wykluczone. Eksport nie zawiera danych usuniętych drużyn.",
+            team_details=[
+                ReportTeamDetail.model_validate(row)
+                for row in await build_team_report_rows(team_rows)
+            ],
         )
 
 
@@ -126,6 +162,52 @@ async def download_report(lobby_id: UUID, _: None = Depends(require_admin)) -> R
         ("Zdjęcia oczekujące na ocenę", report.activity.pending_photos), ("Uwagi", report.note),
     ]
     writer.writerows((label, _spreadsheet_safe(value)) for label, value in rows)
+    writer.writerow([])
+    writer.writerow(["Drużyny"])
+    team_headers = [
+        "Nazwa drużyny",
+        "Pochodzenie",
+        "Status drużyny",
+        "Postęp gry",
+        "Wynik",
+        "Zamknięte kroki",
+        "Planowana liczba punktów",
+        "Miejsce w rankingu",
+        "Dołączenie (UTC)",
+        "Ostatnia synchronizacja (UTC)",
+        "Potwierdzone odkrycia",
+        "Pominięte zestawy zadań",
+        "Wykorzystane podpowiedzi",
+        "Wysłane próby zadań",
+        "Zaliczone próby",
+        "Odrzucone próby",
+        "Zdjęcia oczekujące na ocenę",
+        "Identyfikator drużyny",
+    ]
+    writer.writerow(team_headers)
+    for team in report.team_details:
+        writer.writerow(
+            [
+                _spreadsheet_safe(team.team_name),
+                _spreadsheet_safe(team.origin),
+                _spreadsheet_safe(team.status),
+                _spreadsheet_safe(team.play_status),
+                team.score,
+                team.closed_steps,
+                team.points_to_visit,
+                team.place if team.place is not None else "",
+                team.joined_at.isoformat(),
+                team.last_synced_at.isoformat() if team.last_synced_at else "",
+                team.discovered_steps,
+                team.skipped_steps,
+                team.clues_used,
+                team.task_submissions,
+                team.accepted_tasks,
+                team.rejected_tasks,
+                team.pending_photos,
+                team.team_id,
+            ]
+        )
     return Response(content=("\ufeff" + output.getvalue()).encode("utf-8"),
                     media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="raport-{lobby_id}.csv"'})

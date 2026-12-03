@@ -185,7 +185,7 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
           </View>
           <View style={styles.partnerMark}>
             <Image
-              source={require('../../assets/erasmus-school-logo.jpg')}
+              source={require('../../assets/erasmus-school-logo.png')}
               style={styles.partnerLogo}
               resizeMode="contain"
               accessible

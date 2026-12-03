@@ -30,9 +30,9 @@ export function PanelLayout({ children }: PanelLayoutProps) {
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-oat-line px-[var(--padding-page)] py-3 text-sm text-forest-muted">
         <div className="flex items-center gap-3">
           <img
-            src="/erasmus-school-logo.jpg"
+            src="/erasmus-school-logo.png"
             alt="Logo Zespołu Szkół Zawodowych im. Marii Skłodowskiej-Curie w Płocku"
-            className="h-12 w-12 shrink-0 rounded-lg bg-white p-0.5 object-contain"
+            className="h-12 w-12 shrink-0 rounded-lg object-contain"
             loading="lazy"
           />
           <span className="max-w-xs text-xs">

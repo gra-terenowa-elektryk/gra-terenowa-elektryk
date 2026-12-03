@@ -242,8 +242,12 @@ async def task_is_closed(
         task_id=task_id,
         kind="task",
     )
+    task = await CheckpointTask.get_or_none(id=task_id)
+    task_type = task.task_type if task else ""
     for row in subs:
         if row.verification_status in ("accepted", "auto_accepted", "pending"):
+            return True
+        if row.verification_status == "rejected" and task_type != "photo_upload":
             return True
     return False
 

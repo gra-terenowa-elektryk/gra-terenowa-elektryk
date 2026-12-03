@@ -428,13 +428,36 @@ def test_block_does_not_exclude_other_team_sessions(client, game_factory):
     assert session.json()["team"]["status"] == "active"
 
 
-def test_latest_task_state_and_admin_answer_are_available_after_sync(client, game_factory):
+def test_wrong_auto_graded_answer_advances_story(client, game_factory):
     game = game_factory()
     token = game.tokens[0]
     step = game.packs[0]["steps"][0]
     discover(client, token, step["checkpoint_id"])
     wrong = submit(client, token, step, payload(answer_text="błędne"))
-    assert wrong.json()["data"]["verification_status"] == "rejected"
+    data = wrong.json()["data"]
+    assert data["verification_status"] == "rejected"
+    assert data["story_unlocked"] is True
+    assert data["points_awarded"] == 0
+    pack_step = client.get("/api/v1/teams/game", headers=headers(token)).json()["data"]["steps"][0]
+    assert pack_step["story_unlocked"] is True
+    assert pack_step["task_states"] == [
+        {
+            "task_id": step["tasks"][0]["id"],
+            "verification_status": "rejected",
+            "points_awarded": 0,
+            "review_note": "",
+        }
+    ]
+    retry = submit(client, token, step)
+    assert retry.status_code == 409
+    assert retry.json()["error"]["code"] == "task_already_completed"
+
+
+def test_latest_task_state_and_admin_answer_are_available_after_sync(client, game_factory):
+    game = game_factory()
+    token = game.tokens[0]
+    step = game.packs[0]["steps"][0]
+    discover(client, token, step["checkpoint_id"])
     correct = submit(client, token, step)
     state = client.get("/api/v1/teams/game", headers=headers(token)).json()["data"]["steps"][0]["task_states"]
     assert state == [{"task_id": step["tasks"][0]["id"], "verification_status": "auto_accepted", "points_awarded": 5, "review_note": ""}]

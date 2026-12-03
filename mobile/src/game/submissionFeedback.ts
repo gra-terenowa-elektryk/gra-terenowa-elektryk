@@ -39,21 +39,21 @@ export function feedbackFromFlush(
           'Punkty zostaną doliczone po ocenie organizatora. Możecie czytać notatkę.',
       };
     }
+    const storyTail =
+      storyUnlocked && hasMoreSteps
+        ? ' Przeczytajcie notatkę, potem przejdźcie do następnego punktu.'
+        : storyUnlocked
+          ? ' Przeczytajcie notatkę.'
+          : '';
     if (accepted) {
-      const tail =
-        storyUnlocked && hasMoreSteps
-          ? ' Przeczytajcie notatkę, potem przejdźcie do następnego punktu.'
-          : storyUnlocked
-            ? ' Przeczytajcie notatkę.'
-            : '';
       return {
         title: 'Poprawna odpowiedź',
-        description: `${formatPoints(points)}.${tail}`,
+        description: `${formatPoints(points)}.${storyTail}`,
       };
     }
     return {
       title: 'Niepoprawna odpowiedź',
-      description: `${formatPoints(points)}. Spróbujcie jeszcze raz.`,
+      description: `${formatPoints(points)}. Możecie przejść dalej.${storyTail}`,
     };
   }
 

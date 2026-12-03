@@ -1,15 +1,37 @@
 import type { TeamSubmissionRow } from '../api/contracts';
 import type { OutboxEntry } from '../outbox/types';
-import type { GamePack, StepLocalState } from './types';
+import type { GamePack, GamePackTask, StepLocalState } from './types';
 
 const accepted = (status?: string) =>
   status === 'accepted' || status === 'auto_accepted';
 
+function taskTypeById(
+  tasks: GamePackTask[],
+  taskId: string,
+): string | undefined {
+  return tasks.find((task) => task.id === taskId)?.task_type;
+}
+
+function countsAsDoneForProgress(
+  taskType: string | undefined,
+  verificationStatus: string | undefined,
+): boolean {
+  if (accepted(verificationStatus)) return true;
+  return (
+    verificationStatus === 'rejected' &&
+    Boolean(taskType) &&
+    taskType !== 'photo_upload'
+  );
+}
+
 export function packHasRejectedPhotoTask(pack: GamePack): boolean {
   return pack.data.steps.some((step) =>
-    (step.task_states ?? []).some(
-      (task) => task.verification_status === 'rejected',
-    ),
+    (step.task_states ?? []).some((task) => {
+      const taskType = taskTypeById(step.tasks, task.task_id);
+      return (
+        task.verification_status === 'rejected' && taskType === 'photo_upload'
+      );
+    }),
   );
 }
 
@@ -39,19 +61,25 @@ export function projectProgress(
     };
     const taskStates = base.task_states ?? [];
     for (const task of taskStates) {
+      const taskType = taskTypeById(base.tasks, task.task_id);
       if (accepted(task.verification_status))
         state.completedTaskIds.push(task.task_id);
       else if (task.verification_status === 'pending')
         state.pendingPhotoTaskIds.push(task.task_id);
+      else if (countsAsDoneForProgress(taskType, task.verification_status))
+        state.completedTaskIds.push(task.task_id);
     }
     for (const row of submissions.filter(
       (row) => row.checkpoint_id === base.checkpoint_id && row.task_id,
     )) {
       if (taskStates.some((task) => task.task_id === row.task_id)) continue;
+      const taskType = taskTypeById(base.tasks, row.task_id!);
       if (accepted(row.verification_status))
         state.completedTaskIds.push(row.task_id!);
       else if (row.verification_status === 'pending')
         state.pendingPhotoTaskIds.push(row.task_id!);
+      else if (countsAsDoneForProgress(taskType, row.verification_status))
+        state.completedTaskIds.push(row.task_id!);
     }
     for (const entry of stepEntries) {
       const row = submissions.find(
@@ -60,13 +88,19 @@ export function projectProgress(
       const taskState = taskStates.find(
         (task) => task.task_id === entry.taskId,
       );
+      const taskType = entry.taskId
+        ? taskTypeById(base.tasks, entry.taskId)
+        : undefined;
       const status =
         (entry.status === 'acked'
           ? taskState?.verification_status
           : undefined) ??
         row?.verification_status ??
         entry.verificationStatus;
-      if (status === 'rejected') continue;
+      if (status === 'rejected') {
+        if (entry.kind !== 'task' || !countsAsDoneForProgress(taskType, status))
+          continue;
+      }
       const queued =
         (entry.status === 'pending' || entry.status === 'uploading') && !row;
       switch (entry.kind) {
@@ -93,7 +127,10 @@ export function projectProgress(
               entry.photoUri
             ) {
               state.pendingPhotoTaskIds.push(entry.taskId);
-            } else if (queued && !entry.photoUri) {
+            } else if (
+              countsAsDoneForProgress(taskType, status) ||
+              (queued && !entry.photoUri)
+            ) {
               state.completedTaskIds.push(entry.taskId);
             }
           }
@@ -115,15 +152,20 @@ export function projectProgress(
     const allDone =
       state.tasksSkipped || base.tasks.every((task) => done.has(task.id));
     const rejectedPhoto =
-      taskStates.some(
-        (task) =>
-          task.verification_status === 'rejected' && !done.has(task.task_id),
-      ) ||
+      taskStates.some((task) => {
+        const taskType = taskTypeById(base.tasks, task.task_id);
+        return (
+          task.verification_status === 'rejected' &&
+          taskType === 'photo_upload' &&
+          !done.has(task.task_id)
+        );
+      }) ||
       submissions.some(
         (row) =>
           row.checkpoint_id === base.checkpoint_id &&
           row.verification_status === 'rejected' &&
           row.task_id &&
+          taskTypeById(base.tasks, row.task_id) === 'photo_upload' &&
           !done.has(row.task_id),
       );
     state.storyUnlocked =

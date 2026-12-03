@@ -161,10 +161,34 @@ test('notatka jest widoczna przed przejściem do kolejnego kroku', () => {
   result.steps.point.storyRead = true;
   assert.equal(findCurrentStep(p, result.steps), null);
 });
+test('błędna odpowiedź auto-oceniana odblokowuje notatkę', () => {
+  const p = pack();
+  p.data.steps[0].discovery_confirmed = true;
+  p.data.steps[0].task_states = [
+    {
+      task_id: 'task',
+      verification_status: 'rejected',
+      points_awarded: 0,
+      review_note: '',
+    },
+  ];
+  const result = projectProgress(p, [], {});
+  assert.equal(result.steps.point.storyUnlocked, true);
+  assert.deepEqual(result.steps.point.completedTaskIds, ['task']);
+});
 test('odrzucone zdjęcie otwiera zadanie i cofa przeczytanie notatki', () => {
   const p = pack();
   p.data.steps[0].discovery_confirmed = true;
   p.data.steps[0].story_unlocked = true;
+  p.data.steps[0].tasks = [
+    {
+      id: 'task',
+      order: 0,
+      prompt: 'Zdjęcie',
+      task_type: 'photo_upload',
+      task_config: { requires_admin_approval: true },
+    },
+  ];
   const result = projectProgress(
     p,
     [
@@ -294,6 +318,15 @@ test('stan zadania w paczce ma pierwszeństwo nad nieaktualnym cache zgłoszeń'
   const p = pack();
   p.data.steps[0].discovery_confirmed = true;
   p.data.steps[0].story_unlocked = true;
+  p.data.steps[0].tasks = [
+    {
+      id: 'task',
+      order: 0,
+      prompt: 'Zdjęcie',
+      task_type: 'photo_upload',
+      task_config: { requires_admin_approval: true },
+    },
+  ];
   p.data.steps[0].task_states = [
     {
       task_id: 'task',

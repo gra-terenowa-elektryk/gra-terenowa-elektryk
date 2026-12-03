@@ -19,8 +19,8 @@ from app.schemas import (
 )
 from app.services.game_detail import checkpoint_count, game_to_detail
 from app.services.game_duplicate import duplicate_game
-from app.services.publish import raise_if_game_in_use, validate_game_publishable
-from app.services.lobby_guard import raise_if_game_archived, raise_if_lobby_active
+from app.services.publish import validate_game_publishable
+from app.services.lobby_guard import raise_if_game_archived
 from app.services.transactions import AtomicRoute
 
 router = APIRouter(prefix="/games", tags=["games"], route_class=AtomicRoute)
@@ -144,18 +144,6 @@ async def update_game(
 
     await raise_if_game_archived(game_id)
     if body.scoring is not None:
-        try:
-            await raise_if_lobby_active(game_id)
-        except HTTPException:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "error": {
-                        "code": "scoring_locked",
-                        "message": "Punktacja jest zablokowana przy aktywnym lobby.",
-                    }
-                },
-            )
         game.scoring = body.scoring.model_dump()
 
     if body.title is not None:
@@ -223,7 +211,6 @@ async def revert_game_to_draft(
         count = await checkpoint_count(game)
         return _game_to_detail(game, count)
 
-    await raise_if_game_in_use(game_id)
     game.status = "draft"
     await game.save(update_fields=["status", "updated_at"])
     count = await checkpoint_count(game)

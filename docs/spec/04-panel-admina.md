@@ -21,7 +21,7 @@ Pusty wynik filtra zostaje na tej stronie, bez przekierowania.
 Sekcje jednej gry (`GET /games/{game_id}`):
 
 - Metryka: tytuł, opis, `welcome_text`, `rules_text`. Zapis `PATCH /games/{id}`.
-- Punktacja: `discovery_base`, `task_base`, `clue_1_cost`, `clue_2_cost`, `task_skip_cost`. Zapis punktacji idzie osobnym `PATCH`, żeby `409 scoring_locked` nie odrzucał razem z nim tytułu i zasad. Przy tym błędzie pola punktacji przechodzą w tryb tylko do odczytu.
+- Punktacja: `discovery_base`, `task_base`, `clue_1_cost`, `clue_2_cost`, `task_skip_cost`. Zapis punktacji idzie osobnym `PATCH` (te same reguły co reszta treści — blokada dopiero po starcie pierwszej trasy drużyny).
 - Lista punktów po `sort_order`. Wybór punktu otwiera formularz i centruje mapę.
 
 Formularz punktu:
@@ -41,7 +41,7 @@ Zadania punktu, lista po `order`:
 - zmiana kolejności woła `PUT .../tasks/order`,
 - usunięcie ostatniego zadania opublikowanej gry pokazuje `409 last_task`.
 
-Publikacja: `POST .../publish`. Błąd `409 game_not_publishable` pokazuje `details` (który punkt, które pole). Cofnięcie: `POST .../revert-to-draft`. `409 game_in_use` zostaje przy statusie `published`.
+Publikacja: `POST .../publish`. Błąd `409 game_not_publishable` pokazuje `details` (który punkt, które pole). Cofnięcie: `POST .../revert-to-draft`. `409 game_archived` po rozpoczętej trasie drużyny.
 
 Widok admina pokazuje poprawne odpowiedzi. To nie jest widok drużyny.
 

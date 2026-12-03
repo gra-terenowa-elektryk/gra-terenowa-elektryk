@@ -98,7 +98,7 @@ Kody HTTP:
 - `draft` — edycja treści.
 - `published` — wolno założyć lobby.
 - Publikacja wymaga co najmniej jednego punktu i co najmniej jednego zadania na każdym punkcie oraz poprawnego `task_config`.
-- Cofnięcie do `draft` zwraca `409 game_in_use`, gdy istnieje lobby `waiting` albo `active`.
+- Cofnięcie do `draft` jest dozwolone, dopóki żadna drużyna nie zapisała trasy (`409 game_archived` po pierwszym starcie trasy).
 
 ### Lobby
 
@@ -106,7 +106,7 @@ Kody HTTP:
 - `active` — admin wystartował. Drużyny czytają powitanie i mogą wylosować trasę.
 - `finished` — admin zamknął lobby. Nowe dołączenia i nowe starty drużyn stoją. Push trasy zrobionej offline nadal wchodzi, dopóki drużyna nie jest `kicked` ani `blocked`.
 
-Start lobby: gra `published`, lobby `waiting`, co najmniej jedna drużyna `active`. Start nie losuje tras. Losowanie jest przy „Rozpocznij grę” i bierze listę punktów gry z tej chwili. Edycja przy lobby `active` jest zablokowana. Po zapisaniu dowolnej trasy treść i punktacja pozostają zamrożone także po zakończeniu lub wykluczeniu drużyn (`409 game_archived`). Nowe wydarzenie z inną treścią przygotowuje się przez utworzenie kopii gry.
+Start lobby: gra `published`, lobby `waiting`, co najmniej jedna drużyna `active`. Start nie losuje tras. Losowanie jest przy „Rozpocznij grę” i bierze listę punktów gry z tej chwili. Edycja treści i cofnięcie publikacji są dozwolone, dopóki żadna drużyna nie zapisała trasy. Po zapisaniu dowolnej trasy treść i punktacja pozostają zamrożone także po zakończeniu lub wykluczeniu drużyn (`409 game_archived`). Nowe wydarzenie z inną treścią przygotowuje się przez utworzenie kopii gry.
 
 ### Drużyna
 

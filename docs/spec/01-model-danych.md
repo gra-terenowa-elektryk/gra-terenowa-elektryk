@@ -304,8 +304,8 @@ Gość, który doszedł i rozwiązał jedno zadanie: `5 + 5 = 10`.
 ## Reguły przejść
 
 - Publikacja: każdy punkt ma kompletny `task_config` swojego typu i co najmniej jedno zadanie.
-- Cofnięcie do `draft`: brak lobby `waiting` i `active`.
-- Edycja treści, punktacji i kolejności oraz cofnięcie publikacji po jakiejkolwiek zapisanej trasie/kroku: `409 game_archived`, niezależnie od statusu drużyny i lobby. Przed losowaniem tras aktywne lobby nadal blokuje edycję przez `409 lobby_active`. Rozpoczętej drużyny nie usuwa się fizycznie (`409 team_route_started`); moderacja odbywa się przez kick/block.
+- Cofnięcie do `draft`: dozwolone, dopóki nie ma zapisanej trasy drużyny; po starcie pierwszej trasy `409 game_archived`.
+- Edycja treści, punktacji i kolejności oraz cofnięcie publikacji po jakiejkolwiek zapisanej trasie/kroku: `409 game_archived`, niezależnie od statusu drużyny i lobby. Rozpoczętej drużyny nie usuwa się fizycznie (`409 team_route_started`); moderacja odbywa się przez kick/block.
 - Usunięcie gry: `409 game_has_lobbies`, gdy istnieje jakiekolwiek lobby.
 - Start lobby: gra `published`, status `waiting`, co najmniej jedna drużyna `status: active`.
 - Start drużyny: lobby `active`, `play_status: ready`, `points_to_visit` w zakresie.

@@ -2,7 +2,7 @@ from uuid import UUID
 
 from fastapi import HTTPException, status
 
-from app.models import Checkpoint, CheckpointTask, Game, Lobby
+from app.models import Checkpoint, CheckpointTask, Game
 from app.schemas import ErrorDetail
 from app.services.task_config import validate_task_config
 
@@ -82,22 +82,6 @@ async def validate_game_publishable(game: Game) -> None:
                     "code": "game_not_publishable",
                     "message": "Gra nie spełnia warunków publikacji.",
                     "details": all_details,
-                }
-            },
-        )
-
-
-async def raise_if_game_in_use(game_id: UUID) -> None:
-    if await Lobby.filter(
-        game_id=game_id,
-        status__in=["waiting", "active"],
-    ).exists():
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={
-                "error": {
-                    "code": "game_in_use",
-                    "message": "Istnieje lobby waiting lub active — nie można cofnąć do szkicu.",
                 }
             },
         )

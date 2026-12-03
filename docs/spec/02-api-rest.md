@@ -41,8 +41,6 @@ Body `GameUpdate`: dowolne z `title`, `description`, `welcome_text`, `rules_text
 
 `200` `Game`.
 
-`409 scoring_locked` — zmiana `scoring`, gdy istnieje lobby `active`.
-
 `DELETE /api/v1/games/{game_id}`
 
 `204`. `409 game_has_lobbies`.
@@ -57,7 +55,7 @@ Body `GameUpdate`: dowolne z `title`, `description`, `welcome_text`, `rules_text
 
 `200` `Game` ze statusem `draft`.
 
-`409 game_in_use` — istnieje lobby `waiting` albo `active`.
+`409 game_archived` — po zapisaniu pierwszej trasy drużyny (jak przy edycji treści).
 
 ### Punkty
 
@@ -69,7 +67,7 @@ Body `GameUpdate`: dowolne z `title`, `description`, `welcome_text`, `rules_text
 
 Body `CheckpointCreate`: `place_name`, `clue_text`, `story_text`, `extra_clue_text`, `letter_mask`, `confirm_by`, `reveal_as`, `lat`, `lng`, `radius_m`. `sort_order` opcjonalny; brak = max + 1.
 
-`201` `Checkpoint`. `409 lobby_active`. `422` przy współrzędnych albo promieniu poza zakresem.
+`201` `Checkpoint`. `409 game_archived`. `422` przy współrzędnych albo promieniu poza zakresem.
 
 `GET /api/v1/games/{game_id}/checkpoints/{checkpoint_id}`
 
@@ -79,11 +77,11 @@ Body `CheckpointCreate`: `place_name`, `clue_text`, `story_text`, `extra_clue_te
 
 Body `CheckpointUpdate`: dowolne pole z create oraz `sort_order`.
 
-`200` `Checkpoint`. `409 lobby_active`.
+`200` `Checkpoint`. `409 game_archived`.
 
 `DELETE /api/v1/games/{game_id}/checkpoints/{checkpoint_id}`
 
-`204`. Potem serwer domyka dziury w `sort_order`. `409 lobby_active`.
+`204`. Potem serwer domyka dziury w `sort_order`. `409 game_archived`.
 
 ### Zadania punktu
 
@@ -95,23 +93,23 @@ Body `CheckpointUpdate`: dowolne pole z create oraz `sort_order`.
 
 Body `CheckpointTaskCreate`: `prompt`, `task_type`, `task_config`, opcjonalny `order` (brak = max + 1).
 
-`201` `CheckpointTask`. `409 lobby_active`. `422 invalid_task_config` — kształt niezgodny z [modelem](01-model-danych.md).
+`201` `CheckpointTask`. `409 game_archived`. `422 invalid_task_config` — kształt niezgodny z [modelem](01-model-danych.md).
 
 `PATCH /api/v1/checkpoints/{checkpoint_id}/tasks/{task_id}`
 
 Body `CheckpointTaskUpdate`: `prompt`, `task_type`, `task_config`, `order`.
 
-`200`. `409 lobby_active`. `422 invalid_task_config`.
+`200`. `409 game_archived`. `422 invalid_task_config`.
 
 `DELETE /api/v1/checkpoints/{checkpoint_id}/tasks/{task_id}`
 
-`204`. Domknięcie `order`. `409 lobby_active`. `409 last_task` gdy gra jest `published` i to ostatnie zadanie punktu. W `draft` wolno zostać przy pustym punkcie do czasu publikacji.
+`204`. Domknięcie `order`. `409 game_archived`. `409 last_task` gdy gra jest `published` i to ostatnie zadanie punktu. W `draft` wolno zostać przy pustym punkcie do czasu publikacji.
 
 `PUT /api/v1/checkpoints/{checkpoint_id}/tasks/order`
 
 Body: `{ "task_ids": ["uuid", "..."] }` — permutacja wszystkich zadań tego punktu.
 
-`200` lista zadań z nowym `order`. `422 order_mismatch` gdy zbiór id się nie zgadza. `409 lobby_active`.
+`200` lista zadań z nowym `order`. `422 order_mismatch` gdy zbiór id się nie zgadza. `409 game_archived`.
 
 ### Lobby
 

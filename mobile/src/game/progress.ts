@@ -5,6 +5,14 @@ import type { GamePack, StepLocalState } from './types';
 const accepted = (status?: string) =>
   status === 'accepted' || status === 'auto_accepted';
 
+export function packHasRejectedPhotoTask(pack: GamePack): boolean {
+  return pack.data.steps.some((step) =>
+    (step.task_states ?? []).some(
+      (task) => task.verification_status === 'rejected',
+    ),
+  );
+}
+
 /** Stan serwera + trwały dziennik działań; cache widoku nie zastępuje decyzji serwera. */
 export function projectProgress(
   pack: GamePack,

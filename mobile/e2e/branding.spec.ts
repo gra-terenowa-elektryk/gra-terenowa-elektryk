@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { skipIntroScreens } from './helpers';
 
 test('ekran dołączania pokazuje logo szkoły i podpis Erasmus+', async ({ page }) => {
+  await skipIntroScreens(page);
   await page.goto('/');
 
   const logo = page.getByRole('img', {

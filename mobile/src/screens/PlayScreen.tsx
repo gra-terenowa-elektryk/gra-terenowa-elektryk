@@ -22,7 +22,7 @@ import {
 } from '../game/validateTaskInput';
 import { loadStepLocalState, saveStepLocalState } from '../game/localPlay';
 import { navigationTarget } from '../game/navigationTarget';
-import { projectProgress } from '../game/progress';
+import { packHasRejectedPhotoTask, projectProgress } from '../game/progress';
 import {
   findCurrentStep,
   parseGamePack,
@@ -157,7 +157,12 @@ export function PlayScreen({ token, onExcluded, onLeave }: Props) {
     setLocalSteps(progress.steps);
     setLocalScore(progress.score);
     setPendingOutbox(hasPendingOutbox(entries));
-    if (rawFinish) setFinishResult(JSON.parse(rawFinish));
+    if (rawFinish && parsed && packHasRejectedPhotoTask(parsed)) {
+      await AsyncStorage.removeItem(FINISH_KEY);
+      setFinishResult(null);
+    } else if (rawFinish) {
+      setFinishResult(JSON.parse(rawFinish));
+    }
   }, []);
 
   const refreshOnline = useCallback(async () => {

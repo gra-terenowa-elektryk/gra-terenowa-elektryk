@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { fillJoinForm, skipIntroScreens } from './helpers';
 
 test('trasa offline, odświeżenie strony i trwały oficjalny wynik', async ({
   page,
   context,
 }) => {
   test.setTimeout(60_000);
+  await skipIntroScreens(page);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   let phase = 'ready';
@@ -195,11 +197,7 @@ test('trasa offline, odświeżenie strony i trwały oficjalny wynik', async ({
     });
   });
   await page.goto('/');
-  await page.getByRole('textbox', { name: 'Kod lobby' }).fill('ABC234');
-  await page
-    .getByRole('textbox', { name: 'Nazwa drużyny' })
-    .fill('Patrol Wisła');
-  await page.getByRole('button', { name: 'Dołącz', exact: true }).click();
+  await fillJoinForm(page, 'ABC234', 'Patrol Wisła');
   await page
     .getByRole('button', { name: 'Rozpocznij grę', exact: true })
     .click();
@@ -300,6 +298,7 @@ test('trasa offline, odświeżenie strony i trwały oficjalny wynik', async ({
 test('odrzucone zdjęcie po finish otwiera poprawę i umożliwia pominięcie gościowi', async ({
   page,
 }) => {
+  await skipIntroScreens(page);
   const cachedTeam = {
     id: 'team-review',
     team_name: 'Goście',
@@ -371,6 +370,7 @@ test('odrzucone zdjęcie po finish otwiera poprawę i umożliwia pominięcie go�
   const cached = makePack(true);
   await page.addInitScript(
     ({ pack, team }) => {
+      localStorage.setItem('play_onboarding_seen', '1');
       localStorage.setItem('team_access_token', 'review-token');
       localStorage.setItem('game_pack_json', JSON.stringify(pack));
       localStorage.setItem(
@@ -441,9 +441,7 @@ test('odrzucone zdjęcie po finish otwiera poprawę i umożliwia pominięcie go�
   await expect(
     page.getByText('Oficjalny wynik', { exact: true }),
   ).not.toBeVisible();
-  page.on('dialog', (dialog) => {
-    void dialog.accept();
-  });
+  await page.getByRole('button', { name: 'Pomiń', exact: true }).click();
   await page
     .getByRole('button', { name: 'Pomiń zadania', exact: true })
     .click();

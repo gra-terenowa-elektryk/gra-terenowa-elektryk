@@ -10,7 +10,7 @@ function Input({
     <input
       type={type}
       className={cn(
-        'flex min-h-12 w-full rounded-md border border-input bg-oat-sunken px-4 py-2 text-base text-forest transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-forest-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-tomato',
+        'flex min-h-12 w-full rounded-xl border-2 border-input bg-oat-sunken px-4 py-2 text-sm font-medium text-forest transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-forest-muted focus-visible:border-duo-blue-dark focus-visible:bg-white focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:border-duo-red-dark',
         className,
       )}
       {...props}

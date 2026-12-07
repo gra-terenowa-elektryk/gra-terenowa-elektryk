@@ -5,7 +5,7 @@ function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        'flex flex-col gap-6 rounded-lg border border-oat-line bg-card p-4 text-card-foreground shadow-[var(--shadow-raised)]',
+        'flex flex-col gap-6 rounded-2xl border-2 border-oat-line bg-card p-5 text-card-foreground shadow-[var(--shadow-raised)]',
         className,
       )}
       {...props}
@@ -21,7 +21,10 @@ function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
 
 function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
   return (
-    <h2 className={cn('text-base font-semibold text-forest', className)} {...props} />
+    <h2
+      className={cn('font-display text-lg font-extrabold text-forest', className)}
+      {...props}
+    />
   );
 }
 

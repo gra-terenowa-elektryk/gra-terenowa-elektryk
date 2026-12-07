@@ -5,6 +5,7 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
+  size?: 'default' | 'sm' | 'lg' | 'icon';
   children: ReactNode;
   asChild?: boolean;
 };
@@ -30,6 +31,7 @@ function uiVariant(
 
 export function Button({
   variant = 'secondary',
+  size,
   className,
   children,
   type = 'button',
@@ -40,6 +42,7 @@ export function Button({
     <UiButton
       type={asChild ? undefined : type}
       variant={uiVariant(variant)}
+      size={size}
       className={className}
       asChild={asChild}
       {...rest}

@@ -302,6 +302,49 @@ export const updateGameApiV1GamesGameIdPatch = async (gameId: string,
 
 
 
+export type deleteGameApiV1GamesGameIdDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteGameApiV1GamesGameIdDeleteResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type deleteGameApiV1GamesGameIdDeleteResponseSuccess = (deleteGameApiV1GamesGameIdDeleteResponse204) & {
+  headers: Headers;
+};
+export type deleteGameApiV1GamesGameIdDeleteResponseError = (deleteGameApiV1GamesGameIdDeleteResponse422) & {
+  headers: Headers;
+};
+
+export type deleteGameApiV1GamesGameIdDeleteResponse = (deleteGameApiV1GamesGameIdDeleteResponseSuccess | deleteGameApiV1GamesGameIdDeleteResponseError)
+
+export const getDeleteGameApiV1GamesGameIdDeleteUrl = (gameId: string,) => {
+
+
+
+
+  return `/api/v1/games/${gameId}`
+}
+
+/**
+ * @summary Delete Game
+ */
+export const deleteGameApiV1GamesGameIdDelete = async (gameId: string, options?: Parameters<typeof customInstance>[1]): Promise<deleteGameApiV1GamesGameIdDeleteResponse> => {
+
+  return customInstance<deleteGameApiV1GamesGameIdDeleteResponse>(getDeleteGameApiV1GamesGameIdDeleteUrl(gameId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
 export type publishGameApiV1GamesGameIdPublishPostResponse200 = {
   data: GameSchema
   status: 200

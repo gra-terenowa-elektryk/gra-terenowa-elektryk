@@ -1,5 +1,6 @@
 import {
   createGameApiV1GamesPost,
+  deleteGameApiV1GamesGameIdDelete,
   getGameApiV1GamesGameIdGet,
   listGamesApiV1GamesGet,
   publishGameApiV1GamesGameIdPublishPost,
@@ -77,4 +78,8 @@ export async function revertGameToDraft(gameId: string): Promise<Game> {
   return unwrapOrval<Game>(
     await revertGameToDraftApiV1GamesGameIdRevertToDraftPost(gameId),
   );
+}
+
+export async function deleteGame(gameId: string): Promise<void> {
+  unwrapOrval(await deleteGameApiV1GamesGameIdDelete(gameId));
 }

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
+  deleteGame,
   getGame,
   publishGame,
   revertGameToDraft,
@@ -60,6 +61,9 @@ export function GameEditorPage() {
   const [publishOpen, setPublishOpen] = useState(false);
   const [duplicateBusy, setDuplicateBusy] = useState(false);
   const [duplicateError, setDuplicateError] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [metaForkOpen, setMetaForkOpen] = useState(false);
   const [scoringForkOpen, setScoringForkOpen] = useState(false);
   const metadataDirty = Boolean(game && (title !== game.title || description !== game.description || welcomeText !== game.welcome_text || rulesText !== game.rules_text));
@@ -211,6 +215,32 @@ export function GameEditorPage() {
     setMetaError(null);
     setScoringError(null);
     setDiscardOpen(false);
+  }
+
+  async function handleDelete() {
+    if (
+      !gameId
+      || deleteBusy
+      || metadataDirty
+      || scoringDirty
+      || hasPlayHistory
+    ) {
+      setDeleteOpen(false);
+      return;
+    }
+    setDeleteBusy(true);
+    setDeleteError(null);
+    try {
+      await deleteGame(gameId);
+      navigate('/');
+    } catch (err) {
+      setDeleteError(
+        err instanceof HttpError ? err.message : 'Nie udało się usunąć gry.',
+      );
+    } finally {
+      setDeleteBusy(false);
+      setDeleteOpen(false);
+    }
   }
 
   async function handleDuplicate() {
@@ -537,6 +567,44 @@ export function GameEditorPage() {
         </CardContent>
       </Card>
 
+      <Card aria-labelledby="delete-heading">
+        <CardHeader>
+          <CardTitle id="delete-heading">Usuń grę</CardTitle>
+          <CardDescription>
+            {hasPlayHistory
+              ? 'Gry z historią rozgrywki nie można usunąć — wyniki i lobby pozostają przy oryginalnej grze.'
+              : 'Trwale usuwa grę wraz z punktami, zadaniami i powiązanymi lobby. Tej operacji nie cofniesz.'}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          {deleteError ? (
+            <Alert variant="destructive">{deleteError}</Alert>
+          ) : null}
+          <div>
+            <DuoButton
+              type="button"
+              variant="danger"
+              disabled={
+                hasPlayHistory
+                || deleteBusy
+                || metadataDirty
+                || scoringDirty
+                || metaSaving
+                || scoringSaving
+                || publishBusy
+                || duplicateBusy
+              }
+              onClick={() => {
+                setDeleteError(null);
+                setDeleteOpen(true);
+              }}
+            >
+              {deleteBusy ? 'Usuwanie…' : 'Usuń grę'}
+            </DuoButton>
+          </div>
+        </CardContent>
+      </Card>
+
       <ConfirmDialog
         open={metaConfirmOpen}
         onOpenChange={setMetaConfirmOpen}
@@ -620,6 +688,16 @@ export function GameEditorPage() {
         busy={publishBusy}
         error={publishMessage}
         onConfirm={() => void handleRevert()}
+      />
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="Usunąć grę na stałe?"
+        description="Znikną wszystkie punkty, zadania i nieużyte lobby tej gry. Nie da się tego cofnąć."
+        confirmLabel="Usuń grę"
+        busy={deleteBusy}
+        error={deleteError}
+        onConfirm={() => void handleDelete()}
       />
       <UnsavedChangesDialog dirty={metadataDirty || scoringDirty} />
     </div>

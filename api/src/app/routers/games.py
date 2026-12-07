@@ -269,3 +269,43 @@ async def copy_game(
     duplicate = await duplicate_game(source)
     response.headers["Location"] = f"/api/v1/games/{duplicate.id}"
     return await _game_to_detail(duplicate, await checkpoint_count(duplicate))
+
+
+@router.delete(
+    "/{game_id}",
+    response_model=None,
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_game(
+    game_id: UUID,
+    _: None = Depends(require_admin),
+) -> Response:
+    game = await Game.get_or_none(id=game_id)
+    if game is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "error": {
+                    "code": "not_found",
+                    "message": "Nie znaleziono gry.",
+                }
+            },
+        )
+
+    if await game_has_started_route(game_id):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": {
+                    "code": "game_has_play_history",
+                    "message": (
+                        "Gry z historią rozgrywki nie można usunąć. "
+                        "Wyniki pozostają przy oryginalnej grze — użyj kopii "
+                        "do kolejnego wydarzenia."
+                    ),
+                }
+            },
+        )
+
+    await game.delete()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

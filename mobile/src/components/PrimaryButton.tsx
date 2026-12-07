@@ -20,7 +20,7 @@ import {
 import { AppIcon } from './AppIcon';
 import { useReducedMotion } from '../theme/useReducedMotion';
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost';
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'blue';
 
 type PrimaryButtonProps = PressableProps & {
   label: string;
@@ -32,10 +32,11 @@ type PrimaryButtonProps = PressableProps & {
 function indicatorColor(variant: ButtonVariant): string {
   switch (variant) {
     case 'primary':
-      return colors.onTomato;
+    case 'blue':
+      return colors.onPrimary;
     case 'secondary':
     case 'ghost':
-      return colors.forest;
+      return colors.ink;
     default: {
       const _exhaustive: never = variant;
       return _exhaustive;
@@ -46,6 +47,7 @@ function indicatorColor(variant: ButtonVariant): string {
 function labelStyle(variant: ButtonVariant) {
   switch (variant) {
     case 'primary':
+    case 'blue':
       return styles.onPrimary;
     case 'secondary':
       return styles.onSecondary;
@@ -74,6 +76,12 @@ function containerStyle(
         ...base,
         styles.primary,
         pressed && !reduceMotion ? styles.primaryPressed : null,
+      ];
+    case 'blue':
+      return [
+        ...base,
+        styles.blue,
+        pressed && !reduceMotion ? styles.bluePressed : null,
       ];
     case 'secondary':
       return [...base, styles.secondary];
@@ -127,11 +135,7 @@ export function PrimaryButton({
         <ActivityIndicator color={indicatorColor(variant)} />
       ) : leadingIcon ? (
         <View style={styles.labelRow}>
-          <AppIcon
-            name={leadingIcon}
-            size={22}
-            color={iconColor(variant)}
-          />
+          <AppIcon name={leadingIcon} size={22} color={iconColor(variant)} />
           <Text style={[styles.label, labelStyle(variant)]}>{label}</Text>
         </View>
       ) : (
@@ -143,26 +147,44 @@ export function PrimaryButton({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: space[600],
-    borderRadius: radius.control,
+    minHeight: size.cta,
+    borderRadius: radius.sheet,
     paddingHorizontal: space[300],
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 2,
   },
   primary: {
-    minHeight: size.cta,
-    backgroundColor: colors.tomatoAction,
+    backgroundColor: colors.duoGreen,
+    borderColor: colors.duoGreen,
+    borderBottomColor: colors.duoGreenPressed,
+    borderBottomWidth: 4,
   },
   primaryPressed: {
-    backgroundColor: colors.tomatoPressed,
+    transform: [{ translateY: 2 }],
+    borderBottomWidth: 2,
+  },
+  blue: {
+    backgroundColor: colors.duoBlue,
+    borderColor: colors.duoBlue,
+    borderBottomColor: '#075487',
+    borderBottomWidth: 4,
+  },
+  bluePressed: {
+    transform: [{ translateY: 2 }],
+    borderBottomWidth: 2,
   },
   secondary: {
-    backgroundColor: colors.oatRaised,
-    borderWidth: 1,
-    borderColor: colors.oatLine,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderBottomColor: '#cbd5e1',
+    borderBottomWidth: 4,
   },
   ghost: {
     backgroundColor: 'transparent',
+    borderColor: 'transparent',
+    borderBottomWidth: 2,
+    minHeight: space[600],
   },
   ghostPressed: {
     opacity: 0.72,
@@ -171,9 +193,8 @@ const styles = StyleSheet.create({
     opacity: 0.55,
   },
   selected: {
-    borderWidth: 2,
-    borderColor: colors.forest,
-    backgroundColor: colors.oatSunken,
+    borderColor: colors.duoBlue,
+    backgroundColor: colors.duoBlueSoft,
   },
   labelRow: {
     flexDirection: 'row',
@@ -184,15 +205,18 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingVertical: space[100],
     fontSize: typography.body,
-    fontFamily: fonts.sansSemi,
+    fontFamily: fonts.display,
+    fontWeight: '700',
   },
   onPrimary: {
-    color: colors.onTomato,
+    color: colors.onPrimary,
   },
   onSecondary: {
-    color: colors.forest,
+    color: colors.ink,
+    fontFamily: fonts.sansSemi,
   },
   onGhost: {
-    color: colors.forest,
+    color: colors.ink,
+    fontFamily: fonts.sansSemi,
   },
 });

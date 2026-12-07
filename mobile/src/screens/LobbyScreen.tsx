@@ -171,7 +171,7 @@ export function LobbyScreen({
   if (loading && !session) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator color={colors.forest} size="large" />
+        <ActivityIndicator color={colors.duoGreen} size="large" />
       </View>
     );
   }

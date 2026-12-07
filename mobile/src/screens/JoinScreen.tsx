@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
   title: {
     color: playColors.inkOnMeadow,
     fontSize: typography.hero,
-    fontFamily: fonts.sansBold,
+    fontFamily: fonts.displayExtra,
   },
   lead: {
     color: playColors.inkOnMeadow,

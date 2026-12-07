@@ -38,7 +38,7 @@ def test_uvicorn_loads_game_routes_and_migrates_database(tmp_path):
                 except (URLError, TimeoutError):
                     assert time.monotonic() < deadline, "API nie wystartowało w 20 sekund"
                     time.sleep(0.1)
-            assert schema["info"]["title"] == "Gra terenowa"
+            assert schema["info"]["title"] == "Płocka Mapa"
             assert "/api/v1/teams/join" in schema["paths"]
             headers = {"Authorization": "Bearer dev", "Content-Type": "application/json"}
             request = Request(

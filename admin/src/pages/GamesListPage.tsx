@@ -15,6 +15,7 @@ import { HttpError } from '../api/client';
 import type { GameListItem, GameStatus } from '../api/types';
 import { DuoButton } from '../components/DuoButton';
 import { Alert } from '@/components/ui/alert';
+import { APP_NAME } from '@/lib/branding';
 import { gameStatusLabel } from '@/lib/labels';
 
 const STATUS_TABS: Array<{ value: 'all' | GameStatus; label: string }> = [
@@ -173,11 +174,11 @@ export function GamesListPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-slate-900 sm:text-3xl">
-            Lista gier terenowych
+            {APP_NAME} — lista gier
           </h1>
           <p className="mt-1 text-sm text-slate-600">
             Przygotuj trasę w Płocku, otwórz lobby z kodem QR i poprowadź
-            wspólną przygodę.
+            drużyny po mieście.
           </p>
         </div>
         <DuoButton
@@ -197,11 +198,11 @@ export function GamesListPage() {
         className="grid grid-cols-1 gap-4 rounded-2xl border-2 border-slate-200 bg-white p-5 md:grid-cols-3 md:divide-x md:divide-slate-100"
         aria-label="Jak przygotować wydarzenie"
       >
-        <div className="flex items-start gap-3 md:pr-4">
+        <div className="flex items-start gap-3 md:min-w-0 md:pr-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-duo-green-soft font-display text-sm font-extrabold text-duo-green-text">
             1
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="font-display text-sm font-bold text-slate-900">
               Przygotuj grę
             </div>
@@ -210,11 +211,11 @@ export function GamesListPage() {
             </p>
           </div>
         </div>
-        <div className="flex items-start gap-3 md:px-4">
+        <div className="flex items-start gap-3 md:min-w-0 md:px-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-duo-blue-soft font-display text-sm font-extrabold text-duo-blue-text">
             2
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="font-display text-sm font-bold text-slate-900">
               Zaproś drużyny
             </div>
@@ -223,16 +224,16 @@ export function GamesListPage() {
             </p>
           </div>
         </div>
-        <div className="flex items-start gap-3 md:pl-4">
+        <div className="flex items-start gap-3 md:min-w-0 md:pl-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-duo-gold-soft font-display text-sm font-extrabold text-duo-gold-text">
             3
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="font-display text-sm font-bold text-slate-900">
               Prowadź wydarzenie
             </div>
             <p className="mt-0.5 text-xs text-slate-600">
-              Uruchom grę, oceniaj zdjęcia na żywo i pobierz raport CSV.
+              Start gry, ocena zdjęć i raport CSV.
             </p>
           </div>
         </div>
@@ -271,10 +272,10 @@ export function GamesListPage() {
               role="tab"
               aria-selected={filterStatus === tab.value}
               onClick={() => setStatusTab(tab.value)}
-              className={`cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-bold whitespace-nowrap transition-colors ${
+              className={`cursor-pointer rounded-lg border px-3.5 py-1.5 text-xs font-bold whitespace-nowrap transition-colors ${
                 filterStatus === tab.value
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'border-white bg-white text-slate-900'
+                  : 'border-transparent text-slate-600 hover:text-slate-900'
               }`}
             >
               {tab.label}
@@ -298,7 +299,7 @@ export function GamesListPage() {
             Brak pasujących gier
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            Zmień kryteria wyszukiwania lub utwórz nową grę terenową.
+            Zmień kryteria wyszukiwania lub utwórz nową grę.
           </p>
         </div>
       ) : (

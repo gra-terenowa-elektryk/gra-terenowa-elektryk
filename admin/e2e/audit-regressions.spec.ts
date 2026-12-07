@@ -57,7 +57,7 @@ test('zapis opisu nie usuwa niezapisanej punktacji, zapis punktacji nie usuwa op
   await expect(page.getByText('Zapisano punktację.')).toBeVisible();
   await expect(page.getByLabel('Opis', { exact: true })).toHaveValue('Jeszcze niezapisany opis');
   await expect(page.getByRole('button', { name: 'Opublikuj grę' })).toBeDisabled();
-  await page.getByRole('link', { name: 'Gra terenowa Panel organizatora' }).click();
+  await page.getByRole('link', { name: 'Płocka Mapa', exact: true }).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Anuluj', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Kreator gry', exact: true })).toBeVisible();

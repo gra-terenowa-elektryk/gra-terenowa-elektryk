@@ -21,7 +21,7 @@ async def lifespan(app: FastAPI):
         yield
 
 
-app = FastAPI(title="Gra terenowa", lifespan=lifespan)
+app = FastAPI(title="Płocka Mapa", lifespan=lifespan)
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 for exc_cls, handler in tortoise_exception_handlers().items():

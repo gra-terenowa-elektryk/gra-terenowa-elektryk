@@ -10,6 +10,7 @@ import { Link, Outlet } from 'react-router-dom';
 import { setAdminToken } from '@/api/auth';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { GameBreadcrumbs } from '@/components/GameBreadcrumbs';
+import { APP_NAME, FOOTER_ERASMUS_LINE } from '@/lib/branding';
 import { DuoButton } from './DuoButton';
 
 type PanelLayoutProps = {
@@ -32,12 +33,7 @@ export function PanelLayout({ children }: PanelLayoutProps) {
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#2E8600] text-white">
               <Compass className="h-5 w-5" aria-hidden />
             </span>
-            <span className="min-w-0">
-              <span className="block truncate">Gra terenowa</span>
-              <span className="block text-xs font-bold text-slate-500">
-                Panel organizatora
-              </span>
-            </span>
+            <span className="min-w-0">{APP_NAME}</span>
           </Link>
           <div className="order-3 w-full min-w-0 lg:order-2 lg:w-auto lg:flex-1 lg:px-4">
             <GameBreadcrumbs />
@@ -59,22 +55,16 @@ export function PanelLayout({ children }: PanelLayoutProps) {
       >
         {children ?? <Outlet />}
       </main>
-      <footer className="mt-auto flex flex-col items-start justify-between gap-4 border-t-2 border-oat-line bg-white px-[var(--padding-page)] py-6 text-xs text-slate-500 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-3">
+      <footer className="mt-auto border-t-2 border-oat-line bg-white px-[var(--padding-page)] py-4 text-left text-xs text-slate-500">
+        <div className="flex w-full min-w-0 items-center justify-start gap-3">
           <img
             src="/erasmus-school-logo.png"
             alt="Logo Zespołu Szkół Zawodowych im. Marii Skłodowskiej-Curie w Płocku"
             className="h-8 w-8 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-0.5"
             loading="lazy"
           />
-          <span className="max-w-md">
-            Projekt realizowany w ramach programu Erasmus+ · ZSZ im. M.
-            Skłodowskiej-Curie w Płocku
-          </span>
+          <span className="min-w-0 sm:whitespace-nowrap">{FOOTER_ERASMUS_LINE}</span>
         </div>
-        <span>
-          Przygotuj trasę · Opublikuj grę · Otwórz lobby · Zaproś drużyny
-        </span>
       </footer>
       <ConfirmDialog
         open={logoutOpen}

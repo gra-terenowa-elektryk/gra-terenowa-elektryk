@@ -1,4 +1,4 @@
-# Gra terenowa — aplikacja drużyny
+# Płocka Mapa — aplikacja drużyny
 
 Aplikacja Expo na Androida i iOS oraz wersja przeglądarkowa na telefon i komputer. Jedno urządzenie przechowuje sesję jednej drużyny.
 

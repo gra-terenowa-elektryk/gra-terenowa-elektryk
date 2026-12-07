@@ -21,6 +21,7 @@ import { TextField } from '../components/TextField';
 import { createLogger } from '../logging/logger';
 import { clearTeamLocalData, saveAccessToken } from '../storage/auth';
 import { devResetAppStorage } from '../storage/devReset';
+import { APP_NAME } from '../lib/branding';
 import { colors, fonts, playColors, radius, space, typography } from '../theme/tokens';
 import { isJoinCode, parseJoinCode } from '../utils/parseJoinCode';
 import { hasSeenJoinIntro, JoinOnboarding, markJoinIntroSeen } from './JoinOnboarding';
@@ -184,7 +185,7 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
         >
           <View style={styles.hero}>
             <View style={styles.heroBody}>
-              <Text style={styles.kicker}>Gra terenowa</Text>
+              <Text style={styles.kicker}>{APP_NAME}</Text>
               <Text style={styles.title}>Dołącz</Text>
               <Text style={styles.lead}>
                 Kod i nazwa drużyny. Reszta poczeka na starcie.

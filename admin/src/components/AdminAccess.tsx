@@ -6,6 +6,7 @@
  */
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { getAdminToken, setAdminToken } from '@/api/auth';
+import { APP_NAME } from '@/lib/branding';
 import { DuoButton } from './DuoButton';
 import { TextField } from './TextField';
 
@@ -40,7 +41,7 @@ export function AdminAccess({ children }: { children: ReactNode }) {
 
   if (authorized) return children;
   return <main className="mx-auto flex min-h-svh max-w-lg flex-col justify-center gap-6 p-6">
-    <p className="m-0 text-sm font-semibold uppercase tracking-widest text-forest-muted">Gra terenowa · panel organizatora</p>
+    <p className="m-0 text-sm font-semibold uppercase tracking-widest text-forest-muted">{APP_NAME} · panel organizatora</p>
     <h1>Dobre przygotowanie. Udana gra.</h1>
     <p className="m-0 text-forest-muted">Przygotuj trasę, zaproś drużyny i śledź wyniki. Wpisz token otrzymany od administratora wydarzenia.</p>
     <form className="flex flex-col gap-6 rounded-2xl border border-oat-line bg-oat-raised p-6" onSubmit={(event) => void login(event)}>

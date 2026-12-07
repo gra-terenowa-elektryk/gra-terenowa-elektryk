@@ -1,4 +1,4 @@
-# Gra terenowa
+# Płocka Mapa
 
 Monorepo: **API** (FastAPI), **panel admina** (Vite + React), **aplikacja mobilna** (Expo). Kontrakt REST w `docs/spec/`; OpenAPI w `admin/openapi.json`.
 

@@ -30,7 +30,7 @@ Konfiguracja API: skopiuj `api/.env.example` do `api/.env`, a następnie uruchom
 
 ### Gdy health działa, a endpointy gry zwracają 404
 
-Sprawdź tożsamość serwera: `(Invoke-RestMethod http://127.0.0.1:8000/openapi.json).info.title` musi zwrócić **Gra terenowa**. Samo `/health` nie rozróżnia aplikacji. Na Windows inny projekt nasłuchujący na `127.0.0.1:8000` może przejmować ruch, nawet gdy proces gry uruchomiono na `0.0.0.0:8000`. Procesy sprawdzisz przez `Get-NetTCPConnection -LocalPort 8000 -State Listen` i `Get-CimInstance Win32_Process`.
+Sprawdź tożsamość serwera: `(Invoke-RestMethod http://127.0.0.1:8000/openapi.json).info.title` musi zwrócić **Płocka Mapa**. Samo `/health` nie rozróżnia aplikacji. Na Windows inny projekt nasłuchujący na `127.0.0.1:8000` może przejmować ruch, nawet gdy proces gry uruchomiono na `0.0.0.0:8000`. Procesy sprawdzisz przez `Get-NetTCPConnection -LocalPort 8000 -State Listen` i `Get-CimInstance Win32_Process`.
 
 Jeżeli port jest zajęty, użyj osobnego portu i ustaw ten sam port we wszystkich klientach. Przykład zweryfikowany z emulatorami Androida:
 

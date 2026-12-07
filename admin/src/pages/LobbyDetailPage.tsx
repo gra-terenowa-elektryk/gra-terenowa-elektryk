@@ -14,7 +14,7 @@ import {
 import type { LobbyDetail, TeamAdmin } from '../api/lobbies';
 import { apiFetch, apiRequest, HttpError } from '../api/client';
 import type { LeaderboardEntry, LeaderboardResponse } from '../api/model';
-import { Button } from '../components/Button';
+import { DuoButton } from '../components/DuoButton';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { TextField } from '../components/TextField';
 import { connectAdminLobbySocket } from '../realtime/socket';
@@ -183,9 +183,9 @@ export function LobbyDetailPage() {
     return (
       <div className="flex flex-col gap-6">
         <Alert variant="destructive">{error ?? 'Nie znaleziono lobby.'}</Alert>
-        <Button asChild variant="secondary">
+        <DuoButton asChild variant="secondary">
           <Link to={`/games/${gameId}/lobbies`}>Wróć do listy lobby</Link>
-        </Button>
+        </DuoButton>
       </div>
     );
   }
@@ -199,12 +199,12 @@ export function LobbyDetailPage() {
     <div className="flex flex-col gap-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1>Lobby</h1>
-        <Button variant="secondary" disabled={reportBusy} onClick={() => void downloadReport()}>{reportBusy ? 'Pobieranie…' : 'Pobierz raport CSV'}</Button>
-        <Button asChild variant="secondary">
+        <DuoButton variant="secondary" disabled={reportBusy} onClick={() => void downloadReport()}>{reportBusy ? 'Pobieranie…' : 'Pobierz raport CSV'}</DuoButton>
+        <DuoButton asChild variant="secondary">
           <Link to={`/games/${gameId}/lobbies/${lobbyId}/queue`}>
             Kolejka zdjęć
           </Link>
-        </Button>
+        </DuoButton>
       </header>
 
       {error ? <Alert variant="destructive">{error}</Alert> : null}
@@ -229,7 +229,7 @@ export function LobbyDetailPage() {
             <p className="m-0 font-mono text-[length:var(--text-hero)] tracking-[0.2em] text-forest">
               {lobby.join_code}
             </p>
-            <Button variant="secondary" onClick={() => { if (!navigator.clipboard) { setCopyStatus('Kopiowanie wymaga HTTPS. Przepisz kod widoczny powyżej.'); return; } void navigator.clipboard.writeText(lobby.join_code).then(() => setCopyStatus('Kod skopiowany.')).catch(() => setCopyStatus('Nie udało się skopiować. Przepisz kod widoczny powyżej.')); }}>Kopiuj kod</Button>
+            <DuoButton variant="secondary" onClick={() => { if (!navigator.clipboard) { setCopyStatus('Kopiowanie wymaga HTTPS. Przepisz kod widoczny powyżej.'); return; } void navigator.clipboard.writeText(lobby.join_code).then(() => setCopyStatus('Kod skopiowany.')).catch(() => setCopyStatus('Nie udało się skopiować. Przepisz kod widoczny powyżej.')); }}>Kopiuj kod</DuoButton>
             {copyStatus ? <p role="status" className="m-0 text-sm">{copyStatus}</p> : null}
           </div>
         </CardContent>
@@ -279,9 +279,9 @@ export function LobbyDetailPage() {
                   setPointsInput(event.target.value);
                 }}
               />
-              <Button type="submit" variant="primary" disabled={actionBusy}>
+              <DuoButton type="submit" variant="primary" disabled={actionBusy}>
                 Zapisz długość
-              </Button>
+              </DuoButton>
             </form>
           ) : (
             <p className="m-0 font-mono tabular-nums">
@@ -373,30 +373,30 @@ export function LobbyDetailPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
-                        <Button
+                        <DuoButton
                           type="button"
                           variant="ghost"
                           disabled={team.status !== 'active' || actionBusy}
                           onClick={() => { setError(null); setPending({ type: 'kick', team }); }}
                         >
                           Wyrzuć
-                        </Button>
-                        <Button
+                        </DuoButton>
+                        <DuoButton
                           type="button"
                           variant="ghost"
                           disabled={team.status !== 'active' || actionBusy}
                           onClick={() => { setError(null); setPending({ type: 'block', team }); }}
                         >
                           Zablokuj
-                        </Button>
-                        <Button
+                        </DuoButton>
+                        <DuoButton
                           type="button"
                           variant="ghost"
                           disabled={actionBusy}
                           onClick={() => { setError(null); setPending({ type: 'remove', team }); }}
                         >
                           Usuń
-                        </Button>
+                        </DuoButton>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -412,7 +412,7 @@ export function LobbyDetailPage() {
           <div className="flex flex-col gap-3">
             {lobby.status === 'waiting' && !canStart ? <p className="m-0 text-forest-muted">Udostępnij kod drużynom. Grę uruchomisz, gdy dołączy co najmniej jedna drużyna.</p> : null}
             {canStart ? (
-              <Button
+              <DuoButton
                 type="button"
                 variant="primary"
                 disabled={actionBusy}
@@ -422,18 +422,18 @@ export function LobbyDetailPage() {
                 }}
               >
                 Start lobby
-              </Button>
+              </DuoButton>
             ) : null}
             {canFinish ? (
               <>
-                <Button
+                <DuoButton
                   type="button"
                   variant="primary"
                   disabled={actionBusy}
                   onClick={() => { setError(null); setFinishOpen(true); }}
                 >
                   Zakończ lobby
-                </Button>
+                </DuoButton>
                 <p className="m-0 text-sm text-forest-muted">
                   Drużyny bez zasięgu nadal mogą później wypchnąć trasę.
                 </p>

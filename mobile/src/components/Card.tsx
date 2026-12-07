@@ -1,3 +1,8 @@
+/**
+ * Card
+ *
+ * Kontener treści z obramowaniem i tłem surface — listy, formularze, sekcje ekranu.
+ */
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, radius, space } from '../theme/tokens';

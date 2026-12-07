@@ -20,7 +20,7 @@ import {
 import { Card } from '../components/Card';
 import { Chip } from '../components/Chip';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { PrimaryButton } from '../components/PrimaryButton';
+import { DuoButton } from '../components/DuoButton';
 import { saveGamePack } from '../storage/auth';
 import { connectTeamSocket } from '../realtime/teamSocket';
 import type { ExclusionReason } from './ExcludedScreen';
@@ -180,7 +180,7 @@ export function LobbyScreen({
     return (
       <View style={styles.centered}>
         <Text style={styles.error}>{error ?? 'Brak sesji.'}</Text>
-        <PrimaryButton
+        <DuoButton
           label="Wróć do dołączenia"
           leadingIcon="arrow-left"
           variant="secondary"
@@ -250,14 +250,14 @@ export function LobbyScreen({
           </Text>
         ) : null}
         {canStart ? (
-          <PrimaryButton
+          <DuoButton
             label="Rozpocznij grę"
             leadingIcon="play-circle"
             loading={starting}
             onPress={() => void handleStart()}
           />
         ) : null}
-        <PrimaryButton
+        <DuoButton
           label="Wyjdź z lobby"
           leadingIcon="door-open"
           variant={canStart ? 'ghost' : 'secondary'}

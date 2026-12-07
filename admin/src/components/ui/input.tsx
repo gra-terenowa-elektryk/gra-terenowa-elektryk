@@ -1,3 +1,8 @@
+/**
+ * Input
+ *
+ * Natywny input tekstowy ze stylami formularza panelu (obramowanie, focus Duo).
+ */
 import type { InputHTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 

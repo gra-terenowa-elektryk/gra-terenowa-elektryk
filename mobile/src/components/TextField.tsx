@@ -1,3 +1,8 @@
+/**
+ * TextField
+ *
+ * Etykieta, pole TextInput i komunikat błędu; kolory i promień z tokenów motywu.
+ */
 import {
   StyleSheet,
   Text,

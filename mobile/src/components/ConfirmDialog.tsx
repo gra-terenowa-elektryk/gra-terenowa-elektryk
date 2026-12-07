@@ -1,5 +1,11 @@
+/**
+ * ConfirmDialog
+ *
+ * Modal potwierdzenia (React Native): tytuł, opis, Anuluj i akcja główna z DuoButton.
+ * Zamykanie przez scrim wyłączone przy busy.
+ */
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { PrimaryButton } from './PrimaryButton';
+import { DuoButton } from './DuoButton';
 import { colors, fonts, radius, space, typography } from '../theme/tokens';
 
 type ConfirmDialogProps = {
@@ -43,14 +49,14 @@ export function ConfirmDialog({
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.description}>{description}</Text>
           <View style={styles.actions}>
-            <PrimaryButton
+            <DuoButton
               label={cancelLabel}
               variant="ghost"
               disabled={busy}
               onPress={onCancel}
               style={styles.actionBtn}
             />
-            <PrimaryButton
+            <DuoButton
               label={confirmLabel}
               disabled={busy}
               loading={busy}

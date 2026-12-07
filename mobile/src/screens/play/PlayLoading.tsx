@@ -1,7 +1,7 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppIcon } from '../../components/AppIcon';
-import { PrimaryButton } from '../../components/PrimaryButton';
+import { DuoButton } from '../../components/DuoButton';
 import { colors, fonts, playColors, radius, space, typography } from '../../theme/tokens';
 
 type PlayLoadingProps = {
@@ -24,7 +24,7 @@ export function PlayLoading({ title, detail, onRetry }: PlayLoadingProps) {
       {detail ? <Text style={styles.detail}>{detail}</Text> : null}
       <ActivityIndicator color={playColors.meadow} size="large" />
       {onRetry ? (
-        <PrimaryButton
+        <DuoButton
           label="Spróbuj ponownie"
           leadingIcon="refresh"
           variant="secondary"

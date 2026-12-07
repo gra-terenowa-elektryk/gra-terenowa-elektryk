@@ -1,3 +1,10 @@
+/**
+ * DuoButton
+ *
+ * Przycisk akcji w stylu tactile Duo (obramowanie 3D, font display).
+ * Warianty: primary, blue, danger, destructive, gold, secondary, ghost.
+ * Rozmiary: sm, md (domyślny), lg. Obsługa asChild (np. React Router Link).
+ */
 import { Slot } from '@radix-ui/react-slot';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
@@ -6,6 +13,7 @@ type ButtonVariant =
   | 'primary'
   | 'blue'
   | 'danger'
+  | 'destructive'
   | 'gold'
   | 'secondary'
   | 'ghost';
@@ -23,6 +31,8 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
     'bg-[#2E8600] hover:bg-[#359800] text-white border-2 border-[#2E8600] border-b-4 border-b-[#1F5E00]',
   blue: 'bg-[#0B74B8] hover:bg-[#0D83CF] text-white border-2 border-[#0B74B8] border-b-4 border-b-[#075487]',
   danger:
+    'bg-[#D92D20] hover:bg-[#E53528] text-white border-2 border-[#D92D20] border-b-4 border-b-[#A11D13]',
+  destructive:
     'bg-[#D92D20] hover:bg-[#E53528] text-white border-2 border-[#D92D20] border-b-4 border-b-[#A11D13]',
   gold: 'bg-[#FFD028] hover:bg-[#FFDA52] text-[#5C3A00] border-2 border-[#E5A500] border-b-4 border-b-[#CC9100]',
   secondary:

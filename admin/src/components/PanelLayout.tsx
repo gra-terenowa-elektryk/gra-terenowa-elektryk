@@ -1,3 +1,9 @@
+/**
+ * PanelLayout
+ *
+ * Szablon panelu organizatora: nagłówek z brandingiem, okruszki, treść (Outlet),
+ * stopka Erasmus+ oraz wylogowanie z potwierdzeniem.
+ */
 import { Compass } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, Outlet } from 'react-router-dom';

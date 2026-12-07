@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { PrimaryButton } from '../components/PrimaryButton';
+import { DuoButton } from '../components/DuoButton';
 import { colors, fonts, space, typography } from '../theme/tokens';
 import { parseJoinCode } from '../utils/parseJoinCode';
 
@@ -33,14 +33,14 @@ export function QrScanScreen({ onCode, onCancel }: QrScanScreenProps) {
             Żeby odczytać kod lobby, aplikacja potrzebuje aparatu. Kod możesz też
             wpisać ręcznie.
           </Text>
-          <PrimaryButton
+          <DuoButton
             label="Zezwól na aparat"
             leadingIcon="camera"
             onPress={() => {
               void requestPermission();
             }}
           />
-          <PrimaryButton
+          <DuoButton
             label="Wróć"
             leadingIcon="arrow-left"
             variant="ghost"
@@ -80,7 +80,7 @@ export function QrScanScreen({ onCode, onCancel }: QrScanScreenProps) {
         ) : (
           <Text style={styles.hint}>Skieruj aparat na kod z panelu organizatora.</Text>
         )}
-        <PrimaryButton
+        <DuoButton
           label="Wpisz kod ręcznie"
           leadingIcon="keyboard-outline"
           variant="secondary"

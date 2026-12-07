@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { PrimaryButton } from '../components/PrimaryButton';
+import { DuoButton } from '../components/DuoButton';
 import { colors, fonts, space, typography } from '../theme/tokens';
 
 export type ExclusionReason = 'kick' | 'block' | 'removed';
@@ -33,7 +33,7 @@ export function ExcludedScreen({ reason, onLeave }: ExcludedScreenProps) {
       <View style={styles.inner}>
         <Text style={styles.title}>{copy.title}</Text>
         <Text style={styles.body}>{copy.body}</Text>
-        <PrimaryButton
+        <DuoButton
           label="Wróć do dołączenia"
           leadingIcon="door-open"
           onPress={onLeave}

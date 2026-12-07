@@ -1,5 +1,5 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { PrimaryButton } from '../../components/PrimaryButton';
+import { DuoButton } from '../../components/DuoButton';
 import { colors, fonts, radius, space, typography } from '../../theme/tokens';
 
 type Props = {
@@ -22,7 +22,7 @@ export function PlayResultDialog({ visible, title, description, onClose }: Props
         <View style={styles.card} accessibilityViewIsModal>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.description}>{description}</Text>
-          <PrimaryButton label="OK" leadingIcon="check" onPress={onClose} />
+          <DuoButton label="OK" leadingIcon="check" onPress={onClose} />
         </View>
       </View>
     </Modal>

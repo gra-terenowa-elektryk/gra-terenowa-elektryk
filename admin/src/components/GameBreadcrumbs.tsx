@@ -1,3 +1,8 @@
+/**
+ * GameBreadcrumbs
+ *
+ * Okruszki nawigacji w panelu: trasa URL + dynamiczny tytuł gry z API.
+ */
 import { Fragment, useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { getGame } from '@/api/games';

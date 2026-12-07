@@ -1,3 +1,8 @@
+/**
+ * Card
+ *
+ * Sekcja treści z obramowaniem 2xl — nagłówek, opis, footer (shadcn).
+ */
 import type { HTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 

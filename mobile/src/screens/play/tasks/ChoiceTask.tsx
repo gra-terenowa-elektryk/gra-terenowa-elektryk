@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import { PrimaryButton } from '../../../components/PrimaryButton';
+import { DuoButton } from '../../../components/DuoButton';
 import { space } from '../../../theme/tokens';
 
 type Option = { id: string; label: string };
@@ -18,7 +18,7 @@ export function ChoiceTask({
   return (
     <View style={styles.options}>
       {options.map((opt) => (
-        <PrimaryButton
+        <DuoButton
           key={opt.id}
           label={opt.label}
           variant={selectedIds.includes(opt.id) ? 'secondary' : 'ghost'}

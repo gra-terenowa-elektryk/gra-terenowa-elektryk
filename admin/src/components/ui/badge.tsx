@@ -1,3 +1,8 @@
+/**
+ * Badge
+ *
+ * Etykieta statusu inline (np. szkic / opublikowana) w listach i kartach.
+ */
 import { cva, type VariantProps } from 'class-variance-authority';
 import type { HTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';

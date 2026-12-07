@@ -1,3 +1,8 @@
+/**
+ * ErrorBoundary
+ *
+ * Łapie błędy renderowania React i pokazuje komunikat z linkiem do listy gier.
+ */
 import { Component, type ReactNode } from 'react';
 
 export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {

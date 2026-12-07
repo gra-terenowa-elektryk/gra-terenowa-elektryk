@@ -1,3 +1,9 @@
+/**
+ * DuoButton
+ *
+ * Przycisk akcji w aplikacji gracza (styl tactile Duo, React Native Pressable).
+ * Warianty: primary, blue, secondary, ghost. Opcjonalna ikona i stan loading.
+ */
 import {
   ActivityIndicator,
   Pressable,
@@ -20,16 +26,16 @@ import {
 import { AppIcon } from './AppIcon';
 import { useReducedMotion } from '../theme/useReducedMotion';
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'blue';
+type DuoButtonVariant = 'primary' | 'secondary' | 'ghost' | 'blue';
 
-type PrimaryButtonProps = PressableProps & {
+type DuoButtonProps = PressableProps & {
   label: string;
   leadingIcon?: AppIconName;
-  variant?: ButtonVariant;
+  variant?: DuoButtonVariant;
   loading?: boolean;
 };
 
-function indicatorColor(variant: ButtonVariant): string {
+function indicatorColor(variant: DuoButtonVariant): string {
   switch (variant) {
     case 'primary':
     case 'blue':
@@ -44,7 +50,7 @@ function indicatorColor(variant: ButtonVariant): string {
   }
 }
 
-function labelStyle(variant: ButtonVariant) {
+function labelStyle(variant: DuoButtonVariant) {
   switch (variant) {
     case 'primary':
     case 'blue':
@@ -61,7 +67,7 @@ function labelStyle(variant: ButtonVariant) {
 }
 
 function containerStyle(
-  variant: ButtonVariant,
+  variant: DuoButtonVariant,
   pressed: boolean,
   disabled: boolean,
   reduceMotion: boolean,
@@ -98,11 +104,11 @@ function containerStyle(
   }
 }
 
-function iconColor(variant: ButtonVariant): string {
+function iconColor(variant: DuoButtonVariant): string {
   return indicatorColor(variant);
 }
 
-export function PrimaryButton({
+export function DuoButton({
   label,
   leadingIcon,
   variant = 'primary',
@@ -111,7 +117,7 @@ export function PrimaryButton({
   style,
   accessibilityState,
   ...rest
-}: PrimaryButtonProps) {
+}: DuoButtonProps) {
   const reduceMotion = useReducedMotion();
   const isDisabled = Boolean(disabled || loading);
   return (

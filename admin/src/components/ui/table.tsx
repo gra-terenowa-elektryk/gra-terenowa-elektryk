@@ -1,3 +1,8 @@
+/**
+ * Table
+ *
+ * Semantyczna tabela HTML ze stylami panelu (nagłówki, wiersze, komórki).
+ */
 import type { HTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 

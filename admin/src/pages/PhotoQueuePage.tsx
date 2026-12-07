@@ -7,7 +7,7 @@ import {
   type SubmissionAdmin,
 } from '../api/submissions';
 import { HttpError } from '../api/client';
-import { Button } from '../components/Button';
+import { DuoButton } from '../components/DuoButton';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { TextField } from '../components/TextField';
 import { TextArea } from '../components/TextArea';
@@ -156,7 +156,7 @@ export function PhotoQueuePage() {
           Obejrzyj zdjęcie w pełnym rozmiarze i oceń zadanie. Wynik drużyny zaktualizuje się po zapisaniu oceny.
         </p>
       </header>
-      <Button variant="secondary" disabled={loading} onClick={() => void load()}>Odśwież kolejkę</Button>
+      <DuoButton variant="secondary" disabled={loading} onClick={() => void load()}>Odśwież kolejkę</DuoButton>
 
       {listError ? <Alert variant="destructive">{listError}</Alert> : null}
 
@@ -208,22 +208,22 @@ export function PhotoQueuePage() {
                     ) : null}
                   </div>
                   <div className="flex flex-wrap items-start gap-2">
-                    <Button
+                    <DuoButton
                       type="button"
                       variant="primary"
                       disabled={busyId !== null}
                       onClick={() => requestAccept(row)}
                     >
                       Akceptuj
-                    </Button>
-                    <Button
+                    </DuoButton>
+                    <DuoButton
                       type="button"
                       variant="ghost"
                       disabled={busyId !== null}
                       onClick={() => { setReviewNote(''); setRejectTarget(row); }}
                     >
                       Odrzuć
-                    </Button>
+                    </DuoButton>
                   </div>
                 </li>
               ))}

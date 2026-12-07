@@ -11,7 +11,7 @@ import {
 import { apiRequest, HttpError } from '../api/client';
 import type { GameSchema } from '../api/model';
 import type { ApiErrorDetail, GameDetail, GameScoring } from '../api/types';
-import { Button } from '../components/Button';
+import { DuoButton } from '../components/DuoButton';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { TextArea } from '../components/TextArea';
 import { TextField } from '../components/TextField';
@@ -297,9 +297,9 @@ export function GameEditorPage() {
     return (
       <div className="flex flex-col gap-6">
         <Alert variant="destructive">{loadError ?? 'Nie znaleziono gry.'}</Alert>
-        <Button asChild variant="secondary">
+        <DuoButton asChild variant="secondary">
           <Link to="/">Wróć do listy</Link>
-        </Button>
+        </DuoButton>
       </div>
     );
   }
@@ -318,7 +318,7 @@ export function GameEditorPage() {
       {savedMessage ? <p className="m-0" role="status">{savedMessage}</p> : null}
       {archived ? <Alert>Gra jest w archiwum — treść tylko do odczytu. Kopię bez archiwizacji utworzysz przyciskiem poniżej.</Alert> : null}
       {!archived && hasPlayHistory ? <Alert>Ta gra ma historię rozgrywki. Przy zapisie zmian poprosimy o potwierdzenie — oryginał trafi do archiwum, a edycja będzie w nowej kopii.</Alert> : null}
-      {metadataDirty || scoringDirty ? <div className="flex flex-wrap items-center gap-3 border-l-2 border-tomato pl-3"><p className="m-0" role="status">Masz niezapisane zmiany. Zapisz je lub odrzuć przed utworzeniem kopii i wyjściem z kreatora.</p><Button variant="ghost" onClick={() => setDiscardOpen(true)}>Odrzuć niezapisane zmiany</Button></div> : null}
+      {metadataDirty || scoringDirty ? <div className="flex flex-wrap items-center gap-3 border-l-2 border-tomato pl-3"><p className="m-0" role="status">Masz niezapisane zmiany. Zapisz je lub odrzuć przed utworzeniem kopii i wyjściem z kreatora.</p><DuoButton variant="ghost" onClick={() => setDiscardOpen(true)}>Odrzuć niezapisane zmiany</DuoButton></div> : null}
 
       <Card aria-labelledby="duplicate-heading">
         <CardHeader>
@@ -327,7 +327,7 @@ export function GameEditorPage() {
         </CardHeader>
         <CardContent>
           {duplicateError ? <Alert variant="destructive">{duplicateError}</Alert> : null}
-          <div><Button type="button" variant="secondary" disabled={duplicateBusy || metadataDirty || scoringDirty || metaSaving || scoringSaving || publishBusy} onClick={() => { setDuplicateError(null); setDuplicateOpen(true); }}>{duplicateBusy ? 'Tworzenie kopii…' : 'Utwórz kopię gry'}</Button></div>
+          <div><DuoButton type="button" variant="secondary" disabled={duplicateBusy || metadataDirty || scoringDirty || metaSaving || scoringSaving || publishBusy} onClick={() => { setDuplicateError(null); setDuplicateOpen(true); }}>{duplicateBusy ? 'Tworzenie kopii…' : 'Utwórz kopię gry'}</DuoButton></div>
         </CardContent>
       </Card>
 
@@ -369,9 +369,9 @@ export function GameEditorPage() {
               rows={6}
             />
             <div>
-              <Button type="submit" variant="secondary" disabled={metaSaving}>
+              <DuoButton type="submit" variant="secondary" disabled={metaSaving}>
                 {metaSaving ? 'Zapisywanie…' : 'Zapisz opis i zasady'}
-              </Button>
+              </DuoButton>
             </div>
             </fieldset>
           </form>
@@ -413,13 +413,13 @@ export function GameEditorPage() {
                 ))
               : null}
             <div>
-              <Button
+              <DuoButton
                 type="submit"
                 variant="secondary"
                 disabled={scoringSaving || scoringLocked || archived || duplicateBusy || !scoring}
               >
                 {scoringSaving ? 'Zapisywanie…' : 'Zapisz punktację'}
-              </Button>
+              </DuoButton>
             </div>
           </form>
         </CardContent>
@@ -431,11 +431,11 @@ export function GameEditorPage() {
         </CardHeader>
         <CardContent>
           <div>
-            <Button asChild variant="secondary">
+            <DuoButton asChild variant="secondary">
               <Link to={`/games/${gameId}/editor/checkpoints/new`}>
                 Dodaj punkt
               </Link>
-            </Button>
+            </DuoButton>
           </div>
           {(game.checkpoints ?? []).length === 0 ? (
             <p className="m-0 text-forest-muted">
@@ -507,30 +507,30 @@ export function GameEditorPage() {
           ) : null}
           <div className="flex flex-wrap items-center gap-3">
             {game.status === 'draft' ? (
-              <Button
+              <DuoButton
                 type="button"
                 variant="primary"
                 disabled={publishBusy || metadataDirty || scoringDirty || metaSaving || scoringSaving}
                 onClick={() => { setPublishMessage(null); setPublishDetails([]); setPublishOpen(true); }}
               >
                 {publishBusy ? 'Publikowanie…' : 'Opublikuj grę'}
-              </Button>
+              </DuoButton>
             ) : (
               <>
                 <p className="m-0 text-forest-muted" role="status">
                   Status opublikowana — można zakładać lobby.
                 </p>
-                <Button asChild variant="secondary">
+                <DuoButton asChild variant="secondary">
                   <Link to={`/games/${gameId}/lobbies`}>Lobby</Link>
-                </Button>
-                <Button
+                </DuoButton>
+                <DuoButton
                   type="button"
                   variant="ghost"
                   disabled={publishBusy || archived}
                   onClick={() => setRevertOpen(true)}
                 >
                   Cofnij do szkicu
-                </Button>
+                </DuoButton>
               </>
             )}
           </div>

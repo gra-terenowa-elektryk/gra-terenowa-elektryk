@@ -9,7 +9,7 @@ import {
 } from '../api/checkpoints';
 import { HttpError } from '../api/client';
 import { getGame } from '../api/games';
-import { Button } from '../components/Button';
+import { DuoButton } from '../components/DuoButton';
 import { CheckpointMap } from '../components/CheckpointMap';
 import { CheckpointTasksPanel } from '../components/CheckpointTasksPanel';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -260,9 +260,9 @@ export function CheckpointFormPage() {
     return (
       <div className="flex flex-col gap-6">
         <Alert variant="destructive">{loadError}</Alert>
-        <Button asChild variant="secondary">
+        <DuoButton asChild variant="secondary">
           <Link to={`/games/${gameId}/editor`}>Wróć do kreatora</Link>
-        </Button>
+        </DuoButton>
       </div>
     );
   }
@@ -429,18 +429,18 @@ export function CheckpointFormPage() {
                 />
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button type="submit" variant="primary" disabled={saving}>
+                <DuoButton type="submit" variant="primary" disabled={saving}>
                   {saving ? 'Zapisywanie…' : 'Zapisz punkt'}
-                </Button>
+                </DuoButton>
                 {!isNew ? (
-                  <Button
+                  <DuoButton
                     type="button"
                     variant="ghost"
                     disabled={deleting}
                     onClick={() => { setSaveError(null); setDeleteOpen(true); }}
                   >
                     Usuń punkt
-                  </Button>
+                  </DuoButton>
                 ) : null}
               </div>
             </div>

@@ -13,7 +13,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { createGame, listGames } from '../api/games';
 import { HttpError } from '../api/client';
 import type { GameListItem, GameStatus } from '../api/types';
-import { Button } from '../components/Button';
 import { DuoButton } from '../components/DuoButton';
 import { Alert } from '@/components/ui/alert';
 import { gameStatusLabel } from '@/lib/labels';
@@ -347,12 +346,12 @@ export function GamesListPage() {
                 </h2>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-                <Button asChild variant="secondary" size="sm">
+                <DuoButton asChild variant="secondary" size="sm">
                   <Link to={`/games/${game.id}/editor`}>
                     <FileEdit className="text-[#0B74B8]" aria-hidden />
                     Kreator
                   </Link>
-                </Button>
+                </DuoButton>
                 <DuoButton asChild variant="blue" size="sm">
                   <Link to={`/games/${game.id}/lobbies`}>
                     <Users className="h-4 w-4" aria-hidden />
@@ -370,33 +369,33 @@ export function GamesListPage() {
           className="flex flex-wrap items-center gap-3"
           aria-label="Strony listy gier"
         >
-          <Button
+          <DuoButton
             variant="secondary"
             size="sm"
             disabled={loading || pageParam <= 1}
             onClick={() => changePage(pageParam - 1)}
           >
             Poprzednia
-          </Button>
+          </DuoButton>
           <span className="text-sm text-slate-600" role="status">
             Strona {pageParam} z {totalPages}
             {total > 0 ? ` · ${total} gier` : ''}
           </span>
-          <Button
+          <DuoButton
             variant="secondary"
             size="sm"
             disabled={loading || pageParam >= totalPages}
             onClick={() => changePage(pageParam + 1)}
           >
             Następna
-          </Button>
+          </DuoButton>
         </nav>
       ) : null}
 
       {listError ? (
-        <Button variant="secondary" onClick={() => void loadGames()}>
+        <DuoButton variant="secondary" onClick={() => void loadGames()}>
           Spróbuj ponownie
-        </Button>
+        </DuoButton>
       ) : null}
 
       {createModalOpen ? (

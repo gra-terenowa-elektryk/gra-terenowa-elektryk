@@ -1,3 +1,8 @@
+/**
+ * Textarea
+ *
+ * Wieloliniowe pole tekstowe dla formularzy kreatora i punktów trasy.
+ */
 import type { TextareaHTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 

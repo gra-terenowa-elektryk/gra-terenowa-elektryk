@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { PrimaryButton } from '../../components/PrimaryButton';
+import { DuoButton } from '../../components/DuoButton';
 import {
   colors,
   fonts,
@@ -42,7 +42,7 @@ export function FinishOfficialView({
         <Text style={styles.label}>
           Dziękujemy za wspólną grę i odkrywanie Płocka.
         </Text>
-        <PrimaryButton
+        <DuoButton
           label="Dołącz do kolejnej gry"
           leadingIcon="login"
           variant="secondary"

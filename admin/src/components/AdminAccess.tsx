@@ -1,6 +1,12 @@
+/**
+ * AdminAccess
+ *
+ * Bramka tokena ADMIN_TOKEN: formularz logowania lub render dzieci po autoryzacji.
+ * Nasłuchuje zdarzenia admin-auth-changed (wylogowanie z PanelLayout).
+ */
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { getAdminToken, setAdminToken } from '@/api/auth';
-import { Button } from './Button';
+import { DuoButton } from './DuoButton';
 import { TextField } from './TextField';
 
 export function AdminAccess({ children }: { children: ReactNode }) {
@@ -39,7 +45,7 @@ export function AdminAccess({ children }: { children: ReactNode }) {
     <p className="m-0 text-forest-muted">Przygotuj trasę, zaproś drużyny i śledź wyniki. Wpisz token otrzymany od administratora wydarzenia.</p>
     <form className="flex flex-col gap-6 rounded-2xl border border-oat-line bg-oat-raised p-6" onSubmit={(event) => void login(event)}>
       <TextField label="Token organizatora" name="admin-token" type="password" value={value} onChange={(event) => setValue(event.target.value)} required autoComplete="off" spellCheck={false} error={error || undefined} />
-      <Button type="submit" variant="primary" disabled={busy || !value.trim()}>{busy ? 'Sprawdzanie…' : 'Otwórz panel'}</Button>
+      <DuoButton type="submit" variant="primary" disabled={busy || !value.trim()}>{busy ? 'Sprawdzanie…' : 'Otwórz panel'}</DuoButton>
       <p className="m-0 text-sm text-forest-muted">Dostęp wygasa po odświeżeniu strony. Token pozostaje wyłącznie w pamięci tej karty.</p>
     </form>
   </main>;

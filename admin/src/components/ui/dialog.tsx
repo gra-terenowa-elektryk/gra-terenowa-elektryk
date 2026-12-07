@@ -1,3 +1,8 @@
+/**
+ * Dialog
+ *
+ * Modal ogólnego przeznaczenia (Radix Dialog): overlay, treść, zamknięcie.
+ */
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import type { ComponentPropsWithoutRef, HTMLAttributes } from 'react';

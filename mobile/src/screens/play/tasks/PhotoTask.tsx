@@ -1,5 +1,5 @@
 import { StyleSheet, Text } from 'react-native';
-import { PrimaryButton } from '../../../components/PrimaryButton';
+import { DuoButton } from '../../../components/DuoButton';
 import { colors, fonts, space, typography } from '../../../theme/tokens';
 
 type PhotoTaskProps = {
@@ -19,7 +19,7 @@ export function PhotoTask({
     <>
       {hint ? <Text style={styles.muted}>{hint}</Text> : null}
       {allowGallery ? (
-        <PrimaryButton
+        <DuoButton
           label="Wybierz z galerii"
           leadingIcon="image-multiple"
           variant="secondary"

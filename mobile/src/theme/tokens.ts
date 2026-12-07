@@ -24,19 +24,12 @@ export const colors = {
 
   onPrimary: '#ffffff',
 
-  /** @deprecated używaj colors.page */
   oat: '#f7f9fb',
-  /** @deprecated używaj colors.surface */
   oatRaised: '#ffffff',
-  /** @deprecated używaj colors.surfaceMuted */
   oatSunken: '#f1f5f9',
-  /** @deprecated używaj colors.border */
   oatLine: '#e2e8f0',
-  /** @deprecated używaj colors.ink */
   forest: '#0f172a',
-  /** @deprecated używaj colors.inkMuted */
   forestMuted: '#64748b',
-  /** @deprecated używaj colors.duoRed */
   tomato: '#ff4b4b',
   tomatoAction: '#2e8600',
   tomatoPressed: '#1f5e00',

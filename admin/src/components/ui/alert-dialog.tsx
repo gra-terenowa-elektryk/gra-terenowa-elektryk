@@ -1,3 +1,8 @@
+/**
+ * AlertDialog
+ *
+ * Modal wymagający decyzji (Radix); używany przez ConfirmDialog w panelu.
+ */
 import * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog';
 import type { ComponentPropsWithoutRef, HTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';

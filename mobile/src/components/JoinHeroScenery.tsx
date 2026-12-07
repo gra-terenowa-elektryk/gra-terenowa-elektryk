@@ -1,3 +1,8 @@
+/**
+ * JoinHeroScenery
+ *
+ * Dekoracyjna scenografia SVG (góry, drzewa) pod banerem ekranu dołączania.
+ */
 import { StyleSheet, View } from 'react-native';
 import Svg, { Polygon } from 'react-native-svg';
 import { AppIcon } from './AppIcon';

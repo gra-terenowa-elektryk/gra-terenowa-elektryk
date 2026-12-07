@@ -1,6 +1,11 @@
+/**
+ * ConfirmDialog
+ *
+ * Modal potwierdzenia oparty o AlertDialog (Radix). Blokuje zamknięcie przy busy,
+ * opcjonalny błąd i ton przycisku potwierdzenia (primary | danger).
+ */
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -8,8 +13,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { buttonVariants } from '@/components/ui/button';
 import type { ReactNode } from 'react';
+import { DuoButton } from './DuoButton';
 
 type ConfirmDialogProps = {
   open: boolean;
@@ -37,26 +42,34 @@ export function ConfirmDialog({
   children,
 }: ConfirmDialogProps) {
   return (
-    <AlertDialog open={open} onOpenChange={(next) => { if (!busy) onOpenChange(next); }}>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!busy) onOpenChange(next);
+      }}
+    >
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         {children}
-        {error ? <p role="alert" className="m-0 border-l-2 border-tomato pl-3 text-forest">{error}</p> : null}
-        <AlertDialogFooter>
+        {error ? (
+          <p role="alert" className="m-0 border-l-2 border-duo-red-dark pl-3 text-forest">
+            {error}
+          </p>
+        ) : null}
+        <AlertDialogFooter className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <AlertDialogCancel disabled={busy}>Anuluj</AlertDialogCancel>
-          <AlertDialogAction
+          <DuoButton
+            type="button"
+            variant={tone === 'primary' ? 'primary' : 'danger'}
+            size="sm"
             disabled={busy}
-            className={tone === 'primary' ? buttonVariants({ variant: 'default' }) : undefined}
-            onClick={(event) => {
-              event.preventDefault();
-              onConfirm();
-            }}
+            onClick={onConfirm}
           >
             {confirmLabel}
-          </AlertDialogAction>
+          </DuoButton>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

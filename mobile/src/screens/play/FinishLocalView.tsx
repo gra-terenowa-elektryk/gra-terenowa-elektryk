@@ -3,7 +3,7 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { PrimaryButton } from '../../components/PrimaryButton';
+import { DuoButton } from '../../components/DuoButton';
 import {
   colors,
   fonts,
@@ -46,7 +46,7 @@ export function FinishLocalView({
         {pendingOutbox ? (
           <Text style={styles.hint}>Skrzynka ma niewysłane wpisy.</Text>
         ) : null}
-        <PrimaryButton
+        <DuoButton
           label="Synchronizuj"
           leadingIcon="cloud-sync"
           variant="secondary"
@@ -70,14 +70,14 @@ export function FinishLocalView({
             {message}
           </Text>
         ) : null}
-        <PrimaryButton
+        <DuoButton
           label="Zakończ i wyślij"
           leadingIcon="flag-checkered"
           loading={busy}
           disabled={!isOnline}
           onPress={onFinish}
         />
-        <PrimaryButton
+        <DuoButton
           label="Wyjdź z gry"
           leadingIcon="door-open"
           variant="ghost"

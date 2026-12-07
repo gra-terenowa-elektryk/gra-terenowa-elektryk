@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { Card } from '../../components/Card';
-import { PrimaryButton } from '../../components/PrimaryButton';
+import { DuoButton } from '../../components/DuoButton';
 import { TextField } from '../../components/TextField';
 import type { GamePackStep, StepLocalState } from '../../game/types';
 import { colors, fonts, playColors, radius, space, typography } from '../../theme/tokens';
@@ -68,7 +68,7 @@ export function DiscoveryView({
       ) : null}
 
       {canNavigate ? (
-        <PrimaryButton
+        <DuoButton
           label="Nawiguj"
           leadingIcon="navigation"
           variant="secondary"
@@ -78,7 +78,7 @@ export function DiscoveryView({
       ) : null}
 
       {isResident && local.cluesUsed < 3 ? (
-        <PrimaryButton
+        <DuoButton
           label={`Podpowiedź ${local.cluesUsed + 1} · ${clueCost}`}
           leadingIcon="lightbulb-on-outline"
           variant="secondary"

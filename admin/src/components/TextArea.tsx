@@ -1,3 +1,8 @@
+/**
+ * TextArea
+ *
+ * Wieloliniowe pole formularza z etykietą, podpowiedzią i komunikatem błędu.
+ */
 import type { TextareaHTMLAttributes } from 'react';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';

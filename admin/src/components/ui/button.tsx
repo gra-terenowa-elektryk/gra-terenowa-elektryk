@@ -1,3 +1,8 @@
+/**
+ * UiButton
+ *
+ * Prymityw shadcn (CVA) ze stylami tactile Duo. W kodzie panelu preferuj DuoButton.
+ */
 import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
 import type { ButtonHTMLAttributes } from 'react';

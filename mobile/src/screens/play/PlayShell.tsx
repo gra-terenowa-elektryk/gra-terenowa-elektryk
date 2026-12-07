@@ -4,7 +4,7 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { PrimaryButton } from '../../components/PrimaryButton';
+import { DuoButton } from '../../components/DuoButton';
 import { colors, fonts, radius, space, typography } from '../../theme/tokens';
 import type { PlayUtilityAction, StickyCta } from './playTypes';
 
@@ -62,7 +62,7 @@ export function PlayShell({
           {utilityStart || utilityEnd ? (
             <View style={styles.utilityRow}>
               {utilityStart ? (
-                <PrimaryButton
+                <DuoButton
                   label={utilityStart.label}
                   leadingIcon={utilityStart.icon}
                   variant={utilityStart.variant ?? 'secondary'}
@@ -75,7 +75,7 @@ export function PlayShell({
                 <View style={styles.utilityBtn} />
               )}
               {utilityEnd ? (
-                <PrimaryButton
+                <DuoButton
                   label={utilityEnd.label}
                   leadingIcon={utilityEnd.icon}
                   variant={utilityEnd.variant ?? 'secondary'}
@@ -88,7 +88,7 @@ export function PlayShell({
             </View>
           ) : null}
           {stickyCta ? (
-            <PrimaryButton
+            <DuoButton
               label={stickyCta.label}
               leadingIcon={stickyCta.icon}
               variant={stickyCta.variant ?? 'primary'}
@@ -98,7 +98,7 @@ export function PlayShell({
             />
           ) : null}
           {onRequestLeave ? (
-            <PrimaryButton
+            <DuoButton
               label="Wyjdź z gry"
               leadingIcon="door-open"
               variant="ghost"

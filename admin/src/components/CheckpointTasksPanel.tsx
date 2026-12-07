@@ -9,7 +9,7 @@ import {
 } from '../api/tasks';
 import { HttpError } from '../api/client';
 import type { CheckpointTask } from '../api/types';
-import { Button } from './Button';
+import { DuoButton } from './DuoButton';
 import { ConfirmDialog } from './ConfirmDialog';
 import { TextArea } from './TextArea';
 import { TextField } from './TextField';
@@ -393,9 +393,9 @@ export function CheckpointTasksPanel({
     <Card aria-labelledby="tasks-heading">
       <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle id="tasks-heading">Zadania punktu</CardTitle>
-        <Button type="button" variant="secondary" disabled={saving || mutating || locked} onClick={openNew}>
+        <DuoButton type="button" variant="secondary" disabled={saving || mutating || locked} onClick={openNew}>
           Dodaj zadanie
-        </Button>
+        </DuoButton>
       </CardHeader>
       <CardContent>
         {error ? (
@@ -426,10 +426,10 @@ export function CheckpointTasksPanel({
                 </p>
               </div>
               <div className="flex flex-wrap gap-1">
-                <Button type="button" variant="ghost" disabled={saving || mutating || locked} onClick={() => openEdit(task)}>
+                <DuoButton type="button" variant="ghost" disabled={saving || mutating || locked} onClick={() => openEdit(task)}>
                   Edytuj
-                </Button>
-                <Button
+                </DuoButton>
+                <DuoButton
                   type="button"
                   variant="ghost"
                   disabled={index === 0 || saving || mutating || locked}
@@ -437,8 +437,8 @@ export function CheckpointTasksPanel({
                   aria-label="Przesuń w górę"
                 >
                   ↑
-                </Button>
-                <Button
+                </DuoButton>
+                <DuoButton
                   type="button"
                   variant="ghost"
                   disabled={index === tasks.length - 1 || saving || mutating || locked}
@@ -446,15 +446,15 @@ export function CheckpointTasksPanel({
                   aria-label="Przesuń w dół"
                 >
                   ↓
-                </Button>
-                <Button
+                </DuoButton>
+                <DuoButton
                   type="button"
                   variant="ghost"
                   onClick={() => { setError(null); setDeleteId(task.id); }}
                   disabled={saving || mutating || locked}
                 >
                   Usuń
-                </Button>
+                </DuoButton>
               </div>
             </li>
           ))}
@@ -537,12 +537,12 @@ export function CheckpointTasksPanel({
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label className="flex items-center gap-2 text-sm"><input type={taskType === 'single_choice' ? 'radio' : 'checkbox'} name={taskType === 'single_choice' ? 'correct-answer' : `correct-${opt.id}`} checked={taskType === 'single_choice' ? correctSingle === opt.id : correctMulti.includes(opt.id)} onChange={(event) => { if (taskType === 'single_choice') setCorrectSingle(opt.id); else setCorrectMulti(current => event.target.checked ? [...current, opt.id] : current.filter(id => id !== opt.id)); }} />Poprawna odpowiedź</label>
-                    <Button variant="ghost" disabled={options.length <= 2} aria-label={`Usuń odpowiedź ${i + 1}`} onClick={() => { const remaining = options.filter(option => option.id !== opt.id); setOptions(remaining); setCorrectMulti(current => current.filter(id => id !== opt.id)); if (correctSingle === opt.id) setCorrectSingle(remaining[0].id); }}>Usuń odpowiedź</Button>
+                    <DuoButton variant="ghost" disabled={options.length <= 2} aria-label={`Usuń odpowiedź ${i + 1}`} onClick={() => { const remaining = options.filter(option => option.id !== opt.id); setOptions(remaining); setCorrectMulti(current => current.filter(id => id !== opt.id)); if (correctSingle === opt.id) setCorrectSingle(remaining[0].id); }}>Usuń odpowiedź</DuoButton>
                   </div>
                 </div>
               ))}
 
-            {taskType === 'single_choice' || taskType === 'multi_choice' ? <Button variant="secondary" disabled={options.length >= 12} onClick={() => { const id = Array.from({ length: 12 }, (_, index) => `option-${index + 1}`).find(id => !options.some(option => option.id === id)); if (id) setOptions(current => [...current, { id, label: '' }]); }}>Dodaj odpowiedź ({options.length}/12)</Button> : null}
+            {taskType === 'single_choice' || taskType === 'multi_choice' ? <DuoButton variant="secondary" disabled={options.length >= 12} onClick={() => { const id = Array.from({ length: 12 }, (_, index) => `option-${index + 1}`).find(id => !options.some(option => option.id === id)); if (id) setOptions(current => [...current, { id, label: '' }]); }}>Dodaj odpowiedź ({options.length}/12)</DuoButton> : null}
 
             {taskType === 'matching'
               ? pairs.map((pair, i) => (
@@ -569,11 +569,11 @@ export function CheckpointTasksPanel({
                         setPairs(next);
                       }}
                     />
-                    <Button variant="ghost" disabled={pairs.length <= 2} aria-label={`Usuń parę ${i + 1}`} onClick={() => setPairs(current => current.filter(value => value.id !== pair.id))}>Usuń parę</Button>
+                    <DuoButton variant="ghost" disabled={pairs.length <= 2} aria-label={`Usuń parę ${i + 1}`} onClick={() => setPairs(current => current.filter(value => value.id !== pair.id))}>Usuń parę</DuoButton>
                   </div>
                 ))
               : null}
-            {taskType === 'matching' ? <Button variant="secondary" disabled={pairs.length >= 8} onClick={() => { const id = Array.from({ length: 8 }, (_, index) => `pair-${index + 1}`).find(id => !pairs.some(pair => pair.id === id)); if (id) setPairs(current => [...current, { id, left: '', right: '' }]); }}>Dodaj parę ({pairs.length}/8)</Button> : null}
+            {taskType === 'matching' ? <DuoButton variant="secondary" disabled={pairs.length >= 8} onClick={() => { const id = Array.from({ length: 8 }, (_, index) => `pair-${index + 1}`).find(id => !pairs.some(pair => pair.id === id)); if (id) setPairs(current => [...current, { id, left: '', right: '' }]); }}>Dodaj parę ({pairs.length}/8)</DuoButton> : null}
 
             {taskType === 'photo_upload' ? (
               <>
@@ -614,16 +614,16 @@ export function CheckpointTasksPanel({
             ) : null}
 
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" variant="secondary" disabled={saving}>
+              <DuoButton type="submit" variant="secondary" disabled={saving}>
                 {saving ? 'Zapisywanie…' : 'Zapisz zadanie'}
-              </Button>
-              <Button
+              </DuoButton>
+              <DuoButton
                 type="button"
                 variant="ghost"
                 onClick={() => setEditingId(null)}
               >
                 Anuluj
-              </Button>
+              </DuoButton>
             </div>
             </fieldset>
           </form>

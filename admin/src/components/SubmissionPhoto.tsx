@@ -1,6 +1,11 @@
+/**
+ * SubmissionPhoto
+ *
+ * Pobiera zdjęcie zgłoszenia z API (blob) i wyświetla podgląd z ponowieniem przy błędzie.
+ */
 import { useEffect, useState } from 'react';
 import { apiRequest } from '@/api/client';
-import { Button } from './Button';
+import { DuoButton } from './DuoButton';
 
 export function SubmissionPhoto({ path, teamName }: { path: string; teamName: string }) {
   const [url, setUrl] = useState<string | null>(null);
@@ -26,7 +31,7 @@ export function SubmissionPhoto({ path, teamName }: { path: string; teamName: st
     void load();
     return () => { cancelled = true; controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [path, retry]);
-  if (error) return <div><p role="alert">Nie udało się wczytać zdjęcia.</p><Button variant="secondary" onClick={() => setRetry(value => value + 1)}>Ponów pobieranie zdjęcia</Button></div>;
+  if (error) return <div><p role="alert">Nie udało się wczytać zdjęcia.</p><DuoButton variant="secondary" onClick={() => setRetry(value => value + 1)}>Ponów pobieranie zdjęcia</DuoButton></div>;
   if (!url) return <p role="status">Wczytywanie zdjęcia…</p>;
   return <a href={url} target="_blank" rel="noreferrer" aria-label={`Powiększ zdjęcie drużyny ${teamName}`}><img className="h-40 w-48 max-w-full rounded-lg object-contain" src={url} alt={`Zdjęcie od ${teamName}`} width={192} height={160} /></a>;
 }

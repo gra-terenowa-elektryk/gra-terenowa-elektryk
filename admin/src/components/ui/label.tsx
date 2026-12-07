@@ -1,3 +1,8 @@
+/**
+ * Label
+ *
+ * Etykieta pola formularza (Radix Label) powiązana z id inputu.
+ */
 import * as LabelPrimitive from '@radix-ui/react-label';
 import type { ComponentPropsWithoutRef } from 'react';
 import { cn } from '@/lib/utils';

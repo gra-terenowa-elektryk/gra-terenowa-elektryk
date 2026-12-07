@@ -1,3 +1,8 @@
+/**
+ * Separator
+ *
+ * Pozioma lub pionowa linia podziału między sekcjami UI.
+ */
 import * as SeparatorPrimitive from '@radix-ui/react-separator';
 import type { ComponentPropsWithoutRef } from 'react';
 import { cn } from '@/lib/utils';

@@ -1,3 +1,8 @@
+/**
+ * Breadcrumb
+ *
+ * Nawigacja okruszkowa; składane w GameBreadcrumbs dla kontekstu gry.
+ */
 import { Slot } from '@radix-ui/react-slot';
 import { ChevronRight } from 'lucide-react';
 import type { ComponentPropsWithoutRef } from 'react';

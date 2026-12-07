@@ -1,3 +1,8 @@
+/**
+ * AppIcon
+ *
+ * Ikona z mapy appIcons (MaterialCommunityIcons) — spójny zestaw w całej aplikacji.
+ */
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { AppIconName } from '../theme/appIcons';
 

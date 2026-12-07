@@ -1,3 +1,8 @@
+/**
+ * CheckpointMap
+ *
+ * Mapa Leaflet do ustawiania współrzędnych punktu: klik, marker i podgląd promienia GPS.
+ */
 import { useEffect, useMemo, useState } from 'react';
 import {
   Circle,

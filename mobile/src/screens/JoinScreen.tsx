@@ -16,7 +16,7 @@ import {
 import { ApiError } from '../api/client';
 import { joinTeam } from '../api/teams';
 import { JoinHeroScenery } from '../components/JoinHeroScenery';
-import { PrimaryButton } from '../components/PrimaryButton';
+import { DuoButton } from '../components/DuoButton';
 import { TextField } from '../components/TextField';
 import { createLogger } from '../logging/logger';
 import { clearTeamLocalData, saveAccessToken } from '../storage/auth';
@@ -203,7 +203,7 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
               error={fieldErrors.join_code}
               style={styles.monoInput}
             />
-            <PrimaryButton
+            <DuoButton
               label="Skanuj QR"
               leadingIcon="qrcode-scan"
               variant="secondary"
@@ -246,7 +246,7 @@ export function JoinScreen({ onJoined }: JoinScreenProps) {
               {formError}
             </Text>
           ) : null}
-          <PrimaryButton
+          <DuoButton
             label="Dołącz"
             leadingIcon="login"
             loading={loading}

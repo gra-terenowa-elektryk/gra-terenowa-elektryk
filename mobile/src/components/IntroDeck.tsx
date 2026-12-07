@@ -1,8 +1,13 @@
+/**
+ * IntroDeck
+ *
+ * Karuzela kroków onboardingu: ikona, tytuł, treść i przejście Dalej / Start.
+ */
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppIcon } from './AppIcon';
-import { PrimaryButton } from './PrimaryButton';
+import { DuoButton } from './DuoButton';
 import type { AppIconName } from '../theme/appIcons';
 import { colors, fonts, playColors, radius, space, typography } from '../theme/tokens';
 
@@ -45,7 +50,7 @@ export function IntroDeck({ steps, doneLabel = 'Zaczynamy', onDone }: IntroDeckP
           />
         ))}
       </View>
-      <PrimaryButton
+      <DuoButton
         label={last ? doneLabel : 'Dalej'}
         leadingIcon={last ? 'check' : 'arrow-right'}
         onPress={() => {

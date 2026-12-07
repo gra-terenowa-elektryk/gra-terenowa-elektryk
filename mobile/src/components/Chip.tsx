@@ -1,3 +1,8 @@
+/**
+ * Chip
+ *
+ * Mała etykieta statusu lub metadanych (np. w rozgrywce).
+ */
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, space, typography } from '../theme/tokens';
 

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { createLobby, listGameLobbies } from '../api/lobbies';
 import { HttpError } from '../api/client';
 import type { LobbyListItem } from '../api/lobbies';
-import { Button } from '../components/Button';
+import { DuoButton } from '../components/DuoButton';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -88,14 +88,14 @@ export function GameLobbiesPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Button
+          <DuoButton
             type="button"
             variant="primary"
             disabled={creating}
             onClick={() => { setError(null); setCreateOpen(true); }}
           >
             {creating ? 'Tworzenie…' : 'Utwórz lobby'}
-          </Button>
+          </DuoButton>
         </CardContent>
       </Card>
 

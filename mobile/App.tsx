@@ -24,7 +24,7 @@ import {
 import { colors } from './src/theme/tokens';
 import { withTimeout } from './src/utils/withTimeout';
 import { createLogger } from './src/logging/logger';
-import { PrimaryButton } from './src/components/PrimaryButton';
+import { DuoButton } from './src/components/DuoButton';
 import { recoverInterruptedUploads } from './src/outbox/store';
 
 const log = createLogger('app');
@@ -224,7 +224,7 @@ export default function App() {
           <Text style={{ color: colors.forest, fontSize: 16 }}>
             {bootError}
           </Text>
-          <PrimaryButton label="Spróbuj ponownie" onPress={() => void boot()} />
+          <DuoButton label="Spróbuj ponownie" onPress={() => void boot()} />
         </View>
       ) : null}
       {uiReady && phase === 'excluded' ? (
